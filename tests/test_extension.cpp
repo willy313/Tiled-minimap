@@ -231,8 +231,13 @@ static void testWorldCoordinates() {
 	CHECK(ext.coordMode == 1 && ext.explorer.cellW == 640);   // cell size defaults to the window size
 	ext.SetCellSize(80, 40);
 	ext.SetMarkerWorldPosition(_T("player"), 170, 50);
+	ext.Handle();   // as visited reveals the whole window (640 x 480 at 0,0): all of rooms a and b
+	CHECK(std::string(ext.CurrentRoom()) == "b" && ext.IsCellVisited(_T("b"), 0, 0) && ext.IsCellVisited(_T("a"), 1, 1));
+	ext.ResetMap();
+	ext.SetVisibleArea(160, 40, 80, 40);
 	ext.Handle();
-	CHECK(std::string(ext.CurrentRoom()) == "b" && ext.IsCellVisited(_T("b"), 0, 1) && !ext.IsCellVisited(_T("b"), 0, 0));
+	CHECK(ext.IsCellVisited(_T("b"), 0, 1) && !ext.IsCellVisited(_T("b"), 0, 0) && !ext.IsCellVisited(_T("a"), 1, 1));
+	ext.UseFusionCamera();
 	mockRunHeader().winX = 100;
 	const minimap::WorldRect area = ext.VisibleArea();
 	CHECK(area.x == 100 && area.w == 640);

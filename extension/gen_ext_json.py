@@ -25,8 +25,8 @@ act("Tiled names", "SetPropertyName", "Set Tiled property name for %0 to %1",
     (I, "Role: 0 = section, 1 = map colour, 2 = outline colour, 3 = secret room, 4 = blocker, 5 = icon, 6 = icon always visible, 7 = solid object"),
     (T, "Property name in your Tiled project (blank = don't use this feature)"))
 act("Tiled names", "SetCollisionLayers", "Set collision tile layers to %0", (T, "Tile layer names, separated by commas (non-empty tiles are solid)"))
-act("Reveal", "SetRevealMode", "Set reveal mode to %0", (I, "0 = as visited (the cell the player is in), 1 = sight (what the player can see), 2 = by action only"))
-act("Reveal", "SetCellSize", "Set cell size to %0 x %1", (I, "Cell width in pixels (0 = Fusion window width)"), (I, "Cell height in pixels (0 = Fusion window height)"))
+act("Reveal", "SetRevealMode", "Set reveal mode to %0", (I, "0 = as visited (everything in the visible area), 1 = sight (what the player can see), 2 = by action only"))
+act("Reveal", "SetCellSize", "Set cell size to %0 x %1", (I, "Cell width in pixels for the simple cells shape (0 = Fusion window width)"), (I, "Cell height in pixels for the simple cells shape (0 = Fusion window height)"))
 act("Reveal", "RevealRoom", "Reveal room %0", ROOM)
 act("Reveal", "RevealSection", "Reveal section %0", (T, "Section name (the map property set by 'section')"))
 act("Reveal", "RevealAll", "Reveal whole world")
@@ -139,7 +139,7 @@ doc = {
         "Properties": [
             {"Title": "Start-up", "Type": "Group"},
             {"Title": "World file", "Info": "Tiled .world file to load when the object is created. Leave blank to load it later with the 'Load world file' action.", "Type": "Editbox String", "DefaultState": ""},
-            {"Title": "Reveal mode", "Info": "As visited: the screen-sized cell the player is in appears. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything.", "Type": "Combo Box", "DefaultState": "As visited", "Items": ["As visited", "Sight", "By action only"]},
+            {"Title": "Reveal mode", "Info": "As visited: everything inside the Fusion window appears, walls or not. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything.", "Type": "Combo Box", "DefaultState": "As visited", "Items": ["As visited", "Sight", "By action only"]},
             {"Title": "Map shape", "Info": "Simple cells: each room is drawn as screen-sized cells. Collision shape: rooms are drawn from their collision layer.", "Type": "Combo Box", "DefaultState": "Simple cells", "Items": ["Simple cells", "Collision shape"]},
             {"Title": "Fusion coordinates", "Info": "Local to the current room: each Tiled map is loaded at 0,0 of the Fusion frame. World: the whole world is laid out in one Fusion frame at the .world positions.", "Type": "Combo Box", "DefaultState": "Local to the current room", "Items": ["Local to the current room", "World"]},
         ],

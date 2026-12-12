@@ -111,6 +111,27 @@ int revealBySight(World& world, double wx, double wy, const WorldRect& view) {
 // ------------------------------------------------------------------------------------------------
 static bool sameRect(const WorldRect& a, const WorldRect& b) { return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h; }
 
+int revealArea(World& world, const WorldRect& view) {
+	if (view.w <= 0 || view.h <= 0) { return 0; }
+	int changed = 0;
+	for (size_t i = 0; i < world.rooms.size(); ++i) {
+		const Room& r = world.rooms[i];
+		if (r.x >= view.x + view.w || r.y >= view.y + view.h || r.x + r.width <= view.x || r.y + r.height <= view.y) { continue; }
+		if (!world.ensureLoaded((int)i)) { continue; }
+		// Tiles whose centre is inside the area
+		const int tx0 = std::max(0, (int)std::ceil((view.x - r.x) / r.tileW - 0.5));
+		const int ty0 = std::max(0, (int)std::ceil((view.y - r.y) / r.tileH - 0.5));
+		const int tx1 = std::min(r.cols, (int)std::ceil((view.x + view.w - r.x) / r.tileW - 0.5));   // exclusive
+		const int ty1 = std::min(r.rows, (int)std::ceil((view.y + view.h - r.y) / r.tileH - 0.5));
+		int roomChanged = 0;
+		for (int ty = ty0; ty < ty1; ++ty) {
+			for (int tx = tx0; tx < tx1; ++tx) { roomChanged += world.states[i].raise(r, tx, ty, Visited) ? 1 : 0; }
+		}
+		if (roomChanged) { world.touch((int)i); changed += roomChanged; }
+	}
+	return changed;
+}
+
 void Explorer::update(World& world, double wx, double wy, const WorldRect& view) {
 	int tx = 0, ty = 0;
 	const int room = world.tileAt(wx, wy, tx, ty);
@@ -121,9 +142,8 @@ void Explorer::update(World& world, double wx, double wy, const WorldRect& view)
 
 	RoomState& st = world.states[room];
 	if (!st.entered) { st.entered = true; world.touch(room); }
-	const Room& r = world.rooms[room];
-	if (mode == RevealMode::AsVisited && (moved || dirty_)) {
-		revealCell(world, room, (int)std::floor((wx - r.x) / std::max(1, cellW)), (int)std::floor((wy - r.y) / std::max(1, cellH)), cellW, cellH, Visited);
+	if (mode == RevealMode::AsVisited) {
+		revealArea(world, view);
 	} else if (mode == RevealMode::Sight) {
 		revealBySight(world, wx, wy, view);
 	}

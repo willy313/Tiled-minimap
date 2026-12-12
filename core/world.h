@@ -24,7 +24,7 @@ struct PropertyNames {
 	std::string blocker = "blocks_vision";      // object property (bool): blocks sight while closed (doors)
 	std::string icon = "map_icon";              // object property (string): icon type drawn at the object
 	std::string iconAlways = "map_icon_always"; // object property (bool): draw the icon even where nothing is revealed
-	std::string solidObject = "Collision";      // object property (bool) or object class: the object's area is solid
+	std::string solidObject = "Collision";      // object property (bool, true): the object's area is solid
 	std::string collisionLayers = "Collision";  // tile layers whose non-empty tiles are solid (comma-separated names)
 };
 

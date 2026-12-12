@@ -5,7 +5,7 @@
 namespace minimap {
 
 enum class RevealMode {
-	AsVisited = 0,   // the screen-sized cell the player is in is revealed
+	AsVisited = 0,   // everything inside the visible area (the Fusion window) is revealed, walls or not
 	Sight = 1,       // what the player can see is revealed, tile by tile (flood fill inside the visible area)
 	ActionOnly = 2,  // only the reveal actions reveal anything
 };
@@ -19,9 +19,10 @@ struct WorldRect {
 class Explorer {
 public:
 	RevealMode mode = RevealMode::AsVisited;
-	int cellW = 640, cellH = 480;   // cell size for "as visited" (world pixels), usually the Fusion window size
+	int cellW = 640, cellH = 480;   // cell size (world pixels) for IsCellVisited and the simple cells shape; usually the window size
 
-	// The player is at (wx, wy); `view` is the visible area in world pixels (used by sight mode).
+	// The player is at (wx, wy); `view` is the visible area in world pixels. Nothing is revealed while the player is outside
+	// every room.
 	void update(World& world, double wx, double wy, const WorldRect& view);
 	// Something changed that the last result depends on (blocker opened, mode changed, world reloaded): redo it next update.
 	void invalidate() { dirty_ = true; }
@@ -35,6 +36,9 @@ private:
 // Sight-based reveal: flood fills from the player's tile through tiles that do not block sight, staying inside `view`, across
 // room borders. Reached tiles and the blocking tiles bordering them become Visited. Returns the number of tiles changed.
 int revealBySight(World& world, double wx, double wy, const WorldRect& view);
+
+// "As visited" reveal: every tile whose centre is inside `view` becomes Visited, in every room. Returns the number changed.
+int revealArea(World& world, const WorldRect& view);
 
 // Number of cells of a room for the given cell size (ceil(room size / cell size)).
 int cellColumns(const Room& room, int cellW);

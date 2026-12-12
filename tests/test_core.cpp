@@ -56,7 +56,8 @@ static void testLoading() {
 	CHECK(ra.cols == 20 && ra.rows == 10 && ra.tileW == 8);
 	CHECK(ra.section == "castle");
 	CHECK(ra.isSolid(0, 0) && ra.isSolid(10, 1) && !ra.isSolid(10, 5) && !ra.isSolid(19, 4));
-	CHECK(ra.isSolid(2, 2) && ra.isSolid(3, 3) && !ra.isSolid(4, 4));   // object of class "Collision"
+	CHECK(ra.isSolid(2, 2) && ra.isSolid(3, 3) && !ra.isSolid(4, 4));   // object with the bool property "Collision"
+	CHECK(!ra.isSolid(9, 1));   // an object of class "Collision" without the property is not solid
 	CHECK(ra.blockers.size() == 1 && ra.blockers[0].objectId == 5 && ra.blockers[0].x0 == 10 && ra.blockers[0].y0 == 5 && ra.blockers[0].x1 == 11);
 	CHECK(ra.icons.size() == 2);
 	CHECK(ra.icons[0].type == "door" && ra.icons[0].x == 84 && ra.icons[0].y == 44 && !ra.icons[0].always);
@@ -141,9 +142,13 @@ static void testCellsAndActions() {
 	Explorer ex;
 	ex.mode = RevealMode::AsVisited;
 	ex.cellW = 80; ex.cellH = 40;
-	ex.update(w, 44, 44, WorldRect{});
+	ex.update(w, 44, 44, WorldRect{ 0, 40, 80, 40 });   // tiles whose centre is inside: x 0..9, y 5..9 (one cell)
 	CHECK(isCellVisited(w, a, 0, 1, 80, 40) && !isCellVisited(w, a, 0, 0, 80, 40) && !isCellVisited(w, a, 1, 1, 80, 40));
 	CHECK(w.states[a].at(w.rooms[a], 0, 5) == Visited && w.states[a].at(w.rooms[a], 9, 9) == Visited && w.states[a].at(w.rooms[a], 10, 9) == Hidden);
+	{
+		World w2 = loadTestWorld();   // the area crosses from room a into room b
+		CHECK(revealArea(w2, WorldRect{ 150, 0, 20, 8 }) == 1 + 1 && w2.states[b].at(w2.rooms[b], 0, 0) == Visited && !w2.states[b].entered);
+	}
 	CHECK(cellColumns(w.rooms[a], 80) == 2 && cellRows(w.rooms[a], 40) == 2 && cellColumns(w.rooms[a], 70) == 3);
 
 	ex.mode = RevealMode::ActionOnly;

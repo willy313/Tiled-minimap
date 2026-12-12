@@ -160,7 +160,7 @@ bool World::ensureLoaded(int index) {
 	for (const MapObject& o : map.objects) {
 		if (!names.solidObject.empty()) {
 			const std::string* s = findProperty(o.properties, names.solidObject);
-			if ((s && isTrue(*s)) || lowerCase(o.className) == lowerCase(names.solidObject)) { addSolidObject(o, room); }
+			if (s && isTrue(*s)) { addSolidObject(o, room); }
 		}
 		if ((p = findProperty(o.properties, names.blocker)) && isTrue(*p)) {
 			Blocker b;

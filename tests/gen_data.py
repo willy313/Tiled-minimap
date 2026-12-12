@@ -5,7 +5,7 @@
                        | c (0,80) 20x5 caves (.tmj)     | e (160,80) 10x5, layer "Walls" only
 
 a: walls round the edge, open at the right edge rows 4-5 (into b). A wall at column 10 with a door (blocker, object 5) at row 5.
-   A solid object of class "Collision" covers tiles (2..3, 2..3). Object 7 is an always-visible "save" icon.
+   A solid object (bool property Collision = true) covers tiles (2..3, 2..3); object 8 only has class "Collision" and is not solid. Object 7 is an always-visible "save" icon.
 b: walls round the edge, open at the left edge rows 4-5. map_color #FF112233.
 """
 import base64, gzip, json, os, struct, zlib
@@ -61,7 +61,8 @@ def main():
     a_objects = (' <objectgroup id="3" name="Things" offsetx="0" offsety="0">\n'
                  '  <object id="5" name="door" x="80" y="40" width="8" height="8">'
                  + props_xml([("blocks_vision", "bool", "true"), ("map_icon", "string", "door")]) + '</object>\n'
-                 '  <object id="6" class="Collision" x="16" y="16" width="16" height="16"/>\n'
+                 '  <object id="6" x="16" y="16" width="16" height="16"><properties><property name="Collision" type="bool" value="true"/></properties></object>\n'
+                 '  <object id="8" class="Collision" x="144" y="16" width="16" height="16"/>\n'
                  '  <object id="7" x="40" y="40">' + props_xml([("map_icon", "string", "save"), ("MAP_ICON_ALWAYS", "bool", "true")]) + '<point/></object>\n'
                  ' </objectgroup>\n')
     open(os.path.join(OUT, "a.tmx"), "w").write(tmx(a, "csv", props=[("section", "string", "castle")], objects=a_objects))

@@ -404,7 +404,7 @@
 				"Parameters": [
 					[
 						"Integer",
-						"0 = as visited (the cell the player is in), 1 = sight (what the player can see), 2 = by action only"
+						"0 = as visited (everything in the visible area), 1 = sight (what the player can see), 2 = by action only"
 					]
 				]
 			},
@@ -413,11 +413,11 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Cell width in pixels (0 = Fusion window width)"
+						"Cell width in pixels for the simple cells shape (0 = Fusion window width)"
 					],
 					[
 						"Integer",
-						"Cell height in pixels (0 = Fusion window height)"
+						"Cell height in pixels for the simple cells shape (0 = Fusion window height)"
 					]
 				]
 			},
@@ -1130,7 +1130,7 @@
 			},
 			{
 				"Title": "Reveal mode",
-				"Info": "As visited: the screen-sized cell the player is in appears. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything.",
+				"Info": "As visited: everything inside the Fusion window appears, walls or not. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything.",
 				"Type": "Combo Box",
 				"DefaultState": "As visited",
 				"Items": [

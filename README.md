@@ -38,7 +38,7 @@ fits an existing project. Names are matched ignoring letter case, and a blank na
 | blocker (4) | `blocks_vision` | object property, bool | Stops sight while closed (doors); open with *Set blocker open* |
 | icon (5) | `map_icon` | object property, string | Draws that icon type at the object |
 | icon always visible (6) | `map_icon_always` | object property, bool | Draw the icon even where nothing is discovered |
-| solid object (7) | `Collision` | object property (bool) **or** object class | The object's area is solid |
+| solid object (7) | `Collision` | object property, bool | The object's area is solid when the property is true (the object's Class is ignored) |
 | collision layers | `Collision` | tile layer names, comma-separated | Non-empty tiles are solid |
 
 Maps must be finite. Tile layers can be CSV or base64 (uncompressed, zlib or gzip); `.tmx` and `.tmj` both work, and layers inside
@@ -49,7 +49,8 @@ groups are found. Tilesets and images are never read.
 - **Rooms** are the maps of the `.world` file, placed by their world position. A room's map is read only when it is needed.
 - **Reveal state** per tile: hidden, *known* (revealed by an action, drawn dimmed) or *visited* (full colour).
 - **Reveal mode**:
-  *As visited* reveals the screen-sized cell the player is in.
+  *As visited* reveals everything inside the visible area (the Fusion window, or *Set visible area*), walls or not, while the
+  player is in a room.
   *Sight* reveals what the player can see: a flood fill from the player's tile through tiles that are not solid and not closed
   blockers, inside the visible area (the Fusion window, or *Set visible area*). It crosses room borders and also reveals the walls
   it touches.

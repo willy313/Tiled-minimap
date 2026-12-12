@@ -86,7 +86,7 @@ public:
 
 	void FillRect(DarkEdif::Surface& frame, int x, int y, int w, int h, std::uint32_t rgb, int opacity);
 	void DrawIcon(DarkEdif::Surface& frame, const minimap::IconToDraw& icon, int left, int top);
-	bool GetLayerScroll(int& lx, int& ly);       // scroll of the Fusion layer this object is on
+	void GetWindowPosition(int& wx, int& wy);    // top-left of the window in the frame
 	void GetWindowSize(int& w, int& h);
 	minimap::WorldRect VisibleArea();            // the area the player sees, in world pixels (sight reveal)
 	void ApplyCellSize();

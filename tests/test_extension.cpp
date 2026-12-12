@@ -84,6 +84,14 @@ static void testRunning() {
 	clearFrame();
 	ext.Display();
 	CHECK(at(10, 20) == fusion(0xFF0000) && at(25, 35) == fusion(0xFF0000) && at(26, 20) == 0);
+	// Scrolled window: Fusion moves the object along with it (also on a HUD layer), so it stays at the same place on screen
+	mockRunHeader().winX = 100; mockRunHeader().winY = 50;
+	obj.ho.x = 110; obj.ho.y = 70;
+	clearFrame();
+	ext.Display();
+	CHECK(at(10, 20) == fusion(0xFF0000) && at(9, 20) == 0);
+	mockRunHeader().winX = 0; mockRunHeader().winY = 0;
+	obj.ho.x = 10; obj.ho.y = 20;
 
 	ext.Handle();
 	CHECK(ext.IsWorldLoaded() && ext.RoomCount() == 5);

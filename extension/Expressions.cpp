@@ -122,7 +122,7 @@ extern const char* const kBuildId;
 const TCHAR* Extension::DebugInfo()
 {
 	int lx = 0, ly = 0;
-	const bool layerKnown = GetLayerScroll(lx, ly);
+	GetWindowPosition(lx, ly);
 	int loaded = 0;
 	for (const minimap::Room& r : world.rooms)
 		loaded += r.loaded ? 1 : 0;
@@ -130,7 +130,7 @@ const TCHAR* Extension::DebugInfo()
 	s << "Tiled Minimap " << kBuildId
 	  << "\nworld: " << (worldPath.empty() ? "(none)" : worldPath) << ", rooms " << world.rooms.size() << " (" << loaded << " read)"
 	  << "\nview: centre " << Floor(view.centerX) << "," << Floor(view.centerY) << " zoom " << view.zoom << " size " << viewW << "x" << viewH
-	  << "\nobject at " << MapOriginX() << "," << MapOriginY() << ", layer scroll " << lx << "," << ly << (layerKnown ? "" : " (window origin)")
+	  << "\nobject at " << MapOriginX() << "," << MapOriginY() << ", window at " << lx << "," << ly
 	  << "\nHandle " << handleCalls << ", Display " << displayCalls << ", blits " << blits << " (failed " << failedBlits << "), last rects " << rects.size() << ", icons " << icons.size()
 	  << "\ncurrent room " << currentRoom << ", cell " << explorer.cellW << "x" << explorer.cellH;
 	return Text(s.str());

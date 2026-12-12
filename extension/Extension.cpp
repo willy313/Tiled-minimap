@@ -168,26 +168,13 @@ int Extension::RoomParam(const TCHAR* name)
 	return r;
 }
 
-// Scroll of the Fusion layer this object is on: the map area is drawn at (object position - layer scroll) in the window.
-bool Extension::GetLayerScroll(int& lx, int& ly)
+// Where the window is in the frame. The map area is drawn at (object position - window position) on every layer: Fusion
+// itself moves the objects of a layer with a scroll coefficient other than 1 as the window scrolls (a HUD layer's
+// objects keep the same distance to the window's corner), so the layer's coefficient must not be applied again here.
+void Extension::GetWindowPosition(int& wx, int& wy)
 {
-	lx = rhPtr ? rhPtr->get_WindowX() : 0;
-	ly = rhPtr ? rhPtr->get_WindowY() : 0;
-#ifdef FUSION_INTERNAL_ACCESS
-	if (rhPtr && rdPtr && rhPtr->rhFrame && rhPtr->rhFrame->LayerAccess)
-	{
-		auto* ros = rdPtr->get_ros();
-		const int layer = ros ? (int)ros->get_layer() : -1;
-		if (layer >= 0 && layer < rhPtr->rhFrame->NumberOfLayers)
-		{
-			const auto& L = rhPtr->rhFrame->LayerAccess[layer];
-			lx = (int)std::floor(rhPtr->get_WindowX() * L.xCoef);
-			ly = (int)std::floor(rhPtr->get_WindowY() * L.yCoef);
-			return true;
-		}
-	}
-#endif
-	return false;
+	wx = rhPtr ? rhPtr->get_WindowX() : 0;
+	wy = rhPtr ? rhPtr->get_WindowY() : 0;
 }
 
 void Extension::GetWindowSize(int& w, int& h)
@@ -345,7 +332,7 @@ void Extension::Display()
 		return;
 	DarkEdif::Surface& frame = DarkEdif::Surface::CreateFromMainWindow(rhPtr);
 	int lx = 0, ly = 0;
-	GetLayerScroll(lx, ly);
+	GetWindowPosition(lx, ly);
 	const int left = MapOriginX() - lx, top = MapOriginY() - ly;
 	view.width = viewW;
 	view.height = viewH;

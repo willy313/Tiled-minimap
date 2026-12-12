@@ -45,6 +45,7 @@ void World::clear() {
 
 bool World::load(const std::string& worldPath, const FileReader& reader, std::string& error) {
 	std::string text;
+	clear();
 	if (!reader(worldPath, text)) { error = "Could not read the world file: " + worldPath; return false; }
 	return loadFromText(text, worldPath, reader, error);
 }

@@ -102,7 +102,8 @@ public:
 	int tileAt(double wx, double wy, int& tx, int& ty);
 	// True if the tile stops sight: solid, or covered by a closed blocker.
 	bool blocksSight(int room, int tx, int ty) const;
-	// The world rectangle covering every room (or only rooms that are not secret and undiscovered, if visibleOnly).
+	// The world rectangle covering every room, or with visibleOnly, every room except secret ones not found yet. (A room whose
+	// map was not read yet is not known to be secret, so it counts as visible.)
 	bool bounds(double& x, double& y, double& w, double& h, bool visibleOnly) const;
 
 	bool isHidden(int room) const { return rooms[room].secret && !states[room].revealed; }   // secret and not found yet

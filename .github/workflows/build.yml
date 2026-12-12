@@ -1,0 +1,49 @@
+name: Build Tiled Minimap extension (Windows)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core + extension tests
+        run: |
+          tests/run.sh
+          tests/run_ext.sh
+
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get DarkEdif SDK (pinned to a commit that builds)
+        shell: bash
+        run: |
+          git init MMF2Exts
+          cd MMF2Exts
+          git remote add origin https://github.com/SortaCore/MMF2Exts.git
+          git fetch --depth 1 origin 6bdf798e7733806a53fca3a7ac36e6eb6b8db57b
+          git checkout --quiet -B master FETCH_HEAD
+      - name: Assemble project
+        shell: pwsh
+        run: ./ci/assemble.ps1 -Sdk MMF2Exts
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build Edittime Unicode
+        shell: pwsh
+        run: |
+          $sol = (Resolve-Path MMF2Exts).Path + "\"
+          msbuild "MMF2Exts\DarkEdif\Tiled Minimap\Tiled Minimap.Windows.vcxproj" /m /v:minimal /p:Configuration="Edittime Unicode" /p:Platform=Win32 /p:SolutionDir="$sol"
+      - name: Build Runtime Unicode
+        shell: pwsh
+        run: |
+          $sol = (Resolve-Path MMF2Exts).Path + "\"
+          msbuild "MMF2Exts\DarkEdif\Tiled Minimap\Tiled Minimap.Windows.vcxproj" /m /v:minimal /p:Configuration="Runtime Unicode" /p:Platform=Win32 /p:SolutionDir="$sol"
+      - name: List output
+        shell: pwsh
+        run: Get-ChildItem MMF2Exts\MFX -Recurse | Select-Object FullName, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TiledMinimap-mfx
+          path: MMF2Exts/MFX/**

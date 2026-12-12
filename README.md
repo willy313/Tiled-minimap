@@ -105,3 +105,9 @@ small DarkEdif mock (`tests/mock/`), checks every C++ signature against `DarkExt
 | `core/render` | Room shapes cached as merged rectangles; view (pan, zoom) |
 | `core/overlay` | Icons and tracked markers: what is visible, and where |
 | `extension/` | DarkEdif glue: actions, conditions, expressions, drawing |
+
+## Menu editor
+
+`tools/menu_editor/Menu_editor.html` shows the extension's action, condition and expression menus and its properties as Fusion
+draws them. Move and rename entries, write notes, then copy the list of changes. Rebuild it after changing the tables in
+`extension/gen_ext_json.py` with `python3 tools/menu_editor/build.py`.

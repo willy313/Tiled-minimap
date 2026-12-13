@@ -1,5 +1,6 @@
 #include "Common.hpp"
 #include <cmath>
+#include <cstdio>
 #include <sstream>
 
 // Expressions are evaluated often, so an unknown map gives 0 / "" (no error message).
@@ -102,6 +103,14 @@ const TCHAR* Extension::MapAt(int x, int y)
 const TCHAR* Extension::Error() { return Text(lastError); }
 
 extern const char* const kBuildId;
+static std::string Hex(std::int32_t rgb)
+{
+	if (rgb < 0)
+		return "none";
+	char b[8];
+	std::snprintf(b, sizeof b, "#%06X", (unsigned)rgb & 0xFFFFFFu);
+	return b;
+}
 const TCHAR* Extension::DebugInfo()
 {
 	int lx = 0, ly = 0, ww = 0, wh = 0;
@@ -118,6 +127,9 @@ const TCHAR* Extension::DebugInfo()
 	  << "\nobject at " << MapOriginX() << "," << MapOriginY() << ", window at " << lx << "," << ly << " size " << ww << "x" << wh
 	  << "\nplayer: " << (playerFixed ? "set" : "none") << (hasPlayerPos ? ", at " + std::to_string(Floor(playerX)) + "," + std::to_string(Floor(playerY)) : std::string())
 	  << ", object markers " << objectMarkers.size() << ", marker rules " << session->markers.rules.size() << ", pictures " << session->pictures.size()
+	  << "\nstyle: fill " << Hex(style.everywhere.fill) << " outline " << Hex(style.everywhere.outline) << " width " << style.outlineWidth
+	  << ", walls " << (style.showWalls ? "on" : "off") << ", block " << blockTiles << ", known opacity " << style.knownOpacity
+	  << "%, background " << Hex((std::int32_t)background) << " at " << backgroundOpacity << "%, reveal mode " << (int)explorer.mode << ", map mode " << (int)mapMode
 	  << "\nHandle " << handleCalls << ", Display " << displayCalls << ", blits " << blits << " (failed " << failedBlits << "), last rects " << rects.size() << ", markers " << markersToDraw.size();
 	return Text(s.str());
 }

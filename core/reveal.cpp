@@ -111,6 +111,18 @@ void Explorer::update(World& world, double wx, double wy, const WorldRect& view)
 	dirty_ = false;
 }
 
+void Explorer::updateWithoutPlayer(World& world, const WorldRect& view, int room) {
+	if (mode != RevealMode::AsVisited) { return; }
+	if (lastRoom_ == kNoPlayer && sameRect(view, lastView_) && !dirty_) { return; }
+	revealArea(world, view);
+	int tx = 0, ty = 0;
+	if (room < 0) { room = world.tileAt(view.x + view.w / 2, view.y + view.h / 2, tx, ty); }
+	if (room >= 0 && room < (int)world.rooms.size() && !world.states[room].entered) { world.states[room].entered = true; world.touch(room); }
+	lastRoom_ = kNoPlayer;   // a player set later counts as moved
+	lastView_ = view;
+	dirty_ = false;
+}
+
 // ------------------------------------------------------------------------------------------------
 // Reveal actions and queries
 // ------------------------------------------------------------------------------------------------

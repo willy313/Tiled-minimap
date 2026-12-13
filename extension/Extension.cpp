@@ -77,27 +77,27 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	// END LINKS
 
 	const auto& props = edPtr->Props;
-	const auto str = [&](std::string_view name) { return DarkEdif::TStringToUTF8(props.GetPropertyStr(name)); };
-	const auto num = [&](std::string_view name) { return (int)std::lround(props.GetPropertyNum(name)); };
+	const auto str = [&](int id) { return DarkEdif::TStringToUTF8(props.GetPropertyStr(id)); };
+	const auto num = [&](int id) { return (int)std::lround(props.GetPropertyNum(id)); };
 	const auto rgb = [](int c) { return (std::int32_t)(((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF)); };   // Fusion 0x00BBGGRR
 
 	// Style and reveal mode: this object's own
-	const std::string reveal = str("Reveal mode"sv);
+	const std::string reveal = str(PropId::RevealMode);
 	explorer.mode = reveal == "Sight" ? minimap::RevealMode::Sight : reveal == "By action only" ? minimap::RevealMode::ActionOnly : minimap::RevealMode::AsVisited;
-	style.showWalls = props.IsPropChecked("Show walls"sv);
-	blockTiles = std::max(0, num("Block size (tiles)"sv));
-	style.everywhere = minimap::Colors{ rgb(num("Fill colour"sv)), rgb(num("Outline colour"sv)) };
-	style.outlineWidth = std::max(0, num("Outline width"sv));
-	style.knownOpacity = std::clamp(num("Known opacity (%)"sv), 0, 100);
-	background = (std::uint32_t)rgb(num("Background colour"sv));
-	backgroundOpacity = std::clamp(num("Background opacity (%)"sv), 0, 100);
-	const std::string mode = str("Current map"sv);
+	style.showWalls = props.IsPropChecked(PropId::ShowWalls);
+	blockTiles = std::max(0, num(PropId::BlockSizeTiles));
+	style.everywhere = minimap::Colors{ rgb(num(PropId::FillColour)), rgb(num(PropId::OutlineColour)) };
+	style.outlineWidth = std::max(0, num(PropId::OutlineWidth));
+	style.knownOpacity = std::clamp(num(PropId::KnownOpacity), 0, 100);
+	background = (std::uint32_t)rgb(num(PropId::BackgroundColour));
+	backgroundOpacity = std::clamp(num(PropId::BackgroundOpacity), 0, 100);
+	const std::string mode = str(PropId::CurrentMap);
 	mapMode = mode == "Set by action" ? MapMode::ByAction : mode == "Whole world" ? MapMode::WholeWorld : MapMode::FrameName;
-	startNames.collisionLayers = str("Solid Tiled layers"sv);
-	startNames.solidObject = str("Solid Tiled object property"sv);
-	startNames.section = str("Section property"sv);
-	startNames.fillColor = str("Fill colour property"sv);
-	startNames.outlineColor = str("Outline colour property"sv);
+	startNames.collisionLayers = str(PropId::SolidTiledLayers);
+	startNames.solidObject = str(PropId::SolidTiledObjectProperty);
+	startNames.section = str(PropId::SectionProperty);
+	startNames.fillColor = str(PropId::FillColourProperty);
+	startNames.outlineColor = str(PropId::OutlineColourProperty);
 
 	// The minimap is the object's size from the frame editor. With manual display nothing else gives the object a size, and
 	// Fusion does not call Display() for a 0x0 object.
@@ -116,7 +116,7 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 		Runtime.WriteGlobal(_T("TiledMinimap"), session);
 	}
 	ReadMarkerProperties(edPtr);
-	const std::string path = str("World file"sv);
+	const std::string path = str(PropId::WorldFile);
 	if (!path.empty())
 		LoadWorld(DarkEdif::UTF8ToTString(path).c_str());
 	else if (world().isLoaded())
@@ -172,21 +172,21 @@ std::string Extension::FrameName()
 void Extension::ReadMarkerProperties(const EDITDATA* edPtr)
 {
 	const auto& props = edPtr->Props;
-	const auto str = [&](std::string_view name) { return DarkEdif::TStringToUTF8(props.GetPropertyStr(name)); };
+	const auto str = [&](int id) { return DarkEdif::TStringToUTF8(props.GetPropertyStr(id)); };
 	static const char* const visibilities[] = { "Always", "When its map is discovered", "When its spot is discovered", "Always, kept at the edge", "Hidden" };
 	for (DarkEdif_IteratePropSet(props, "Markers"sv))
 	{
-		const std::string name = str("Marker name"sv), key = minimap::lowerCase(name);
+		const std::string name = str(PropId::MarkerName), key = minimap::lowerCase(name);
 		if (key.empty() || !session->knownMarkers.insert(key).second)
 			continue;
-		const std::uint16_t imageId = props.GetPropertyImageID("Marker picture"sv, 0);
+		const std::uint16_t imageId = props.GetPropertyImageID(PropId::MarkerPicture, 0);
 		if (imageId != 0 && imageId != UINT16_MAX && !SetPicture(key, imageId, -1, -1))
 			SetError("Marker '" + name + "': could not load its picture (image " + std::to_string(imageId) + ").");
-		const std::string vis = str("Marker visibility"sv);
+		const std::string vis = str(PropId::MarkerVisibility);
 		for (int i = 0; i < 5; ++i)
 			if (vis == visibilities[i])
 				session->markers.visibility[key] = (minimap::MarkerVisibility)i;
-		const std::string by = str("Show Tiled objects"sv), value = str("Tiled class or name"sv);
+		const std::string by = str(PropId::ShowTiledObjects), value = str(PropId::TiledClassOrName);
 		if ((by == "By class" || by == "By name") && !value.empty())
 			session->markers.setRule(by == "By name" ? minimap::MarkerRule::Name : minimap::MarkerRule::Class, value, name);
 	}
@@ -382,6 +382,8 @@ REFLAG Extension::Handle()
 		}
 		if (hasPlayerPos && currentMap != -2)
 			explorer.update(world(), playerX, playerY, VisibleArea());
+		else if (!playerFixed && currentMap != -2)
+			explorer.updateWithoutPlayer(world(), VisibleArea(), currentMap);   // as visited: the Fusion window, even without a player
 		// Maps are read lazily (also while drawing): report the ones that failed, once
 		for (std::size_t i = 0; i < world().rooms.size(); ++i)
 			if (!world().rooms[i].loadError.empty() && session->reportedMapErrors.insert((int)i).second)

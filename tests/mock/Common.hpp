@@ -114,6 +114,12 @@ namespace DarkEdif {
 			if (current) { const auto it = current->find(std::string(n)); if (it != current->end()) { return it->second; } }
 			const auto it = values.find(std::string(n)); return it == values.end() ? std::string() : it->second;
 		}
+		// By JSON index (what the extension uses): the test sets `titles` to PropId::Titles
+		static inline const char* const* titles = nullptr;
+		std::string GetPropertyStr(int id) const { return GetPropertyStr(std::string_view(titles[id])); }
+		float GetPropertyNum(int id) const { return GetPropertyNum(std::string_view(titles[id])); }
+		bool IsPropChecked(int id) const { return IsPropChecked(std::string_view(titles[id])); }
+		std::uint16_t GetPropertyImageID(int id, std::uint16_t index) const { return GetPropertyImageID(std::string_view(titles[id]), index); }
 		std::uint16_t GetPropertyImageID(std::string_view n, std::uint16_t index) const { const std::string v = GetPropertyStr(n); return index == 0 && !v.empty() ? (std::uint16_t)std::stoi(v) : 0; }
 		struct PropSetRange {
 			const Properties* p; const std::vector<Values>* list;

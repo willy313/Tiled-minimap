@@ -23,10 +23,14 @@ public:
 	// The player is at (wx, wy); `view` is the visible area in world pixels. Nothing is revealed while the player is outside
 	// every room.
 	void update(World& world, double wx, double wy, const WorldRect& view);
+	// No player: "as visited" still reveals the visible area, and `room` (or, if it is -1, the map at the area's centre) counts
+	// as entered. Other modes do nothing.
+	void updateWithoutPlayer(World& world, const WorldRect& view, int room = -1);
 	// Something changed that the last result depends on (door opened, mode changed, world reloaded): redo it next update.
 	void invalidate() { dirty_ = true; }
 
 private:
+	static constexpr int kNoPlayer = -2;
 	bool dirty_ = true;
 	int lastRoom_ = -1, lastTx_ = 0, lastTy_ = 0;
 	WorldRect lastView_;

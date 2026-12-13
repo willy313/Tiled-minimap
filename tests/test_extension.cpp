@@ -100,6 +100,7 @@ static void testJsonMatchesCpp() {
 		if (t == "Combo Box" && !setLists.count((int)i)) { CHECK(std::find(p["Items"].begin(), p["Items"].end(), p["DefaultState"]) != p["Items"].end()); }
 	}
 	CHECK(openFolders == 0);
+	for (size_t i = 0; i < props.size(); ++i) { CHECK(props[i].value("Title", "") == PropId::Titles[i]); }
 }
 
 // Properties as Fusion gives them for a new object: the defaults of DarkExt.json. A property set has one entry.
@@ -556,13 +557,37 @@ static void testMarkerProperties() {
 	CHECK(ext.session->pictures.size() == 3 && m.visibilityOf("save") == minimap::MarkerVisibility::Always);
 }
 
+// A user's events: Load world file at the start of the frame, Set current map every frame; default properties
+static void testUserEvents() {
+	newApp("Frame 1");
+	EDITDATA ed = newObject(200, 100);
+	RunObject obj;
+	obj.ho.x = 10; obj.ho.y = 20;
+	Extension ext(&obj, &ed, nullptr);
+	ext.LoadWorld(_T("data/test.world"));
+	for (int i = 0; i < 3; ++i) { ext.SetCurrentMap(_T("a")); ext.Handle(); }
+	clearFrame();
+	ext.Display();
+	int drawn = 0;
+	for (int y = 20; y < 120; ++y) { for (int x = 10; x < 210; ++x) { drawn += at(x, y) != 0; } }
+	CHECK(drawn > 1000 && std::string(ext.CurrentMap()) == "a" && ext.IsMapVisited(_T("a")));   // as visited needs no player
+	CHECK(std::string(ext.DebugInfo()).find("style: fill #4070B0 outline #E0E8FF width 1, walls on") != std::string::npos);
+	// Sight needs the player
+	ext.ResetMap();
+	ext.SetRevealMode(1);
+	ext.Handle();
+	CHECK(ext.ExploredPercent() == 0);
+}
+
 int main() {
+	DarkEdif::Properties::titles = PropId::Titles;
 	testJsonMatchesCpp();
 	testNoWorld();
 	testFrameMap();
 	testFrames();
 	testWholeWorld();
 	testMarkerProperties();
+	testUserEvents();
 	std::printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

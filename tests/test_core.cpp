@@ -186,6 +186,16 @@ static void testAsVisitedAndActions() {
 		CHECK(revealArea(w2, WorldRect{ 150, 0, 20, 8 }) == 1 + 1 && w2.states[b].at(w2.rooms[b], 0, 0) == Visited && !w2.states[b].entered);
 	}
 
+	{
+		World w2 = loadTestWorld();   // no player: the visible area, and the map at its centre is entered
+		Explorer ex2;
+		ex2.updateWithoutPlayer(w2, WorldRect{ 0, 0, 40, 40 });
+		CHECK(w2.states[a].at(w2.rooms[a], 4, 4) == Visited && w2.states[a].entered && !w2.states[b].entered);
+		ex2.mode = RevealMode::Sight;
+		ex2.updateWithoutPlayer(w2, WorldRect{ 0, 40, 40, 40 });
+		CHECK(w2.states[a].at(w2.rooms[a], 4, 6) == Hidden);
+	}
+
 	ex.mode = RevealMode::ActionOnly;
 	ex.update(w, 100, 10, WorldRect{ 0, 0, 640, 480 });
 	CHECK(w.states[a].at(w.rooms[a], 12, 1) == Hidden);

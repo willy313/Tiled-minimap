@@ -76,7 +76,7 @@ groups are found. Tilesets and images are never read.
 ## Reveal and style
 
 - Each tile is hidden, *known* (revealed by an action, drawn at the **Known opacity**) or *visited* (seen by the player).
-- **Reveal mode**: *As visited* reveals everything inside the Fusion window. *Sight* reveals what the player can see: a flood fill
+- **Reveal mode**: *As visited* reveals everything inside the Fusion window (it works without a player object). *Sight* reveals what the player can see: a flood fill
   from the player's tile through tiles that are not solid, inside the Fusion window; it crosses into neighbouring maps and also
   reveals the walls it touches. *By action only* leaves it to *Reveal map / section / whole world*, which work in every mode.
 - **Show walls** on: walls are left out and outlined, so maps show their shape. Off: discovered areas are plain blocks.

@@ -1,26 +1,19 @@
 #!/usr/bin/env python3
-"""Builds Menu_editor.html from template.html and a table of actions, conditions, expressions and properties.
-    python3 tools/menu_editor/build.py            the proposed simpler layout (proposal.py)
-    python3 tools/menu_editor/build.py current    what the extension has now (extension/gen_ext_json.py)"""
+"""Builds Menu_editor.html from template.html and the extension's tables of actions, conditions, expressions and
+properties (extension/gen_ext_json.py).
+    python3 tools/menu_editor/build.py"""
 import json, os, re, sys
 
 here = os.path.dirname(os.path.abspath(__file__))
-if sys.argv[1:] == ["current"]:
-    sys.path.insert(0, os.path.join(here, "..", "..", "extension"))
-    import gen_ext_json as g   # tables only; it writes nothing when imported
-    PROPERTIES = g.doc["UK English"]["Properties"]
-else:
-    sys.path.insert(0, here)
-    import proposal as g
-    PROPERTIES = g.PROPS
+sys.path.insert(0, os.path.join(here, "..", "..", "extension"))
+import gen_ext_json as g   # tables only; it writes nothing when imported
+PROPERTIES = g.PROPS
 
 
 def label(title):   # menu text: the title with "..." where the parameters go
     return re.sub(r"%\d", "...", title.replace("%o : ", ""))
 
 KINDS = {"Editbox String": "text", "Combo Box": "list", "Checkbox": "checkbox", "Editbox Number": "number", "Color": "color"}
-
-
 
 LABELS = getattr(g, "LABELS", {})   # menu names given by the table, else made from the event text
 

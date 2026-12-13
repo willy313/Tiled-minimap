@@ -61,8 +61,8 @@ static std::vector<std::string> split(const std::string& s, char sep) {
 	return parts;
 }
 
-std::string saveState(World& world) {
-	std::string out = "TMM1";
+std::string saveState(World& world, const Markers& markers) {
+	std::string out = "TMM2";
 	for (size_t i = 0; i < world.rooms.size(); ++i) {
 		const Room& r = world.rooms[i];
 		const RoomState& st = world.states[i];
@@ -77,30 +77,41 @@ std::string saveState(World& world) {
 			t += n;
 		}
 		const int flags = (st.entered ? 1 : 0) | (st.revealed ? 2 : 0);
+		const std::string name = escape(r.name);
 		if (anyTile || flags) {
-			out += ";R," + escape(r.name) + "," + std::to_string(r.loaded ? r.cols : 0) + "x" + std::to_string(r.loaded ? r.rows : 0) + ","
+			out += ";R," + name + "," + std::to_string(r.loaded ? r.cols : 0) + "x" + std::to_string(r.loaded ? r.rows : 0) + ","
 			     + std::to_string(flags) + "," + (anyTile ? toBase64(runs) : std::string());
 		}
-		for (const auto& b : st.openBlockers) {
-			if (b.second) { out += ";B," + escape(r.name) + "," + std::to_string(b.first) + ",1"; }
-		}
+		for (const auto& s : st.solidOverrides) { out += ";S," + name + "," + std::to_string(s.first) + "," + (s.second ? "1" : "0"); }
+		for (const auto& o : st.objectStates) { out += ";O," + name + "," + std::to_string(o.first) + "," + escape(o.second); }
 	}
+	for (const MarkerRule& r : markers.rules) { out += ";T," + std::to_string(r.matchBy) + "," + escape(r.value) + "," + escape(r.marker); }
+	for (const auto& v : markers.visibility) { out += ";V," + escape(v.first) + "," + std::to_string((int)v.second); }
 	return out;
 }
 
-bool loadState(World& world, const std::string& text, std::string& warning) {
+bool loadState(World& world, Markers& markers, const std::string& text, std::string& warning) {
 	warning.clear();
 	const std::vector<std::string> items = split(text, ';');
-	if (items.empty() || items[0] != "TMM1") { return false; }
+	if (items.empty() || items[0] != "TMM2") { return false; }
 	resetReveal(world);
 	for (size_t i = 1; i < items.size(); ++i) {
 		const std::vector<std::string> f = split(items[i], ',');
+		if (f.size() < 3) { continue; }
+		if (f[0] == "T" && f.size() >= 4) { markers.setRule(std::atoi(f[1].c_str()) == 1 ? 1 : 0, unescape(f[2]), unescape(f[3])); continue; }
+		if (f[0] == "V") {
+			const int v = std::atoi(f[2].c_str());
+			if (v >= 0 && v <= 4) { markers.visibility[unescape(f[1])] = (MarkerVisibility)v; }
+			continue;
+		}
 		if (f.size() < 4) { continue; }
 		const int room = world.findRoom(unescape(f[1]));
-		if (room < 0) { warning += "Room '" + unescape(f[1]) + "' is not in the world. "; continue; }
+		if (room < 0) { warning += "Map '" + unescape(f[1]) + "' is not in the world. "; continue; }
 		RoomState& st = world.states[room];
-		if (f[0] == "B") {
-			st.openBlockers[std::atoi(f[2].c_str())] = f[3] == "1";
+		if (f[0] == "S") {
+			world.setObjectSolid(room, std::atoi(f[2].c_str()), f[3] == "1");
+		} else if (f[0] == "O") {
+			world.setObjectState(room, std::atoi(f[2].c_str()), unescape(f[3]));
 		} else if (f[0] == "R") {
 			const int flags = std::atoi(f[3].c_str());
 			st.entered = (flags & 1) != 0;
@@ -111,9 +122,10 @@ bool loadState(World& world, const std::string& text, std::string& warning) {
 				std::vector<uint8_t> tiles;
 				for (uint8_t b : runs) { tiles.insert(tiles.end(), (size_t)(b >> 2) + 1, (uint8_t)(b & 3)); }
 				if (f[2] == std::to_string(r.cols) + "x" + std::to_string(r.rows) && tiles.size() == st.tiles.size()) { st.tiles = tiles; }
-				else { warning += "Room '" + r.name + "' changed size; its discovered tiles were dropped. "; }
+				else { warning += "Map '" + r.name + "' changed size; its discovered tiles were dropped. "; }
 			}
 			if (st.revealed && !st.tiles.empty()) { for (uint8_t& t : st.tiles) { t = std::max<uint8_t>(t, Known); } }
+			st.discovered = st.revealed || std::any_of(st.tiles.begin(), st.tiles.end(), [](uint8_t t) { return t != Hidden; });
 		}
 		world.touch(room);
 	}

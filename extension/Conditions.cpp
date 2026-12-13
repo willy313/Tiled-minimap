@@ -1,32 +1,24 @@
 #include "Common.hpp"
 
-// Conditions are tested often, so an unknown room name is simply false (no error message).
-static int FindRoom(minimap::World& w, const TCHAR* name) { return w.findRoom(DarkEdif::TStringToUTF8(name)); }
-
-bool Extension::IsWorldLoaded() { return world.isLoaded(); }
+// Conditions are tested often, so an unknown map name is simply false (no error message).
 
 // Triggered from Handle() for each error, see SetError
 bool Extension::OnError() { return true; }
 
-bool Extension::IsRoomVisited(const TCHAR* room)
+bool Extension::IsMapVisited(const TCHAR* map)
 {
-	const int r = FindRoom(world, room);
-	return r >= 0 && world.states[r].entered;
-}
-
-bool Extension::IsRoomKnown(const TCHAR* room)
-{
-	const int r = FindRoom(world, room);
-	return r >= 0 && (world.states[r].entered || world.states[r].revealed);
-}
-
-bool Extension::IsCellVisited(const TCHAR* room, int cx, int cy)
-{
-	const int r = FindRoom(world, room);
-	return r >= 0 && minimap::isCellVisited(world, r, cx, cy, explorer.cellW, explorer.cellH);
+	const std::string n = DarkEdif::TStringToUTF8(map);
+	const int r = n.empty() ? currentMap : world().findRoom(n);
+	return r >= 0 && world().states[r].entered;
 }
 
 bool Extension::IsSectionRevealed(const TCHAR* section)
 {
-	return minimap::isSectionRevealed(world, DarkEdif::TStringToUTF8(section));
+	return minimap::isSectionRevealed(world(), DarkEdif::TStringToUTF8(section));
+}
+
+bool Extension::IsDiscoveredAt(int x, int y)
+{
+	double wx, wy;
+	return ToWorld(x, y, wx, wy) && minimap::isRevealedAt(world(), wx, wy);
 }

@@ -5,16 +5,14 @@
 
 namespace minimap {
 
-static uint32_t dim(uint32_t rgb) { return (rgb >> 1) & 0x7F7F7F; }   // half brightness
-
-Colors Style::colorsFor(const Room& room, uint8_t state) const {
-	const int i = state == Visited ? 1 : 0;
-	Colors c = (shape == Shape::Cells ? cellColors : shapeColors)[i];
+Colors Style::colorsFor(const Room& room) const {
+	Colors c = everywhere;
 	const auto sec = sections.find(lowerCase(room.section));
-	if (!room.section.empty() && sec != sections.end()) { c = sec->second[i]; }
-	// Map properties give the visited colour; a known room is drawn at half brightness
-	if (room.hasFillColor) { c.fill = i ? room.fillColor : dim(room.fillColor); }
-	if (room.hasOutlineColor) { c.outline = i ? room.outlineColor : dim(room.outlineColor); }
+	if (!room.section.empty() && sec != sections.end()) { c = sec->second; }
+	if (room.hasFillColor) { c.fill = (int32_t)room.fillColor; }
+	if (room.hasOutlineColor) { c.outline = (int32_t)room.outlineColor; }
+	const auto own = maps.find(lowerCase(room.name));
+	if (own != maps.end()) { c = own->second; }
 	return c;
 }
 
@@ -25,40 +23,25 @@ void View::fit(double x, double y, double w, double h) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Room shape on the dot grid
+// Map shape on the block grid
 // ------------------------------------------------------------------------------------------------
 void Renderer::buildShape(World& world, int room, const Style& style, RoomShape& shape) {
 	const Room& r = world.rooms[room];
 	const RoomState& st = world.states[room];
 	shape.pieces.clear();
-	const bool cells = style.shape == Style::Shape::Cells;
-	const int n = std::max(1, style.tilesPerDot);
-	if (cells) {
-		shape.dotW = std::max(1, style.cellW);
-		shape.dotH = std::max(1, style.cellH);
-		shape.cols = (r.width + shape.dotW - 1) / shape.dotW;
-		shape.rows = (r.height + shape.dotH - 1) / shape.dotH;
-	} else {
-		shape.dotW = n * r.tileW;
-		shape.dotH = n * r.tileH;
-		shape.cols = (r.cols + n - 1) / n;
-		shape.rows = (r.rows + n - 1) / n;
-	}
+	// Block size in world pixels (set by the caller): a number of tiles, or a fixed pixel size (the Fusion window)
+	shape.cols = (r.width + shape.blockW - 1) / shape.blockW;
+	shape.rows = (r.height + shape.blockH - 1) / shape.blockH;
 	const int cols = shape.cols, rows = shape.rows;
 
-	// What each dot shows: 0 = nothing, else its state (Known / Visited). In the collision shape, "wall" dots are mostly solid.
+	// What each block shows: 0 = nothing, else its state (Known / Visited). With walls shown, "wall" blocks are mostly solid
+	// and are left out.
 	std::vector<uint8_t> code((size_t)cols * rows, 0), wall((size_t)cols * rows, 0);
-	for (int dy = 0; dy < rows; ++dy) {
-		for (int dx = 0; dx < cols; ++dx) {
-			int tx0, ty0, tx1, ty1;
-			if (cells) {
-				const int px1 = std::min((dx + 1) * shape.dotW, r.width), py1 = std::min((dy + 1) * shape.dotH, r.height);
-				tx0 = dx * shape.dotW / r.tileW; ty0 = dy * shape.dotH / r.tileH;
-				tx1 = std::min(r.cols, (px1 + r.tileW - 1) / r.tileW); ty1 = std::min(r.rows, (py1 + r.tileH - 1) / r.tileH);
-			} else {
-				tx0 = dx * n; ty0 = dy * n;
-				tx1 = std::min(r.cols, tx0 + n); ty1 = std::min(r.rows, ty0 + n);
-			}
+	for (int by = 0; by < rows; ++by) {
+		for (int bx = 0; bx < cols; ++bx) {
+			const int px1 = std::min((bx + 1) * shape.blockW, r.width), py1 = std::min((by + 1) * shape.blockH, r.height);
+			const int tx0 = bx * shape.blockW / r.tileW, ty0 = by * shape.blockH / r.tileH;
+			const int tx1 = std::min(r.cols, (px1 + r.tileW - 1) / r.tileW), ty1 = std::min(r.rows, (py1 + r.tileH - 1) / r.tileH);
 			uint8_t best = Hidden;
 			int open = 0, total = 0;
 			for (int ty = ty0; ty < ty1; ++ty) {
@@ -68,16 +51,16 @@ void Renderer::buildShape(World& world, int room, const Style& style, RoomShape&
 					++total;
 				}
 			}
-			const size_t i = (size_t)dy * cols + dx;
-			const bool isOpen = cells || open * 2 >= total;
+			const size_t i = (size_t)by * cols + bx;
+			const bool isOpen = !style.showWalls || open * 2 >= total;
 			code[i] = isOpen ? best : (uint8_t)Hidden;
 			wall[i] = isOpen ? 0 : 1;
 		}
 	}
 	const auto codeAt = [&](int x, int y) { return code[(size_t)y * cols + x]; };
 
-	// Fills: greedy merge of equal dots into rectangles
-	if (style.filled) {
+	// Fills: greedy merge of equal blocks into rectangles
+	{
 		std::vector<uint8_t> used(code.size(), 0);
 		for (int y = 0; y < rows; ++y) {
 			for (int x = 0; x < cols; ++x) {
@@ -96,10 +79,10 @@ void Renderer::buildShape(World& world, int room, const Style& style, RoomShape&
 		}
 	}
 
-	// Outlines. Cells: around what was discovered, room border included. Collision: where open space meets a wall.
+	// Outlines. Plain blocks: around what was discovered, map border included. Walls shown: where open space meets a wall.
 	const auto edgeTo = [&](int x, int y) {
 		const bool inside = x >= 0 && y >= 0 && x < cols && y < rows;
-		if (cells) { return !inside || codeAt(x, y) == Hidden; }
+		if (!style.showWalls) { return !inside || codeAt(x, y) == Hidden; }
 		return inside && wall[(size_t)y * cols + x] != 0;
 	};
 	// Horizontal edges, merged along each row
@@ -133,45 +116,50 @@ void Renderer::buildShape(World& world, int room, const Style& style, RoomShape&
 }
 
 // ------------------------------------------------------------------------------------------------
-// Placing the cached shapes in the map area
+// Placing the cached shapes in the minimap
 // ------------------------------------------------------------------------------------------------
 void Renderer::build(World& world, const Style& style, const View& view, std::vector<DrawRect>& out) {
 	out.clear();
 	if (view.width <= 0 || view.height <= 0 || view.zoom <= 0) { return; }
 	cache_.resize(world.rooms.size());
 	std::vector<DrawRect> edges;
-	const int t = std::max(1, style.outlineWidth);
+	const int t = style.outlineWidth;
 
-	const auto add = [&](std::vector<DrawRect>& list, int x0, int y0, int x1, int y1, uint32_t color) {
+	const auto add = [&](std::vector<DrawRect>& list, int x0, int y0, int x1, int y1, int32_t color, int opacity) {
 		x0 = std::max(x0, 0); y0 = std::max(y0, 0);
 		x1 = std::min(x1, view.width); y1 = std::min(y1, view.height);
-		if (x1 > x0 && y1 > y0) { list.push_back({ x0, y0, x1 - x0, y1 - y0, color }); }
+		if (color >= 0 && opacity > 0 && x1 > x0 && y1 > y0) { list.push_back({ x0, y0, x1 - x0, y1 - y0, (uint32_t)color, opacity }); }
 	};
 
 	for (size_t i = 0; i < world.rooms.size(); ++i) {
 		const Room& r = world.rooms[i];
-		// Skip rooms outside the map area before reading their map
+		// Skip maps outside the minimap before reading them
 		if (view.toScreenX(r.x + r.width) < 0 || view.toScreenY(r.y + r.height) < 0 || view.toScreenX(r.x) >= view.width || view.toScreenY(r.y) >= view.height) { continue; }
-		if (!world.ensureLoaded((int)i) || world.isHidden((int)i)) { continue; }
+		if (!world.ensureLoaded((int)i)) { continue; }
 
 		RoomShape& shape = cache_[i];
-		if (shape.roomVersion != world.states[i].version || shape.styleVersion != style.version) {
+		const int blockW = style.blockTiles > 0 ? style.blockTiles * r.tileW : std::max(1, style.blockW);
+		const int blockH = style.blockTiles > 0 ? style.blockTiles * r.tileH : std::max(1, style.blockH);
+		if (shape.roomVersion != world.states[i].version || shape.showWalls != style.showWalls || shape.blockW != blockW || shape.blockH != blockH) {
+			shape.blockW = blockW;
+			shape.blockH = blockH;
+			shape.showWalls = style.showWalls;
 			buildShape(world, (int)i, style, shape);
 			shape.roomVersion = world.states[i].version;
-			shape.styleVersion = style.version;
 		}
-		const Colors colors[3] = { {}, style.colorsFor(r, Known), style.colorsFor(r, Visited) };
-		const auto X = [&](int dot) { return (int)std::floor(view.toScreenX(r.x + std::min(dot * shape.dotW, r.width))); };
-		const auto Y = [&](int dot) { return (int)std::floor(view.toScreenY(r.y + std::min(dot * shape.dotH, r.height))); };
+		const Colors c = style.colorsFor(r);
+		const int32_t outline = t > 0 ? c.outline : -1;
+		const auto X = [&](int b) { return (int)std::floor(view.toScreenX(r.x + std::min(b * shape.blockW, r.width))); };
+		const auto Y = [&](int b) { return (int)std::floor(view.toScreenY(r.y + std::min(b * shape.blockH, r.height))); };
 
 		for (const Piece& p : shape.pieces) {
-			const Colors& c = colors[p.state];
+			const int op = p.state == Visited ? 100 : style.knownOpacity;
 			switch (p.side) {
-			case Fill:   add(out, X(p.x0), Y(p.y0), X(p.x1), Y(p.y1), c.fill); break;
-			case Top:    add(edges, X(p.x0), Y(p.y0), X(p.x1), Y(p.y0) + t, c.outline); break;
-			case Bottom: add(edges, X(p.x0), Y(p.y0) - t, X(p.x1), Y(p.y0), c.outline); break;
-			case Left:   add(edges, X(p.x0), Y(p.y0), X(p.x0) + t, Y(p.y1), c.outline); break;
-			case Right:  add(edges, X(p.x0) - t, Y(p.y0), X(p.x0), Y(p.y1), c.outline); break;
+			case Fill:   add(out, X(p.x0), Y(p.y0), X(p.x1), Y(p.y1), c.fill, op); break;
+			case Top:    add(edges, X(p.x0), Y(p.y0), X(p.x1), Y(p.y0) + t, outline, op); break;
+			case Bottom: add(edges, X(p.x0), Y(p.y0) - t, X(p.x1), Y(p.y0), outline, op); break;
+			case Left:   add(edges, X(p.x0), Y(p.y0), X(p.x0) + t, Y(p.y1), outline, op); break;
+			case Right:  add(edges, X(p.x0) - t, Y(p.y0), X(p.x0), Y(p.y1), outline, op); break;
 			}
 		}
 	}

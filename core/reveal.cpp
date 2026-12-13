@@ -8,47 +8,6 @@
 namespace minimap {
 
 // ------------------------------------------------------------------------------------------------
-// Cells (as visited mode, simple cell shapes)
-// ------------------------------------------------------------------------------------------------
-int cellColumns(const Room& room, int cellW) { return cellW > 0 ? (room.width + cellW - 1) / cellW : 1; }
-int cellRows(const Room& room, int cellH) { return cellH > 0 ? (room.height + cellH - 1) / cellH : 1; }
-
-// Tiles covered by a cell, end exclusive.
-static void cellTiles(const Room& r, int cx, int cy, int cellW, int cellH, int& tx0, int& ty0, int& tx1, int& ty1) {
-	const int px0 = cx * cellW, py0 = cy * cellH;
-	const int px1 = std::min(px0 + cellW, r.width), py1 = std::min(py0 + cellH, r.height);
-	tx0 = std::max(0, px0 / r.tileW);
-	ty0 = std::max(0, py0 / r.tileH);
-	tx1 = std::min(r.cols, (px1 + r.tileW - 1) / r.tileW);
-	ty1 = std::min(r.rows, (py1 + r.tileH - 1) / r.tileH);
-}
-
-bool revealCell(World& world, int room, int cx, int cy, int cellW, int cellH, uint8_t level) {
-	if (!world.ensureLoaded(room) || cellW <= 0 || cellH <= 0) { return false; }
-	const Room& r = world.rooms[room];
-	RoomState& st = world.states[room];
-	int tx0, ty0, tx1, ty1;
-	cellTiles(r, cx, cy, cellW, cellH, tx0, ty0, tx1, ty1);
-	bool changed = false;
-	for (int ty = ty0; ty < ty1; ++ty) {
-		for (int tx = tx0; tx < tx1; ++tx) { changed |= st.raise(r, tx, ty, level); }
-	}
-	if (changed) { world.touch(room); }
-	return changed;
-}
-
-bool isCellVisited(World& world, int room, int cx, int cy, int cellW, int cellH) {
-	if (!world.ensureLoaded(room) || cellW <= 0 || cellH <= 0) { return false; }
-	const Room& r = world.rooms[room];
-	int tx0, ty0, tx1, ty1;
-	cellTiles(r, cx, cy, cellW, cellH, tx0, ty0, tx1, ty1);
-	for (int ty = ty0; ty < ty1; ++ty) {
-		for (int tx = tx0; tx < tx1; ++tx) { if (world.states[room].at(r, tx, ty) == Visited) { return true; } }
-	}
-	return false;
-}
-
-// ------------------------------------------------------------------------------------------------
 // Sight-based reveal
 // ------------------------------------------------------------------------------------------------
 int revealBySight(World& world, double wx, double wy, const WorldRect& view) {
@@ -160,6 +119,7 @@ void revealRoom(World& world, int room) {
 	RoomState& st = world.states[room];
 	st.revealed = true;
 	for (uint8_t& t : st.tiles) { t = std::max<uint8_t>(t, Known); }
+	st.discovered = true;
 	world.touch(room);
 }
 
@@ -178,8 +138,10 @@ void resetReveal(World& world) {
 	for (size_t i = 0; i < world.rooms.size(); ++i) {
 		RoomState& st = world.states[i];
 		std::fill(st.tiles.begin(), st.tiles.end(), (uint8_t)Hidden);
-		st.entered = st.revealed = false;
-		st.openBlockers.clear();
+		st.entered = st.revealed = st.discovered = false;
+		st.solidOverrides.clear();
+		st.objectStates.clear();
+		world.updateSolid((int)i);
 		world.touch((int)i);
 	}
 }
@@ -198,7 +160,7 @@ bool isSectionRevealed(World& world, const std::string& section) {
 bool isRevealedAt(World& world, double wx, double wy) {
 	int tx, ty;
 	const int r = world.tileAt(wx, wy, tx, ty);
-	return r >= 0 && !world.isHidden(r) && world.states[r].at(world.rooms[r], tx, ty) >= Known;
+	return r >= 0 && world.states[r].at(world.rooms[r], tx, ty) >= Known;
 }
 
 void countExplored(World& world, long long& visited, long long& total) {

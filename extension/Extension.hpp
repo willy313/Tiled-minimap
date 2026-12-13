@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "core/overlay.h"
+#include "core/markers.h"
 #include "core/render.h"
 #include "core/reveal.h"
 #include "core/save_state.h"
@@ -48,52 +48,75 @@ public:
 	// ======================================
 	// Map data (all of the logic lives in core/, see the README)
 	// ======================================
-	minimap::World world;           // rooms, what their maps say, and what was discovered
-	minimap::Explorer explorer;     // reveal modes
+	// Shared by every minimap object of the application and kept between frames: the world, what was discovered, the
+	// marker rules and pictures. Stored with Runtime.WriteGlobal, never freed (it lives as long as the application).
+	struct Session
+	{
+		std::string worldPath;          // UTF-8
+		minimap::World world;           // maps, what they say, and the runtime state (discovered, doors, object states)
+		minimap::Markers markers;       // which Tiled objects show which marker, marker visibilities
+		struct Picture { std::unique_ptr<DarkEdif::Surface> surf; int hotX = 0, hotY = 0; };
+		std::map<std::string, Picture> pictures;   // by "marker|state", lower case
+		std::set<int> reportedMapErrors;
+	};
+	Session* session = nullptr;
+	minimap::World& world() { return session->world; }
+
+	// This object's own settings (from its properties, changed by actions)
+	minimap::Explorer explorer;     // reveal mode
 	minimap::Style style;           // shape and colours
 	minimap::View view;             // pan and zoom
-	minimap::Overlay overlay;       // icons and tracked markers
-	minimap::Renderer renderer;     // cached room shapes -> rectangles
+	minimap::Renderer renderer;     // cached map shapes -> rectangles
+	minimap::PropertyNames startNames;   // Tiled names from the properties, used when this object loads a new world
+	int blockTiles = 1;             // block size property: 0 = the Fusion window size
 
-	std::string worldPath;          // UTF-8
-	std::string pendingLoad;        // world file from the properties, loaded on the first Handle()
-	int coordMode = 0;              // 0 = Fusion coordinates are local to the current room, 1 = world coordinates
-	int currentRoom = -1;           // room the player marker is in
-	bool customArea = false;        // the visible area was set by an action instead of the Fusion window
-	minimap::WorldRect customAreaRect;
-	int cellSizeW = 0, cellSizeH = 0;   // 0 = Fusion window size
-	std::string followMarker;       // lower case; blank = none
+	// Current map: positions of this frame are inside it. -1 = whole world (world positions), -2 = none yet.
+	enum class MapMode { FrameName = 0, ByAction = 1, WholeWorld = 2 };
+	MapMode mapMode = MapMode::FrameName;
+	int currentMap = -2;
+	std::string currentMapName;     // kept so the index can be found again after loading a world
+
+	// The player and the Fusion objects that show markers, found again each frame by their fixed value
+	int playerFixed = 0;            // 0 = none
+	std::string playerMarker;       // lower case, blank = no marker
+	bool hasPlayerPos = false;
+	double playerX = 0, playerY = 0;   // world pixels
+	bool followPlayer = false;
+	struct ObjectMarker { int fixed; std::string marker; double x, y; };
+	std::vector<ObjectMarker> objectMarkers;
 
 	// Errors: Error$ gives the last one; "On error" fires once for each, from Handle()
 	std::string lastError;
 	std::vector<std::string> pendingErrors;
-	std::set<int> reportedRoomErrors;
 	void SetError(const std::string& utf8);
 
 	// ======================================
 	// Drawing
 	// ======================================
-	int viewW = 200, viewH = 150;   // map area (the object's size)
-	bool hasBackground = false;
+	int viewW = 200, viewH = 150;   // minimap size (the object's size)
 	std::uint32_t background = 0;   // 0xRRGGBB
-	int backgroundOpacity = 100;
+	int backgroundOpacity = 0;
 	std::map<std::uint32_t, std::unique_ptr<DarkEdif::Surface>> colorSurfs;   // 1x1 surface per colour, stretched to fill rectangles
-	struct IconImage { std::unique_ptr<DarkEdif::Surface> surf; int hotX = 0, hotY = 0; };
-	std::map<std::string, IconImage> iconImages;                              // by lower-case icon type
 	std::vector<minimap::DrawRect> rects;
-	std::vector<minimap::IconToDraw> icons;
+	std::vector<minimap::MarkerToDraw> markersToDraw;
 	long long handleCalls = 0, displayCalls = 0, blits = 0, failedBlits = 0;
 
 	void FillRect(DarkEdif::Surface& frame, int x, int y, int w, int h, std::uint32_t rgb, int opacity);
-	void DrawIcon(DarkEdif::Surface& frame, const minimap::IconToDraw& icon, int left, int top);
+	void DrawMarker(DarkEdif::Surface& frame, const minimap::MarkerToDraw& marker, int left, int top);
 	void GetWindowPosition(int& wx, int& wy);    // top-left of the window in the frame
 	void GetWindowSize(int& w, int& h);
-	minimap::WorldRect VisibleArea();            // the area the player sees, in world pixels (sight reveal)
-	void ApplyCellSize();
+	std::string FrameName();
+	minimap::WorldRect VisibleArea();            // the Fusion window, in world pixels
+	void UpdateObjects();                        // player and object marker positions
 	bool ReadFile(const std::string& utf8Path, std::string& out);
-	minimap::Marker& MarkerFor(const std::string& utf8Name);
-	int RoomParam(const TCHAR* name);            // room index, or -1 (and an error)
-	int MapOriginX();                            // frame position of the map area's top-left corner
+	void AttachWorld(bool fit);                  // after a world was loaded or found: current map, view
+	void SetCurrentMapIndex(int index);
+	bool MapOrigin(double& x, double& y);        // world position of the current map's corner; false if there is no current map
+	bool ToWorld(double x, double y, double& wx, double& wy);   // game position -> world
+	int MapParam(const TCHAR* name, const char* what);         // map index (blank = the current map), or -1 (and an error)
+	bool CheckObject(int map, int id, const char* what);       // the map has that Tiled object (else an error)
+	void TiledNamesChanged();
+	int MapOriginX();                            // frame position of the minimap's top-left corner
 	int MapOriginY();
 	const TCHAR* Text(const std::string& utf8);  // copies a string for an expression result
 
@@ -101,84 +124,64 @@ public:
 	// Actions
 	// ======================================
 	void LoadWorld(const TCHAR* path);
-	void ResetMap();
-	void UnloadWorld();
-	void SetPropertyName(int role, const TCHAR* name);
-	void SetCollisionLayers(const TCHAR* names);
-	void SetRevealMode(int mode);
-	void SetCellSize(int w, int h);
-	void RevealRoom(const TCHAR* room);
+	void SetCurrentMap(const TCHAR* name);
+	void SetMarkerImage(const TCHAR* name, const TCHAR* state, RunObject* object);
+	void SetMarkerVisibility(const TCHAR* name, int visibility);
+	void ShowTiledObjects(int matchBy, const TCHAR* value, const TCHAR* marker);
+	void SetTiledObjectState(int id, const TCHAR* state, const TCHAR* map);
+	void SetPlayerObject(RunObject* object, const TCHAR* marker);
+	void ShowMarkerAtObject(const TCHAR* marker, RunObject* object);
+	void RemoveMarkerAtObject(RunObject* object);
+	void RevealMap(const TCHAR* map);
 	void RevealSection(const TCHAR* section);
 	void RevealAll();
-	void SetBlockerOpen(const TCHAR* room, int objectId, int open);
-	void SetCoordinateMode(int mode);
-	void SetVisibleArea(int x, int y, int w, int h);
-	void UseFusionCamera();
-	void SetMarkerRoomPosition(const TCHAR* name, const TCHAR* room, int x, int y);
-	void SetMarkerWorldPosition(const TCHAR* name, int x, int y);
-	void SetMarkerIcon(const TCHAR* name, const TCHAR* type);
-	void SetMarkerVisibility(const TCHAR* name, int mode);
-	void RemoveMarker(const TCHAR* name);
-	void SetIconImage(const TCHAR* type, RunObject* object);
-	void AddIconWorld(const TCHAR* id, const TCHAR* type, int x, int y, int always);
-	void AddIconRoom(const TCHAR* id, const TCHAR* type, const TCHAR* room, int x, int y, int always);
-	void RemoveIcon(const TCHAR* id);
-	void SetObjectIconType(const TCHAR* room, int objectId, const TCHAR* type);
-	void SetMapShape(int shape);
-	void SetShapeResolution(int tilesPerDot);
-	void SetFillMode(int filled);
+	void ResetMap();
+	void SetRevealMode(int mode);
+	void SetShowWalls(int show);
+	void SetBlockSize(int tiles);
+	void SetColors(int where, const TCHAR* name, int fill, int outline);
 	void SetOutlineWidth(int width);
-	void SetColors(int shape, int state, int fill, int outline);
-	void SetSectionColors(const TCHAR* section, int state, int fill, int outline);
+	void SetKnownOpacity(int opacity);
 	void SetBackground(int color, int opacity);
+	void SetCollisionLayers(const TCHAR* names);
+	void SetSolidObjectProperty(const TCHAR* name);
+	void SetTiledObjectSolid(int id, int solid, const TCHAR* map);
+	void SetSectionProperty(const TCHAR* name);
+	void SetFillColourProperty(const TCHAR* name);
+	void SetOutlineColourProperty(const TCHAR* name);
 	void SetZoom(float zoom);
 	void ZoomBy(float factor);
 	void PanBy(int dx, int dy);
-	void CenterOnWorld(int x, int y);
-	void CenterOnMarker(const TCHAR* name);
-	void FollowMarker(const TCHAR* name);
+	void CenterOn(int x, int y);
+	void FollowPlayer(int follow);
 	void FitWorld();
-	void SetMapSize(int w, int h);
+	void SetMinimapSize(int w, int h);
+	void SaveToFile(const TCHAR* path);
+	void LoadFromFile(const TCHAR* path);
 	void LoadState(const TCHAR* text);
 
 	// ======================================
 	// Conditions
 	// ======================================
-	bool IsWorldLoaded();
 	bool OnError();
-	bool IsRoomVisited(const TCHAR* room);
-	bool IsRoomKnown(const TCHAR* room);
-	bool IsCellVisited(const TCHAR* room, int cx, int cy);
+	bool IsMapVisited(const TCHAR* map);
 	bool IsSectionRevealed(const TCHAR* section);
+	bool IsDiscoveredAt(int x, int y);
 
 	// ======================================
 	// Expressions
 	// ======================================
-	int RoomCount();
-	const TCHAR* RoomName(int index);
-	const TCHAR* CurrentRoom();
-	const TCHAR* RoomAtWorld(int x, int y);
-	int VisitedTiles();
-	int TotalTiles();
+	const TCHAR* CurrentMap();
 	float ExploredPercent();
 	float Zoom();
-	int ViewCenterX();
-	int ViewCenterY();
-	const TCHAR* State();
-	int MapXFromRoom(const TCHAR* room, int x);
-	int MapYFromRoom(const TCHAR* room, int y);
-	int MapXFromWorld(int x);
-	int MapYFromWorld(int y);
-	int WorldXFromMap(int x);
-	int WorldYFromMap(int y);
-	const TCHAR* RoomAtMap(int x, int y);
-	int RoomX(const TCHAR* room);
-	int RoomY(const TCHAR* room);
-	int RoomWidth(const TCHAR* room);
-	int RoomHeight(const TCHAR* room);
-	const TCHAR* RoomSection(const TCHAR* room);
-	int MarkerX(const TCHAR* name);
-	int MarkerY(const TCHAR* name);
+	const TCHAR* DiscoveredMapText();
+	int TiledObjectAt(int x, int y);
+	const TCHAR* TiledObjectState(int id, const TCHAR* map);
+	int MinimapXOf(int x);
+	int MinimapYOf(int y);
+	int GameXAt(int x);
+	int GameYAt(int y);
+	const TCHAR* MapAt(int x, int y);
 	const TCHAR* Error();
 	const TCHAR* DebugInfo();
 

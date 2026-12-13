@@ -17,347 +17,303 @@
 				"World",
 				[
 					0,
-					"Load world file ..."
+					"Load world file"
 				],
+				"Separator",
 				[
 					1,
-					"Reset discovered map"
-				],
-				[
-					2,
-					"Unload world"
-				]
-			],
-			[
-				"Tiled names",
-				[
-					3,
-					"Set Tiled property name for ... to ..."
-				],
-				[
-					4,
-					"Set collision tile layers to ..."
-				]
-			],
-			[
-				"Reveal",
-				[
-					5,
-					"Set reveal mode to ..."
-				],
-				[
-					6,
-					"Set cell size to ... x ..."
-				],
-				[
-					7,
-					"Reveal room ..."
-				],
-				[
-					8,
-					"Reveal section ..."
-				],
-				[
-					9,
-					"Reveal whole world"
-				],
-				[
-					10,
-					"Set blocker ... in room ... open: ..."
-				],
-				[
-					11,
-					"Set Fusion coordinates to ..."
-				],
-				[
-					12,
-					"Set visible area to (..., ...) size ... x ..."
-				],
-				[
-					13,
-					"Use the Fusion window as the visible area"
+					"Set current map"
 				]
 			],
 			[
 				"Markers",
 				[
-					14,
-					"Set marker ... position to (..., ...) in room ..."
+					2,
+					"Marker pictures",
+					true
 				],
 				[
-					15,
-					"Set marker ... position to world (..., ...)"
+					2,
+					"Set marker image"
 				],
 				[
-					16,
-					"Set marker ... icon to ..."
+					3,
+					"Set marker visibility"
+				],
+				"Separator",
+				[
+					4,
+					"Tiled objects",
+					true
 				],
 				[
-					17,
-					"Set marker ... visibility to ..."
+					4,
+					"Show Tiled objects as marker"
 				],
 				[
-					18,
-					"Remove marker ..."
+					5,
+					"Set Tiled object state"
+				],
+				"Separator",
+				[
+					6,
+					"Fusion objects",
+					true
+				],
+				[
+					6,
+					"Set player object"
+				],
+				[
+					7,
+					"Show marker at Fusion object"
+				],
+				[
+					8,
+					"Remove marker at Fusion object"
 				]
 			],
 			[
-				"Icons",
+				"Reveal",
 				[
-					19,
-					"Set icon image of type ... from ..."
+					9,
+					"Reveal map"
 				],
 				[
-					20,
-					"Add icon ... of type ... at world (..., ...), always visible: ..."
+					10,
+					"Reveal section"
 				],
 				[
-					21,
-					"Add icon ... of type ... at (..., ...) in room ..., always visible: ..."
+					11,
+					"Reveal whole world"
 				],
+				"Separator",
 				[
-					22,
-					"Remove icon ..."
+					12,
+					"Reset discovered map"
 				],
+				"Separator",
 				[
-					23,
-					"Set icon of Tiled object ... in room ... to ..."
+					13,
+					"Set reveal mode"
 				]
 			],
 			[
 				"Style",
 				[
+					14,
+					"Set show walls"
+				],
+				[
+					15,
+					"Set block size"
+				],
+				"Separator",
+				[
+					16,
+					"Set colours"
+				],
+				[
+					17,
+					"Set outline width"
+				],
+				[
+					18,
+					"Set known opacity"
+				],
+				"Separator",
+				[
+					19,
+					"Set background"
+				]
+			],
+			[
+				"Tiled properties",
+				[
+					20,
+					"Solids are the collisions/walls",
+					true
+				],
+				[
+					20,
+					"Set Tiled layers as solid"
+				],
+				[
+					21,
+					"Set Tiled objects as solid"
+				],
+				[
+					22,
+					"Change Tiled object solid state"
+				],
+				"Separator",
+				[
+					23,
+					"Assign Tiled properties",
+					true
+				],
+				[
+					23,
+					"Set section property"
+				],
+				[
 					24,
-					"Set map shape to ..."
+					"Set fill colour property"
 				],
 				[
 					25,
-					"Set shape resolution to ... tiles per dot"
-				],
-				[
-					26,
-					"Set fill mode to ..."
-				],
-				[
-					27,
-					"Set outline width to ..."
-				],
-				[
-					28,
-					"Set ... colours for state ...: fill ..., outline ..."
-				],
-				[
-					29,
-					"Set section ... colours for state ...: fill ..., outline ..."
-				],
-				[
-					30,
-					"Set background colour to ..., opacity ..."
+					"Set outline colour property"
 				]
 			],
 			[
 				"View",
 				[
+					26,
+					"Set zoom"
+				],
+				[
+					27,
+					"Zoom by"
+				],
+				[
+					28,
+					"Pan by"
+				],
+				"Separator",
+				[
+					29,
+					"Center view on"
+				],
+				[
+					30,
+					"Keep view centred on player"
+				],
+				[
 					31,
-					"Set zoom to ..."
-				],
-				[
-					32,
-					"Zoom by ..."
-				],
-				[
-					33,
-					"Pan by (..., ...) pixels"
-				],
-				[
-					34,
-					"Center view on world (..., ...)"
-				],
-				[
-					35,
-					"Center view on marker ..."
-				],
-				[
-					36,
-					"Keep view centred on marker ..."
-				],
-				[
-					37,
 					"Fit whole world in view"
 				],
+				"Separator",
 				[
-					38,
-					"Set map size to ... x ..."
+					32,
+					"Set minimap size"
 				]
 			],
 			[
 				"Save",
 				[
-					39,
-					"Load discovered map from ..."
+					33,
+					"Save discovered map"
+				],
+				[
+					34,
+					"Load discovered map"
+				],
+				"Separator",
+				[
+					35,
+					"Load discovered map from text"
 				]
 			]
 		],
 		"ConditionMenu": [
 			[
-				"World",
-				[
-					0,
-					"World is loaded"
-				],
-				[
-					1,
-					"On error"
-				]
+				0,
+				"On error"
+			],
+			"Separator",
+			[
+				1,
+				"Map has been visited"
 			],
 			[
-				"Reveal",
-				[
-					2,
-					"Room ... has been visited"
-				],
-				[
-					3,
-					"Room ... is on the map (visited or revealed)"
-				],
-				[
-					4,
-					"Cell (..., ...) of room ... has been visited"
-				],
-				[
-					5,
-					"Section ... is fully revealed"
-				]
+				2,
+				"Section is fully revealed"
+			],
+			[
+				3,
+				"Position is discovered"
 			]
 		],
 		"ExpressionMenu": [
 			[
-				"World",
-				[
-					0,
-					"RoomCount("
-				],
-				[
-					1,
-					"RoomName$("
-				],
-				[
-					2,
-					"CurrentRoom$("
-				],
-				[
-					3,
-					"RoomAtWorld$("
-				],
-				[
-					18,
-					"RoomWorldX("
-				],
-				[
-					19,
-					"RoomWorldY("
-				],
-				[
-					20,
-					"RoomPixelWidth("
-				],
-				[
-					21,
-					"RoomPixelHeight("
-				],
-				[
-					22,
-					"RoomSection$("
-				]
+				0,
+				"CurrentMap$"
 			],
 			[
-				"Explored",
+				1,
+				"ExploredPercent"
+			],
+			[
+				2,
+				"Zoom"
+			],
+			"Separator",
+			[
+				"Markers",
 				[
 					4,
-					"VisitedTiles("
+					"Tiled objects",
+					true
+				],
+				[
+					4,
+					"TiledObjectAt"
 				],
 				[
 					5,
-					"TotalWalkableTiles("
-				],
-				[
-					6,
-					"ExploredPercent("
-				]
-			],
-			[
-				"View",
-				[
-					7,
-					"Zoom("
-				],
-				[
-					8,
-					"ViewCenterX("
-				],
-				[
-					9,
-					"ViewCenterY("
-				]
-			],
-			[
-				"Save",
-				[
-					10,
-					"State$("
+					"TiledObjectState$"
 				]
 			],
 			[
 				"Positions",
 				[
-					11,
-					"MapXFromRoom("
+					6,
+					"Game position to minimap",
+					true
 				],
 				[
-					12,
-					"MapYFromRoom("
+					6,
+					"MinimapXOf"
 				],
 				[
-					13,
-					"MapXFromWorld("
+					7,
+					"MinimapYOf"
+				],
+				"Separator",
+				[
+					8,
+					"Point on the minimap to game",
+					true
 				],
 				[
-					14,
-					"MapYFromWorld("
+					8,
+					"GameXAt"
 				],
 				[
-					15,
-					"WorldXFromMap("
+					9,
+					"GameYAt"
 				],
 				[
-					16,
-					"WorldYFromMap("
-				],
-				[
-					17,
-					"RoomAtMap$("
+					10,
+					"MapAt$"
 				]
 			],
 			[
-				"Markers",
+				"Save",
 				[
-					23,
-					"MarkerWorldX("
-				],
-				[
-					24,
-					"MarkerWorldY("
+					3,
+					"DiscoveredMapText$"
 				]
 			],
 			[
 				"Debug",
 				[
-					25,
-					"Error$("
+					11,
+					"Error$"
 				],
 				[
-					26,
-					"DebugInfo$("
+					12,
+					"DebugInfo$"
 				]
 			]
 		],
@@ -372,61 +328,119 @@
 				]
 			},
 			{
-				"Title": "Reset discovered map"
-			},
-			{
-				"Title": "Unload world"
-			},
-			{
-				"Title": "Set Tiled property name for %0 to %1",
+				"Title": "Set current map to %0",
 				"Parameters": [
 					[
-						"Integer",
-						"Role: 0 = section, 1 = map colour, 2 = outline colour, 3 = secret room, 4 = blocker, 5 = icon, 6 = icon always visible, 7 = solid object"
+						"Text",
+						"Map name, or blank = this frame holds the whole world (overrides the 'Current map' property)"
+					]
+				]
+			},
+			{
+				"Title": "Set marker %0, state %1, image from %2",
+				"Parameters": [
+					[
+						"Text",
+						"Marker name (e.g. chest)"
 					],
 					[
 						"Text",
-						"Property name in your Tiled project (blank = don't use this feature)"
+						"State (blank = the normal picture, used for any state without its own picture)"
+					],
+					[
+						"Object",
+						"Active object: its current image and hot spot are copied"
 					]
 				]
 			},
 			{
-				"Title": "Set collision tile layers to %0",
+				"Title": "Set visibility of marker %0 to %1",
 				"Parameters": [
 					[
 						"Text",
-						"Tile layer names, separated by commas (non-empty tiles are solid)"
-					]
-				]
-			},
-			{
-				"Title": "Set reveal mode to %0",
-				"Parameters": [
-					[
-						"Integer",
-						"0 = as visited (everything in the visible area), 1 = sight (what the player can see), 2 = by action only"
-					]
-				]
-			},
-			{
-				"Title": "Set cell size to %0 x %1",
-				"Parameters": [
-					[
-						"Integer",
-						"Cell width in pixels for the simple cells shape (0 = Fusion window width)"
+						"Marker name"
 					],
 					[
 						"Integer",
-						"Cell height in pixels for the simple cells shape (0 = Fusion window height)"
+						"0 = always, 1 = when its map is discovered, 2 = when its spot is discovered (default), 3 = always, kept at the edge of the minimap, 4 = hidden"
 					]
 				]
 			},
 			{
-				"Title": "Reveal room %0",
+				"Title": "Show Tiled objects whose %0 is %1 as marker %2",
+				"Parameters": [
+					[
+						"Integer",
+						"Match by: 0 = class, 1 = name"
+					],
+					[
+						"Text",
+						"Class or name to match (e.g. chest), in every map of the world"
+					],
+					[
+						"Text",
+						"Marker name (its picture comes from 'Set marker image')"
+					]
+				]
+			},
+			{
+				"Title": "Set state of Tiled object %0 in map %2 to %1",
+				"Parameters": [
+					[
+						"Integer",
+						"Tiled object ID (e.g. from an alterable value, or TiledObjectAt)"
+					],
+					[
+						"Text",
+						"State (e.g. open): picks the marker picture for that state; it does not affect sight"
+					],
+					[
+						"Text",
+						"Map name (blank = the current map)"
+					]
+				]
+			},
+			{
+				"Title": "Set player object to %0, marker %1",
+				"Parameters": [
+					[
+						"Object",
+						"Active object: its position drives the reveal, every frame"
+					],
+					[
+						"Text",
+						"Marker name for the player (e.g. player; blank = no marker)"
+					]
+				]
+			},
+			{
+				"Title": "Show marker %0 at %1",
 				"Parameters": [
 					[
 						"Text",
-						"Room name (the map's file name, with or without folder and extension)"
+						"Marker name"
+					],
+					[
+						"Object",
+						"Active object: one marker per instance, following it"
+					]
+				]
+			},
+			{
+				"Title": "Remove marker at %0",
+				"Parameters": [
+					[
+						"Object",
+						"Active object"
+					]
+				]
+			},
+			{
+				"Title": "Reveal map %0",
+				"Parameters": [
+					[
+						"Text",
+						"Map name (the Tiled map's file name, with or without folder and extension)"
 					]
 				]
 			},
@@ -443,245 +457,53 @@
 				"Title": "Reveal whole world"
 			},
 			{
-				"Title": "Set blocker %1 in room %0 open: %2",
+				"Title": "Reset discovered map"
+			},
+			{
+				"Title": "Set reveal mode to %0",
 				"Parameters": [
 					[
-						"Text",
-						"Room name (the map's file name, with or without folder and extension)"
-					],
-					[
 						"Integer",
-						"Tiled object ID of the blocker"
-					],
-					[
-						"Integer",
-						"1 = open (sight passes), 0 = closed"
+						"0 = as visited, 1 = sight, 2 = by action only (overrides the property)"
 					]
 				]
 			},
 			{
-				"Title": "Set Fusion coordinates to %0",
+				"Title": "Set show walls to %0",
 				"Parameters": [
 					[
 						"Integer",
-						"0 = local to the current room (one Tiled map per frame), 1 = world coordinates"
+						"1 = draw walls (collision layers and solid objects), 0 = plain blocks (overrides the property)"
 					]
 				]
 			},
 			{
-				"Title": "Set visible area to (%0, %1) size %2 x %3",
+				"Title": "Set block size to %0 tiles",
 				"Parameters": [
 					[
 						"Integer",
-						"World X"
-					],
-					[
-						"Integer",
-						"World Y"
-					],
-					[
-						"Integer",
-						"Width"
-					],
-					[
-						"Integer",
-						"Height"
+						"Block size in tiles, each way (1 = full detail, 0 = the Fusion window size) (overrides the property)"
 					]
 				]
 			},
 			{
-				"Title": "Use the Fusion window as the visible area"
-			},
-			{
-				"Title": "Set marker %0 position to (%2, %3) in room %1",
-				"Parameters": [
-					[
-						"Text",
-						"Marker name (e.g. player)"
-					],
-					[
-						"Text",
-						"Room name (the map's file name, with or without folder and extension)"
-					],
-					[
-						"Integer",
-						"X inside the room"
-					],
-					[
-						"Integer",
-						"Y inside the room"
-					]
-				]
-			},
-			{
-				"Title": "Set marker %0 position to world (%1, %2)",
-				"Parameters": [
-					[
-						"Text",
-						"Marker name (e.g. player)"
-					],
-					[
-						"Integer",
-						"World X"
-					],
-					[
-						"Integer",
-						"World Y"
-					]
-				]
-			},
-			{
-				"Title": "Set marker %0 icon to %1",
-				"Parameters": [
-					[
-						"Text",
-						"Marker name (e.g. player)"
-					],
-					[
-						"Text",
-						"Icon type (see 'Set icon image')"
-					]
-				]
-			},
-			{
-				"Title": "Set marker %0 visibility to %1",
-				"Parameters": [
-					[
-						"Text",
-						"Marker name (e.g. player)"
-					],
-					[
-						"Integer",
-						"0 = always, 1 = only where discovered, 2 = always and kept inside the map, 3 = hidden"
-					]
-				]
-			},
-			{
-				"Title": "Remove marker %0",
-				"Parameters": [
-					[
-						"Text",
-						"Marker name (e.g. player)"
-					]
-				]
-			},
-			{
-				"Title": "Set icon image of type %0 from %1",
-				"Parameters": [
-					[
-						"Text",
-						"Icon type (e.g. door_locked, player)"
-					],
-					[
-						"Object",
-						"Active object: its current image is copied"
-					]
-				]
-			},
-			{
-				"Title": "Add icon %0 of type %1 at world (%2, %3), always visible: %4",
-				"Parameters": [
-					[
-						"Text",
-						"Icon ID (to remove it later)"
-					],
-					[
-						"Text",
-						"Icon type"
-					],
-					[
-						"Integer",
-						"World X"
-					],
-					[
-						"Integer",
-						"World Y"
-					],
-					[
-						"Integer",
-						"1 = always visible, 0 = only where discovered"
-					]
-				]
-			},
-			{
-				"Title": "Add icon %0 of type %1 at (%3, %4) in room %2, always visible: %5",
-				"Parameters": [
-					[
-						"Text",
-						"Icon ID (to remove it later)"
-					],
-					[
-						"Text",
-						"Icon type"
-					],
-					[
-						"Text",
-						"Room name (the map's file name, with or without folder and extension)"
-					],
-					[
-						"Integer",
-						"X inside the room"
-					],
-					[
-						"Integer",
-						"Y inside the room"
-					],
-					[
-						"Integer",
-						"1 = always visible, 0 = only where discovered"
-					]
-				]
-			},
-			{
-				"Title": "Remove icon %0",
-				"Parameters": [
-					[
-						"Text",
-						"Icon ID"
-					]
-				]
-			},
-			{
-				"Title": "Set icon of Tiled object %1 in room %0 to %2",
-				"Parameters": [
-					[
-						"Text",
-						"Room name (the map's file name, with or without folder and extension)"
-					],
-					[
-						"Integer",
-						"Tiled object ID"
-					],
-					[
-						"Text",
-						"Icon type (blank = hide the icon)"
-					]
-				]
-			},
-			{
-				"Title": "Set map shape to %0",
+				"Title": "Set colours of %0 %1: fill %2, outline %3",
 				"Parameters": [
 					[
 						"Integer",
-						"0 = simple cells, 1 = collision shape"
-					]
-				]
-			},
-			{
-				"Title": "Set shape resolution to %0 tiles per dot",
-				"Parameters": [
+						"Where: 0 = everywhere (overrides the Fill and Outline colour properties), 1 = section, 2 = map"
+					],
+					[
+						"Text",
+						"Section or map name (ignored for everywhere)"
+					],
 					[
 						"Integer",
-						"Tiles per map dot, each way (1 = full detail)"
-					]
-				]
-			},
-			{
-				"Title": "Set fill mode to %0",
-				"Parameters": [
+						"Fill colour (-1 = no fill)"
+					],
 					[
 						"Integer",
-						"0 = outlines only, 1 = filled"
+						"Outline colour (-1 = no outline)"
 					]
 				]
 			},
@@ -690,49 +512,16 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Outline width in screen pixels"
+						"Outline width in screen pixels (overrides the property)"
 					]
 				]
 			},
 			{
-				"Title": "Set %0 colours for state %1: fill %2, outline %3",
+				"Title": "Set known opacity to %0",
 				"Parameters": [
 					[
 						"Integer",
-						"0 = simple cells, 1 = collision shape"
-					],
-					[
-						"Integer",
-						"State: 0 = known (revealed by an action), 1 = visited"
-					],
-					[
-						"Integer",
-						"Fill colour"
-					],
-					[
-						"Integer",
-						"Outline colour"
-					]
-				]
-			},
-			{
-				"Title": "Set section %0 colours for state %1: fill %2, outline %3",
-				"Parameters": [
-					[
-						"Text",
-						"Section name"
-					],
-					[
-						"Integer",
-						"State: 0 = known (revealed by an action), 1 = visited"
-					],
-					[
-						"Integer",
-						"Fill colour"
-					],
-					[
-						"Integer",
-						"Outline colour"
+						"Opacity 0 to 100 of places revealed by an action but not seen yet (overrides the property)"
 					]
 				]
 			},
@@ -741,11 +530,73 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Colour"
+						"Background colour (overrides the property)"
 					],
 					[
 						"Integer",
-						"Opacity 0 to 100 (0 = no background)"
+						"Background opacity 0 to 100 (0 = no background)"
+					]
+				]
+			},
+			{
+				"Title": "Set solid Tiled layers to %0",
+				"Parameters": [
+					[
+						"Text",
+						"Tile layer names, separated by commas (overrides the property)"
+					]
+				]
+			},
+			{
+				"Title": "Set solid Tiled object property to %0",
+				"Parameters": [
+					[
+						"Text",
+						"Object property name (bool) (overrides the property)"
+					]
+				]
+			},
+			{
+				"Title": "Set Tiled object %0 in map %2 solid: %1",
+				"Parameters": [
+					[
+						"Integer",
+						"Tiled object ID (an object marked with the solid object property, e.g. a door)"
+					],
+					[
+						"Integer",
+						"1 = solid (blocks sight, drawn as wall), 0 = open (sight passes, drawn as open space)"
+					],
+					[
+						"Text",
+						"Map name (blank = the current map)"
+					]
+				]
+			},
+			{
+				"Title": "Set section property to %0",
+				"Parameters": [
+					[
+						"Text",
+						"Map property name (string) (overrides the property)"
+					]
+				]
+			},
+			{
+				"Title": "Set fill colour property to %0",
+				"Parameters": [
+					[
+						"Text",
+						"Map property name (colour) (overrides the property)"
+					]
+				]
+			},
+			{
+				"Title": "Set outline colour property to %0",
+				"Parameters": [
+					[
+						"Text",
+						"Map property name (colour) (overrides the property)"
 					]
 				]
 			},
@@ -754,7 +605,7 @@
 				"Parameters": [
 					[
 						"Float",
-						"Map pixels per world pixel (e.g. 0.1)"
+						"Minimap pixels per world pixel (e.g. 0.1)"
 					]
 				]
 			},
@@ -772,42 +623,33 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Map pixels to the right"
+						"Minimap pixels to the right"
 					],
 					[
 						"Integer",
-						"Map pixels down"
+						"Minimap pixels down"
 					]
 				]
 			},
 			{
-				"Title": "Center view on world (%0, %1)",
+				"Title": "Center view on (%0, %1)",
 				"Parameters": [
 					[
 						"Integer",
-						"World X"
+						"X (inside the current map, or in the world when the current map is 'Whole world')"
 					],
 					[
 						"Integer",
-						"World Y"
+						"Y"
 					]
 				]
 			},
 			{
-				"Title": "Center view on marker %0",
+				"Title": "Keep view centred on the player: %0",
 				"Parameters": [
 					[
-						"Text",
-						"Marker name (e.g. player)"
-					]
-				]
-			},
-			{
-				"Title": "Keep view centred on marker %0",
-				"Parameters": [
-					[
-						"Text",
-						"Marker name (blank = stop following)"
+						"Integer",
+						"1 = follow the player, 0 = stop following"
 					]
 				]
 			},
@@ -815,7 +657,7 @@
 				"Title": "Fit whole world in view"
 			},
 			{
-				"Title": "Set map size to %0 x %1",
+				"Title": "Set minimap size to %0 x %1",
 				"Parameters": [
 					[
 						"Integer",
@@ -828,59 +670,45 @@
 				]
 			},
 			{
-				"Title": "Load discovered map from %0",
+				"Title": "Save discovered map to file %0",
 				"Parameters": [
 					[
 						"Text",
-						"Text from the State$ expression"
+						"File path; saves discovered places, solid objects switched on or off, which Tiled objects are shown as which marker, object states and marker visibility"
+					]
+				]
+			},
+			{
+				"Title": "Load discovered map from file %0",
+				"Parameters": [
+					[
+						"Text",
+						"File path written by 'Save discovered map'"
+					]
+				]
+			},
+			{
+				"Title": "Load discovered map from text %0",
+				"Parameters": [
+					[
+						"Text",
+						"Text from the DiscoveredMapText$ expression (for games with their own save system); same contents as the file"
 					]
 				]
 			}
 		],
 		"Conditions": [
 			{
-				"Title": "%o : World is loaded",
-				"Triggered": false
-			},
-			{
 				"Title": "%o : On error",
 				"Triggered": true
 			},
 			{
-				"Title": "%o : Room %0 has been visited",
+				"Title": "%o : Map %0 has been visited",
 				"Triggered": false,
 				"Parameters": [
 					[
 						"Text",
-						"Room name (the map's file name, with or without folder and extension)"
-					]
-				]
-			},
-			{
-				"Title": "%o : Room %0 is on the map (visited or revealed)",
-				"Triggered": false,
-				"Parameters": [
-					[
-						"Text",
-						"Room name (the map's file name, with or without folder and extension)"
-					]
-				]
-			},
-			{
-				"Title": "%o : Cell (%1, %2) of room %0 has been visited",
-				"Triggered": false,
-				"Parameters": [
-					[
-						"Text",
-						"Room name (the map's file name, with or without folder and extension)"
-					],
-					[
-						"Integer",
-						"Cell column (from 0)"
-					],
-					[
-						"Integer",
-						"Cell row (from 0)"
+						"Map name (the Tiled map's file name, with or without folder and extension)"
 					]
 				]
 			},
@@ -893,48 +721,26 @@
 						"Section name"
 					]
 				]
+			},
+			{
+				"Title": "%o : Position (%0, %1) is discovered",
+				"Triggered": false,
+				"Parameters": [
+					[
+						"Integer",
+						"X (inside the current map, or in the world when the current map is 'Whole world')"
+					],
+					[
+						"Integer",
+						"Y"
+					]
+				]
 			}
 		],
 		"Expressions": [
 			{
-				"Title": "RoomCount(",
-				"Returns": "Integer"
-			},
-			{
-				"Title": "RoomName$(",
-				"Returns": "Text",
-				"Parameters": [
-					[
-						"Integer",
-						"Room index (from 0)"
-					]
-				]
-			},
-			{
-				"Title": "CurrentRoom$(",
+				"Title": "CurrentMap$(",
 				"Returns": "Text"
-			},
-			{
-				"Title": "RoomAtWorld$(",
-				"Returns": "Text",
-				"Parameters": [
-					[
-						"Integer",
-						"World X"
-					],
-					[
-						"Integer",
-						"World Y"
-					]
-				]
-			},
-			{
-				"Title": "VisitedTiles(",
-				"Returns": "Integer"
-			},
-			{
-				"Title": "TotalWalkableTiles(",
-				"Returns": "Integer"
 			},
 			{
 				"Title": "ExploredPercent(",
@@ -945,166 +751,88 @@
 				"Returns": "Float"
 			},
 			{
-				"Title": "ViewCenterX(",
-				"Returns": "Integer"
-			},
-			{
-				"Title": "ViewCenterY(",
-				"Returns": "Integer"
-			},
-			{
-				"Title": "State$(",
+				"Title": "DiscoveredMapText$(",
 				"Returns": "Text"
 			},
 			{
-				"Title": "MapXFromRoom(",
+				"Title": "TiledObjectAt(",
 				"Returns": "Integer",
 				"Parameters": [
 					[
-						"Text",
-						"Room name (the map's file name, with or without folder and extension)"
+						"Integer",
+						"X in the current map"
 					],
 					[
 						"Integer",
-						"X inside the room"
+						"Y in the current map"
 					]
 				]
 			},
 			{
-				"Title": "MapYFromRoom(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Text",
-						"Room name (the map's file name, with or without folder and extension)"
-					],
-					[
-						"Integer",
-						"Y inside the room"
-					]
-				]
-			},
-			{
-				"Title": "MapXFromWorld(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"World X"
-					]
-				]
-			},
-			{
-				"Title": "MapYFromWorld(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"World Y"
-					]
-				]
-			},
-			{
-				"Title": "WorldXFromMap(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"Frame X on the map"
-					]
-				]
-			},
-			{
-				"Title": "WorldYFromMap(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"Frame Y on the map"
-					]
-				]
-			},
-			{
-				"Title": "RoomAtMap$(",
+				"Title": "TiledObjectState$(",
 				"Returns": "Text",
 				"Parameters": [
 					[
 						"Integer",
-						"Frame X on the map"
+						"Tiled object ID"
 					],
 					[
+						"Text",
+						"Map name (blank = the current map)"
+					]
+				]
+			},
+			{
+				"Title": "MinimapXOf(",
+				"Returns": "Integer",
+				"Parameters": [
+					[
 						"Integer",
-						"Frame Y on the map"
+						"Game X (inside the current map, or in the world when the current map is 'Whole world'): gives the frame X where it appears on the minimap"
 					]
 				]
 			},
 			{
-				"Title": "RoomWorldX(",
+				"Title": "MinimapYOf(",
 				"Returns": "Integer",
 				"Parameters": [
 					[
-						"Text",
-						"Room name (the map's file name, with or without folder and extension)"
+						"Integer",
+						"Game Y: gives the frame Y where it appears on the minimap"
 					]
 				]
 			},
 			{
-				"Title": "RoomWorldY(",
+				"Title": "GameXAt(",
 				"Returns": "Integer",
 				"Parameters": [
 					[
-						"Text",
-						"Room name (the map's file name, with or without folder and extension)"
+						"Integer",
+						"Frame X of a point on the minimap: gives the game X there"
 					]
 				]
 			},
 			{
-				"Title": "RoomPixelWidth(",
+				"Title": "GameYAt(",
 				"Returns": "Integer",
 				"Parameters": [
 					[
-						"Text",
-						"Room name (the map's file name, with or without folder and extension)"
+						"Integer",
+						"Frame Y of a point on the minimap: gives the game Y there"
 					]
 				]
 			},
 			{
-				"Title": "RoomPixelHeight(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Text",
-						"Room name (the map's file name, with or without folder and extension)"
-					]
-				]
-			},
-			{
-				"Title": "RoomSection$(",
+				"Title": "MapAt$(",
 				"Returns": "Text",
 				"Parameters": [
 					[
-						"Text",
-						"Room name (the map's file name, with or without folder and extension)"
-					]
-				]
-			},
-			{
-				"Title": "MarkerWorldX(",
-				"Returns": "Integer",
-				"Parameters": [
+						"Integer",
+						"Frame X on the minimap"
+					],
 					[
-						"Text",
-						"Marker name (e.g. player)"
-					]
-				]
-			},
-			{
-				"Title": "MarkerWorldY(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Text",
-						"Marker name (e.g. player)"
+						"Integer",
+						"Frame Y on the minimap"
 					]
 				]
 			},
@@ -1119,19 +847,36 @@
 		],
 		"Properties": [
 			{
-				"Title": "Start-up",
-				"Type": "Group"
+				"Title": "World",
+				"Type": "Group",
+				"Info": "Everything here can also be changed while the game runs, with the action of the same name in the World submenu (it overrides the property)."
 			},
 			{
 				"Title": "World file",
-				"Info": "Tiled .world file to load when the object is created. Leave blank to load it later with the 'Load world file' action.",
 				"Type": "Editbox String",
+				"Info": "Tiled .world file to load when the object is created. Leave blank to load it later with the 'Load world file' action, or to keep the world of the previous frame.",
 				"DefaultState": ""
 			},
 			{
-				"Title": "Reveal mode",
-				"Info": "As visited: everything inside the Fusion window appears, walls or not. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything.",
+				"Title": "Current map",
 				"Type": "Combo Box",
+				"Info": "Which Tiled map this Fusion frame shows. Frame name: the map with the same name as the frame (frame \"map1\" = map1.tmx); positions are inside that map. Set by action: use 'Set current map'. Whole world: the frame holds every map at its .world position; positions are world positions.",
+				"DefaultState": "Frame name",
+				"Items": [
+					"Frame name",
+					"Set by action",
+					"Whole world"
+				]
+			},
+			{
+				"Title": "Reveal",
+				"Type": "Group",
+				"Info": "Change while the game runs with 'Set reveal mode'."
+			},
+			{
+				"Title": "Reveal mode",
+				"Type": "Combo Box",
+				"Info": "As visited: everything inside the Fusion window appears. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything.",
 				"DefaultState": "As visited",
 				"Items": [
 					"As visited",
@@ -1140,24 +885,92 @@
 				]
 			},
 			{
-				"Title": "Map shape",
-				"Info": "Simple cells: each room is drawn as screen-sized cells. Collision shape: rooms are drawn from their collision layer.",
-				"Type": "Combo Box",
-				"DefaultState": "Simple cells",
-				"Items": [
-					"Simple cells",
-					"Collision shape"
-				]
+				"Title": "Style",
+				"Type": "Group",
+				"Info": "Start values; the actions of the same name in the Style submenu change them while the game runs."
 			},
 			{
-				"Title": "Fusion coordinates",
-				"Info": "Local to the current room: each Tiled map is loaded at 0,0 of the Fusion frame. World: the whole world is laid out in one Fusion frame at the .world positions.",
-				"Type": "Combo Box",
-				"DefaultState": "Local to the current room",
-				"Items": [
-					"Local to the current room",
-					"World"
-				]
+				"Title": "Show walls",
+				"Type": "Checkbox",
+				"Info": "On: walls (collision layers and solid objects) are drawn, so maps show their shape. Off: discovered areas are drawn as plain blocks.",
+				"DefaultState": true
+			},
+			{
+				"Title": "Block size (tiles)",
+				"Type": "Editbox Number",
+				"Info": "Size of one block of the minimap, in tiles each way. 1 = full detail; 0 = the Fusion window size (screen-sized blocks).",
+				"DefaultState": 1
+			},
+			{
+				"Title": "Fill colour",
+				"Type": "Color",
+				"Info": "Fill of discovered places, unless a section or map has its own (Set colours, or the fill colour property).",
+				"DefaultState": 11563072
+			},
+			{
+				"Title": "Outline colour",
+				"Type": "Color",
+				"Info": "Outline of discovered places, unless a section or map has its own.",
+				"DefaultState": 16771296
+			},
+			{
+				"Title": "Outline width",
+				"Type": "Editbox Number",
+				"Info": "Outline width in screen pixels (0 = no outline).",
+				"DefaultState": 1
+			},
+			{
+				"Title": "Known opacity (%)",
+				"Type": "Editbox Number",
+				"Info": "Places revealed by an action but not seen yet use the same colours at this opacity (100 = no difference).",
+				"DefaultState": 50
+			},
+			{
+				"Title": "Background colour",
+				"Type": "Color",
+				"Info": "Drawn behind the minimap.",
+				"DefaultState": 0
+			},
+			{
+				"Title": "Background opacity (%)",
+				"Type": "Editbox Number",
+				"Info": "0 = no background, 100 = solid.",
+				"DefaultState": 0
+			},
+			{
+				"Title": "Tiled properties",
+				"Type": "Group",
+				"Info": "Names in your Tiled project. Matched ignoring letter case; blank switches the feature off. The actions of the same name in the Tiled properties submenu change them while the game runs. When the next frame keeps the same world, the values of the first frame stay."
+			},
+			{
+				"Title": "Solid Tiled layers",
+				"Type": "Editbox String",
+				"Info": "Tile layer names, separated by commas: their non-empty tiles are walls that never change.",
+				"DefaultState": "Collision"
+			},
+			{
+				"Title": "Solid Tiled object property",
+				"Type": "Editbox String",
+				"Info": "Object property (bool): objects where it is true are walls. Use objects for walls that can change, like doors ('Change Tiled object solid state'); static walls can stay in the collision layers.",
+				"DefaultState": "Collision"
+			},
+			{
+				"Title": "Section property",
+				"Type": "Editbox String",
+				"Info": "Map property (string) grouping maps, for 'Reveal section' and its condition.",
+				"DefaultState": "section"
+			},
+			{
+				"Title": "Fill colour property",
+				"Type": "Editbox String",
+				"Info": "Map property (colour): that map's fill colour on the minimap.",
+				"DefaultState": "fill_color"
+			},
+			{
+				"Title": "Outline colour property",
+				"Type": "Editbox String",
+				"Info": "Map property (colour): that map's outline colour on the minimap.",
+				"DefaultState": "outline_color"
 			}
 		]
 	}

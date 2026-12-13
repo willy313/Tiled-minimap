@@ -28,10 +28,15 @@ constexpr OEFLAGS operator|(OEFLAGS a, OEFLAGS b) { return (OEFLAGS)((std::uint3
 enum class ExpReturnType { Integer, Float, String };
 
 class Extension;
+struct CRunFrame { std::string name; const TCHAR* get_name() const { return name.c_str(); } };
+struct CRunApp { CRunFrame frame; CRunFrame* get_Frame() { return &frame; } };
 struct RunHeader {
 	int winX = 0, winY = 0;
+	struct { int rh3WindowSx = 640, rh3WindowSy = 480; } rh3;   // FUSION_INTERNAL_ACCESS fields
+	CRunApp app;
 	int get_WindowX() const { return winX; }
 	int get_WindowY() const { return winY; }
+	CRunApp* get_App() { return &app; }
 };
 
 namespace DarkEdif {
@@ -97,9 +102,12 @@ namespace DarkEdif {
 			return s;
 		}
 	};
+	// Values as text; a property that is not set has the default of DarkExt.json (read by the test, see defaults())
 	struct Properties {
 		std::map<std::string, std::string> values;
 		std::string GetPropertyStr(std::string_view n) const { const auto it = values.find(std::string(n)); return it == values.end() ? std::string() : it->second; }
+		float GetPropertyNum(std::string_view n) const { const std::string v = GetPropertyStr(n); return v.empty() ? 0.0f : std::stof(v); }
+		bool IsPropChecked(std::string_view n) const { const std::string v = GetPropertyStr(n); return v == "1" || v == "true"; }
 	};
 }
 
@@ -120,6 +128,7 @@ struct RunObject {
 	HeaderObject ho;
 	rCom com;
 	bool hasCom = true;
+	int fixed = 0;                     // Fusion: (creation ID << 16) | object number
 	HeaderObject* get_rHo() { return &ho; }
 	rCom* get_roc() { return hasCom ? &com : nullptr; }
 	RunSprite* get_ros() { static RunSprite s; return &s; }
@@ -139,6 +148,14 @@ namespace Edif {
 		std::function<void(int)> onEvent;
 		explicit Runtime(Extension* e) : ext(e) {}
 		void GenerateEvent(int id) { events.push_back(id); if (onEvent) { onEvent(id); } }
+		// Per application in Fusion; one map for the whole test run here (tests clear it to start a new "application")
+		static std::map<std::string, void*>& Globals() { static std::map<std::string, void*> g; return g; }
+		void WriteGlobal(const TCHAR* name, void* v) { Globals()[name] = v; }
+		void* ReadGlobal(const TCHAR* name) { const auto it = Globals().find(name); return it == Globals().end() ? nullptr : it->second; }
+		// The objects that exist, by fixed value (tests add and remove them)
+		static std::map<int, RunObject*>& Objects() { static std::map<int, RunObject*> o; return o; }
+		RunObject* RunObjPtrFromFixed(int fixed) { const auto it = Objects().find(fixed); return it == Objects().end() ? nullptr : it->second; }
+		int FixedFromRunObjPtr(RunObject* o) { return o ? o->fixed : 0; }
 		TCHAR* CopyString(const TCHAR* s) { strings.emplace_back(s); return &strings.back()[0]; }
 	};
 	struct ExpInfo { struct { ExpReturnType ef; } Flags; };

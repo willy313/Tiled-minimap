@@ -1,0 +1,64 @@
+// Markers: named pictures drawn on top of the map. They show Tiled objects (picked by class or name with
+// 'Show Tiled objects as marker'), Fusion objects and the player. This decides what is visible and where; the extension
+// picks the picture (by marker name and the Tiled object's state) and draws it.
+#pragma once
+#include <map>
+#include <string>
+#include <vector>
+
+#include "render.h"
+#include "world.h"
+
+namespace minimap {
+
+enum class MarkerVisibility {
+	Always = 0,          // drawn wherever it is
+	MapDiscovered = 1,   // when its map has been discovered (any part of it)
+	SpotDiscovered = 2,  // when the tile it is on has been discovered (the default)
+	AlwaysAtEdge = 3,    // always, and kept at the edge of the minimap when it is outside
+	Hidden = 4,          // never
+};
+
+// 'Show Tiled objects as marker': Tiled objects whose class (or name) is `value` show `marker`.
+struct MarkerRule {
+	enum MatchBy { Class = 0, Name = 1 };
+	int matchBy = Class;
+	std::string value;                 // matched ignoring letter case
+	std::string marker;                // lower case
+};
+
+// A marker at a position that is not a Tiled object (Fusion objects, the player).
+struct PlacedMarker {
+	std::string marker;                // lower case
+	double x = 0, y = 0;               // world pixels
+};
+
+struct MarkerToDraw {
+	std::string marker, state;         // the state of the Tiled object ("" for others)
+	double x = 0, y = 0;               // minimap pixels
+	bool keepAtEdge = false;           // the extension moves it inside the minimap
+};
+
+class Markers {
+public:
+	std::vector<MarkerRule> rules;                         // in the order they were given; the first match wins
+	std::map<std::string, MarkerVisibility> visibility;   // by lower-case marker name; SpotDiscovered when not set
+	unsigned version = 0;                                  // bump after changing the rules
+
+	// Adds a rule, or replaces the one with the same match. A blank marker removes it.
+	void setRule(int matchBy, const std::string& value, const std::string& marker);
+	MarkerVisibility visibilityOf(const std::string& marker) const;
+	// The marker of a Tiled object, or null.
+	const std::string* markerOf(const TiledObject& o) const;
+
+	// Markers to draw in the minimap: Tiled objects first, then `placed` in their order (draw the player last, on top).
+	// `margin`: how far outside the minimap (in pixels) a picture can still be partly visible.
+	void collect(World& world, const View& view, double margin, const std::vector<PlacedMarker>& placed, std::vector<MarkerToDraw>& out);
+
+private:
+	struct Matched { int room; size_t object; std::string marker; };
+	std::vector<Matched> matched_;                         // Tiled objects that have a marker
+	unsigned matchedVersion_ = ~0u, matchedMaps_ = ~0u;
+};
+
+}  // namespace minimap

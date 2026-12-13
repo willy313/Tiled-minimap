@@ -13,7 +13,19 @@ bool RoomState::raise(const Room& r, int tx, int ty, uint8_t level) {
 	uint8_t& t = tiles[(size_t)ty * r.cols + tx];
 	if (t >= level) { return false; }
 	t = level;
+	if (level != Hidden) { discovered = true; }
 	return true;
+}
+
+const std::string& RoomState::objectState(int id) const {
+	static const std::string none;
+	const auto it = objectStates.find(id);
+	return it == objectStates.end() ? none : it->second;
+}
+
+const TiledObject* Room::findObject(int id) const {
+	for (const TiledObject& o : objects) { if (o.id == id) { return &o; } }
+	return nullptr;
 }
 
 static std::string nameFromFile(const std::string& fileName) {
@@ -94,15 +106,17 @@ static bool insidePolygon(const std::vector<std::pair<double, double>>& pts, dou
 	return inside;
 }
 
-// Marks the tiles whose centre lies inside the object's shape as solid.
-static void addSolidObject(const MapObject& o, Room& room) {
-	if (o.shape == MapObject::Shape::Point || o.shape == MapObject::Shape::Polyline) { return; }   // no area
-	double minX = o.x, minY = o.y, maxX = o.x + o.width, maxY = o.y + o.height;
-	if (o.shape == MapObject::Shape::Polygon) {
-		if (o.points.size() < 3) { return; }
+// The tiles whose centre lies inside the object's shape. Bounding box in map pixels in minX..maxY.
+static std::vector<int> objectTiles(const MapObject& o, const Room& room, double& minX, double& minY, double& maxX, double& maxY) {
+	std::vector<int> tiles;
+	minX = o.x; minY = o.y; maxX = o.x + o.width; maxY = o.y + o.height;
+	if (o.shape == MapObject::Shape::Polygon || o.shape == MapObject::Shape::Polyline) {
+		if (o.points.empty()) { return tiles; }
 		minX = maxX = o.points[0].first; minY = maxY = o.points[0].second;
 		for (const auto& p : o.points) { minX = std::min(minX, p.first); maxX = std::max(maxX, p.first); minY = std::min(minY, p.second); maxY = std::max(maxY, p.second); }
 	}
+	if (o.shape == MapObject::Shape::Point || o.shape == MapObject::Shape::Polyline) { return tiles; }   // no area
+	if (o.shape == MapObject::Shape::Polygon && o.points.size() < 3) { return tiles; }
 	const int tx0 = std::max(0, (int)std::floor(minX / room.tileW)), tx1 = std::min(room.cols - 1, (int)std::floor(maxX / room.tileW));
 	const int ty0 = std::max(0, (int)std::floor(minY / room.tileH)), ty1 = std::min(room.rows - 1, (int)std::floor(maxY / room.tileH));
 	for (int ty = ty0; ty <= ty1; ++ty) {
@@ -114,9 +128,10 @@ static void addSolidObject(const MapObject& o, Room& room) {
 				const double rx = o.width / 2, ry = o.height / 2;
 				if (rx > 0 && ry > 0) { const double dx = (cx - o.x - rx) / rx, dy = (cy - o.y - ry) / ry; inside = dx * dx + dy * dy <= 1.0; }
 			} else { inside = insidePolygon(o.points, cx, cy); }
-			if (inside) { room.solid[(size_t)ty * room.cols + tx] = 1; }
+			if (inside) { tiles.push_back(ty * room.cols + tx); }
 		}
 	}
+	return tiles;
 }
 
 bool World::ensureLoaded(int index) {
@@ -135,59 +150,51 @@ bool World::ensureLoaded(int index) {
 	if (room.width <= 0 || room.height <= 0) { room.width = map.width * map.tileWidth; room.height = map.height * map.tileHeight; }
 
 	// Map properties
-	const auto prop = [&](const std::string& name) { return findProperty(map.properties, name); };
+	const auto prop = [&](const std::string& name) { return name.empty() ? nullptr : findProperty(map.properties, name); };
 	const std::string* p = prop(names.section);
 	room.section = p ? *p : std::string();
-	room.hasFillColor = (p = prop(names.mapColor)) && parseColor(*p, room.fillColor);
+	room.hasFillColor = (p = prop(names.fillColor)) && parseColor(*p, room.fillColor);
 	room.hasOutlineColor = (p = prop(names.outlineColor)) && parseColor(*p, room.outlineColor);
-	room.secret = (p = prop(names.secret)) && isTrue(*p);
 
 	// Solid tiles from the collision layers
-	room.solid.assign((size_t)room.cols * room.rows, 0);
+	room.layerSolid.assign((size_t)room.cols * room.rows, 0);
 	const std::vector<std::string> layerNames = splitNames(names.collisionLayers);
 	for (const TileLayer& layer : map.tileLayers) {
 		if (std::find(layerNames.begin(), layerNames.end(), lowerCase(layer.name)) == layerNames.end()) { continue; }
 		for (int ty = 0; ty < room.rows; ++ty) {
 			for (int tx = 0; tx < room.cols; ++tx) {
-				if (layer.at(tx, ty) != 0) { room.solid[(size_t)ty * room.cols + tx] = 1; }
+				if (layer.at(tx, ty) != 0) { room.layerSolid[(size_t)ty * room.cols + tx] = 1; }
 			}
 		}
 	}
 
-	// Objects: solid areas, blockers and icons
-	room.blockers.clear();
-	room.icons.clear();
+	// Objects
+	room.objects.clear();
 	for (const MapObject& o : map.objects) {
-		if (!names.solidObject.empty()) {
-			const std::string* s = findProperty(o.properties, names.solidObject);
-			if (s && isTrue(*s)) { addSolidObject(o, room); }
-		}
-		if ((p = findProperty(o.properties, names.blocker)) && isTrue(*p)) {
-			Blocker b;
-			b.objectId = o.id;
-			b.x0 = std::max(0, (int)std::floor(o.x / room.tileW));
-			b.y0 = std::max(0, (int)std::floor(o.y / room.tileH));
-			b.x1 = std::min(room.cols, std::max(b.x0 + 1, (int)std::ceil((o.x + o.width) / room.tileW)));
-			b.y1 = std::min(room.rows, std::max(b.y0 + 1, (int)std::ceil((o.y + o.height) / room.tileH)));
-			room.blockers.push_back(b);
-		}
-		if ((p = findProperty(o.properties, names.icon)) && !p->empty()) {
-			TiledIcon icon;
-			icon.objectId = o.id;
-			icon.type = *p;
-			icon.x = room.x + o.x + o.width / 2;
-			icon.y = room.y + o.y + o.height / 2;
-			const std::string* always = findProperty(o.properties, names.iconAlways);
-			icon.always = always && isTrue(*always);
-			room.icons.push_back(icon);
-		}
+		TiledObject t;
+		t.id = o.id;
+		t.name = o.name;
+		t.className = o.className;
+		double minX, minY, maxX, maxY;
+		t.tiles = objectTiles(o, room, minX, minY, maxX, maxY);
+		t.left = room.x + minX; t.top = room.y + minY;
+		t.right = room.x + maxX; t.bottom = room.y + maxY;
+		t.x = (t.left + t.right) / 2;
+		t.y = (t.top + t.bottom) / 2;
+		const std::string* s = names.solidObject.empty() ? nullptr : findProperty(o.properties, names.solidObject);
+		t.solidAtStart = s && isTrue(*s);
+		room.objects.push_back(std::move(t));
 	}
+	room.solid.assign(room.layerSolid.size(), 0);
+	room.loaded = true;
+	updateSolid(index);
+	++mapsRead;
 
 	// Discovered tiles survive a re-read if the map still has the same size
 	RoomState& st = states[index];
 	if (st.tiles.size() != room.solid.size()) { st.tiles.assign(room.solid.size(), Hidden); }
+	st.discovered = st.revealed || std::any_of(st.tiles.begin(), st.tiles.end(), [](uint8_t t) { return t != Hidden; });
 	if (st.revealed) { for (uint8_t& t : st.tiles) { t = std::max<uint8_t>(t, Known); } }
-	room.loaded = true;
 	touch(index);
 	return true;
 }
@@ -231,27 +238,44 @@ int World::tileAt(double wx, double wy, int& tx, int& ty) {
 	return r;
 }
 
-bool World::blocksSight(int room, int tx, int ty) const {
-	const Room& r = rooms[room];
-	if (r.isSolid(tx, ty)) { return true; }
-	for (const Blocker& b : r.blockers) {
-		if (tx >= b.x0 && tx < b.x1 && ty >= b.y0 && ty < b.y1 && !states[room].isBlockerOpen(b.objectId)) { return true; }
-	}
-	return false;
-}
-
-bool World::bounds(double& x, double& y, double& w, double& h, bool visibleOnly) const {
+bool World::bounds(double& x, double& y, double& w, double& h) const {
 	bool any = false;
 	double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
 	for (size_t i = 0; i < rooms.size(); ++i) {
 		const Room& r = rooms[i];
-		if (visibleOnly && isHidden((int)i)) { continue; }
 		if (!any) { x0 = r.x; y0 = r.y; x1 = r.x + r.width; y1 = r.y + r.height; any = true; continue; }
 		x0 = std::min(x0, (double)r.x); y0 = std::min(y0, (double)r.y);
 		x1 = std::max(x1, (double)r.x + r.width); y1 = std::max(y1, (double)r.y + r.height);
 	}
 	x = x0; y = y0; w = x1 - x0; h = y1 - y0;
 	return any;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Solid objects and object states
+// ------------------------------------------------------------------------------------------------
+void World::updateSolid(int index) {
+	Room& room = rooms[index];
+	if (!room.loaded) { return; }
+	room.solid = room.layerSolid;
+	const RoomState& st = states[index];
+	for (const TiledObject& o : room.objects) {
+		const auto over = st.solidOverrides.find(o.id);
+		if (over != st.solidOverrides.end() ? over->second : o.solidAtStart) {
+			for (int t : o.tiles) { room.solid[(size_t)t] = 1; }
+		}
+	}
+}
+
+void World::setObjectSolid(int room, int objectId, bool solid) {
+	states[room].solidOverrides[objectId] = solid;
+	updateSolid(room);
+	touch(room);
+}
+
+void World::setObjectState(int room, int objectId, const std::string& state) {
+	if (state.empty()) { states[room].objectStates.erase(objectId); }
+	else { states[room].objectStates[objectId] = state; }
 }
 
 }  // namespace minimap

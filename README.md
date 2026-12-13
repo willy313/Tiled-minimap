@@ -1,8 +1,9 @@
 # Tiled Minimap
 
 A Clickteam Fusion 2.5 extension (Windows, DarkEdif SDK) that draws an overview map of a world made in [Tiled](https://www.mapeditor.org/).
-It does not load levels or run gameplay: your game loads its levels and tells the extension where the player is. The extension
-knows the world layout (from the `.world` file), remembers what the player has discovered, and draws the map with pan and zoom.
+It does not load levels or run gameplay: your game loads its levels and tells the extension which object is the player. The
+extension knows the world layout (from the `.world` file), remembers what the player has discovered, and draws the minimap with
+markers, pan and zoom.
 
 ## Install
 
@@ -14,60 +15,70 @@ The map is drawn straight into the frame (manual display). Direct3D 9 or 11 disp
 
 ## Quick start
 
-1. Place a **Tiled Minimap** object and resize it: its rectangle is the map area. Put it on a layer that does not scroll (a HUD layer
+1. Place a **Tiled Minimap** object and resize it: its rectangle is the minimap. Put it on a layer that does not scroll (a HUD layer
    with X/Y coefficient 0) to keep it on screen.
-2. In its properties, set **World file** to your `.world` file (the maps are found next to it), or use the *Load world file* action.
-3. Every frame, tell it where the player is:
-   - one Tiled map per Fusion frame: `Set marker "player" position to (X("Player"), Y("Player")) in room CurrentLevel$`
-   - the whole world in one frame: `Set marker "player" position to world (X("Player"), Y("Player"))`
-4. Give the player an icon: `Set icon image of type "player" from <an Active object>` (its current frame is copied).
+2. In its properties, set **World file** to your `.world` file (the maps are found next to it), or use *Load world file*.
+3. Choose how your frames match the Tiled maps with **Current map**: *Frame name* (frame `map1` shows `map1.tmx`, the usual setup
+   with one map per frame), *Whole world* (one frame holds every map at its `.world` position) or *Set by action*.
+4. At the start of each frame: *Markers > Set player object* with your player's Active object and a marker name such as `player`.
+   Its position reveals the map every frame.
+5. Give markers a picture: *Markers > Set marker image* with marker `player` and an Active object (its current image and hot spot
+   are copied).
 
-A marker shows the icon type of its own name, so the `player` marker uses the `player` icon unless you set another one.
+The world and everything discovered stay between frames as long as the frames use the same world file (or leave **World file**
+blank). A new game starts with *Reveal > Reset discovered map*.
+
+## Words
+
+- A **map** is one Tiled map of the world. The **current map** is the one this Fusion frame shows: game positions (of the player,
+  of *Center view on*, of the position expressions and conditions) are inside it, or world positions when it is the whole world.
+- The **minimap** is what this object draws.
+- A **marker** is a named picture. Markers show Tiled objects (*Show Tiled objects as marker* picks them by class or name, in every
+  map), Fusion objects (*Show marker at Fusion object*, one marker per instance, following it) and the player.
+- A Tiled object's **state** is blank at the start; the game changes it with *Set Tiled object state* (a chest becomes `open`). A
+  marker can have a picture per state (*Set marker image* with a state); states without their own picture use the normal one.
+- **Solid** tiles are walls: they stop sight and are drawn as walls. Static walls come from the solid Tiled layers; walls that can
+  change (doors) are Tiled objects with the solid object property, switched with *Change Tiled object solid state*.
 
 ## Your Tiled project
 
-The extension reads these by default. Every name can be changed with *Set Tiled property name* or *Set collision tile layers*, so it
-fits an existing project. Names are matched ignoring letter case, and a blank name switches that feature off.
+The extension reads these by default. Each name is a property of the object (group *Tiled properties*) and has an action of the same
+name, so it fits an existing project. Names are matched ignoring letter case, and a blank name switches that feature off.
 
-| Role (action number) | Default name | Where | Meaning |
+| Property | Default | Where in Tiled | Meaning |
 | --- | --- | --- | --- |
-| section (0) | `section` | map property, string | Groups rooms; reveal or colour a whole section |
-| map colour (1) | `map_color` | map property, color | Fill colour of this room (half brightness while only known) |
-| outline colour (2) | `outline_color` | map property, color | Outline colour of this room |
-| secret room (3) | `secret` | map property, bool | Not drawn until revealed by an action |
-| blocker (4) | `blocks_vision` | object property, bool | Stops sight while closed (doors); open with *Set blocker open* |
-| icon (5) | `map_icon` | object property, string | Draws that icon type at the object |
-| icon always visible (6) | `map_icon_always` | object property, bool | Draw the icon even where nothing is discovered |
-| solid object (7) | `Collision` | object property, bool | The object's area is solid when the property is true (the object's Class is ignored) |
-| collision layers | `Collision` | tile layer names, comma-separated | Non-empty tiles are solid |
+| Solid Tiled layers | `Collision` | tile layer names, comma-separated | Non-empty tiles are walls that never change |
+| Solid Tiled object property | `Collision` | object property, bool | Objects where it is true are walls (the object's class is ignored) |
+| Section property | `section` | map property, string | Groups maps, for *Reveal section* and *Section is fully revealed* |
+| Fill colour property | `fill_color` | map property, color | That map's fill colour |
+| Outline colour property | `outline_color` | map property, color | That map's outline colour |
 
 Maps must be finite. Tile layers can be CSV or base64 (uncompressed, zlib or gzip); `.tmx` and `.tmj` both work, and layers inside
 groups are found. Tilesets and images are never read.
 
-## Concepts
+## Reveal and style
 
-- **Rooms** are the maps of the `.world` file, placed by their world position. A room's map is read only when it is needed.
-- **Reveal state** per tile: hidden, *known* (revealed by an action, drawn dimmed) or *visited* (full colour).
-- **Reveal mode**:
-  *As visited* reveals everything inside the visible area (the Fusion window, or *Set visible area*), walls or not, while the
-  player is in a room.
-  *Sight* reveals what the player can see: a flood fill from the player's tile through tiles that are not solid and not closed
-  blockers, inside the visible area (the Fusion window, or *Set visible area*). It crosses room borders and also reveals the walls
-  it touches.
-  *By action only* leaves it to *Reveal room / section / whole world*, which work in every mode.
-- **Map shape**: *Simple cells* draws each room as cells (outlined around the room, not each cell); *Collision shape* draws the
-  walkable area from the collision layers (*Set shape resolution* merges N x N tiles into one dot).
-- **Coordinates**: the *Fusion coordinates* property says whether the Fusion frame shows one room at a time (local) or the whole world.
-  It decides how the Fusion window becomes the visible area for sight reveal.
-- **Map positions** (`MapXFromWorld(`, `MapXFromRoom(`, `WorldXFromMap(`, `RoomAtMap$(` ...) are Fusion frame coordinates on the
-  layer of the minimap object. Put your own Fusion object on the same layer at `MapXFromWorld(x)`, `MapYFromWorld(y)` to show it on the
-  map; use `WorldXFromMap(XMouse)` to find what was clicked.
+- Each tile is hidden, *known* (revealed by an action, drawn at the **Known opacity**) or *visited* (seen by the player).
+- **Reveal mode**: *As visited* reveals everything inside the Fusion window. *Sight* reveals what the player can see: a flood fill
+  from the player's tile through tiles that are not solid, inside the Fusion window; it crosses into neighbouring maps and also
+  reveals the walls it touches. *By action only* leaves it to *Reveal map / section / whole world*, which work in every mode.
+- **Show walls** on: walls are left out and outlined, so maps show their shape. Off: discovered areas are plain blocks.
+- **Block size**: tiles per block each way (1 = full detail), or 0 for blocks the size of the Fusion window.
+- **Colours**: each part (fill, outline) comes from, in order of precedence, *Set colours* for the map, the map's Tiled colour
+  properties, *Set colours* for its section, then everywhere (the Fill and Outline colour properties). -1 = none.
+- **Marker visibility**: always, when its map is discovered, when its spot is discovered (the default), always and kept at the edge
+  of the minimap, or hidden.
+- **Minimap positions** (`MinimapXOf(`, `GameXAt(`, `MapAt$(`) are Fusion frame coordinates on the layer of the minimap object. Put
+  your own Fusion object on the same layer at `MinimapXOf(x)`, `MinimapYOf(y)` to show it on the minimap; use `GameXAt(XMouse)` to
+  find what was clicked.
 
 ## Saving
 
-`State$(` returns one line of text with the discovered tiles, which rooms were entered or revealed, and which blockers are open. Rooms
-are stored by name and blockers by Tiled object ID, so the text still loads after you add rooms. Put it back with *Load discovered map*.
-Markers and icons added by actions are not saved: set them again after loading.
+*Save discovered map* writes a file (folders are created); *Load discovered map* reads it. `DiscoveredMapText$(` gives the same
+contents as one line of text, for games with their own save system; *Load discovered map from text* puts it back. It holds the
+discovered tiles, which maps were entered or revealed, the solid objects switched on or off, the Tiled object states, which Tiled
+objects are shown as which marker and the marker visibilities. Maps are stored by name and objects by Tiled object ID, so a save
+still loads after you add maps. Markers of Fusion objects and the player are not saved: the frame's events set them.
 
 ## Errors
 
@@ -99,16 +110,16 @@ small DarkEdif mock (`tests/mock/`), checks every C++ signature against `DarkExt
 | Folder | What |
 | --- | --- |
 | `core/tiled_map` | Reads the parts of a `.tmx` / `.tmj` map the minimap needs |
-| `core/world` | Rooms from the `.world` file (static data) and their reveal state |
+| `core/world` | Maps from the `.world` file (static data) and their runtime state |
 | `core/reveal` | Reveal modes, sight flood fill, reveal actions |
 | `core/save_state` | Save / load as one line of text |
-| `core/render` | Room shapes cached as merged rectangles; view (pan, zoom) |
-| `core/overlay` | Icons and tracked markers: what is visible, and where |
+| `core/render` | Map shapes cached as merged rectangles; colours; view (pan, zoom) |
+| `core/markers` | Markers of Tiled objects, Fusion objects and the player: what is visible, and where |
 | `extension/` | DarkEdif glue: actions, conditions, expressions, drawing |
 
 ## Menu editor
 
 `tools/menu_editor/Menu_editor.html` shows the extension's action, condition and expression menus and its properties as Fusion
-draws them. Move and rename entries, write notes, then copy the list of changes. It currently shows the proposed simpler layout in
-`tools/menu_editor/proposal.py` (not built into the extension yet): `python3 tools/menu_editor/build.py` rebuilds it, and
-`python3 tools/menu_editor/build.py current` builds it from the extension's own tables in `extension/gen_ext_json.py` instead.
+draws them. Move and rename entries, write notes, then copy the list of changes. It is built from the extension's own tables in
+`extension/gen_ext_json.py`: `python3 tools/menu_editor/build.py` rebuilds it. Greyed headings appear in Fusion's menus as greyed
+entries that cannot be chosen.

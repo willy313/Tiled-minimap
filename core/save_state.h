@@ -1,21 +1,26 @@
-// Saving and loading what the player discovered, as one line of text.
+// Saving and loading the discovered map, as one line of text (also what 'Save discovered map' writes to a file).
 //
-// Format: "TMM1" followed by items separated by ';', fields separated by ','. Names are escaped (%25 %2C %3B).
-//   R,<room name>,<cols>x<rows>,<flags>,<tiles>   flags: 1 = entered, 2 = revealed by an action
-//                                                tiles: run-length bytes (state | (run length - 1) << 2), base64
-//   B,<room name>,<Tiled object ID>,<1 = open>    a blocker that is open
-// Rooms are found by name and blockers by Tiled object ID, so the string still loads after rooms are added or reordered.
-// A room whose map changed size loses its tiles (its flags are kept).
+// Format: "TMM2" followed by items separated by ';', fields separated by ','. Text is escaped (%25 %2C %3B).
+//   R,<map name>,<cols>x<rows>,<flags>,<tiles>   flags: 1 = entered, 2 = revealed by an action
+//                                               tiles: run-length bytes (state | (run length - 1) << 2), base64
+//   S,<map name>,<Tiled object ID>,<1 or 0>      a Tiled object switched solid or open by the game
+//   O,<map name>,<Tiled object ID>,<state>       a Tiled object's state
+//   T,<0 = class, 1 = name>,<value>,<marker>     'Show Tiled objects as marker'
+//   V,<marker>,<visibility>                      'Set marker visibility'
+// Maps are found by name and objects by Tiled object ID, so the text still loads after maps are added or reordered.
+// A map whose size changed loses its tiles (its flags are kept).
 #pragma once
 #include <string>
 
+#include "markers.h"
 #include "world.h"
 
 namespace minimap {
 
-std::string saveState(World& world);
-// Replaces the current state. False (and the state left unchanged) if the text is not a saved state.
-// `warning` lists rooms that are no longer in the world or changed size.
-bool loadState(World& world, const std::string& text, std::string& warning);
+std::string saveState(World& world, const Markers& markers);
+// Replaces the discovered map, the solid objects switched on or off and the object states. Marker rules and visibilities in
+// the text are added to the current ones. False (and nothing changed) if the text is not a saved state.
+// `warning` lists maps that are no longer in the world or changed size.
+bool loadState(World& world, Markers& markers, const std::string& text, std::string& warning);
 
 }  // namespace minimap

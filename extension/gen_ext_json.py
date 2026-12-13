@@ -1,128 +1,184 @@
 #!/usr/bin/env python3
 """Generates DarkExt.json, LinkIds.hpp and the Link... lines in Extension.cpp from the tables below, so ids, titles,
 menus and C++ links stay in step. Run from anywhere:  python3 extension/gen_ext_json.py
+The menu editor (tools/menu_editor/build.py) shows the same tables.
+
+Words: a "map" is one Tiled map of the world; the "minimap" is what this object draws. A "marker" is a picture with a
+name. 'Show Tiled objects as marker' picks Tiled objects by class or name; a Tiled object's "state" (blank at the start,
+changed by the game) can pick another picture. Fusion (Active) objects can show markers too.
 
 Rules once released: never renumber (only append to the end of a list), never change the identifier, never add
 or rename editor properties (objects already placed in frames would break)."""
 import json, os, re
 
 I, F, T, OBJ = "Integer", "Float", "Text", "Object"
-ROOM = (T, "Room name (the map's file name, with or without folder and extension)")
-NAME = (T, "Marker name (e.g. player)")
-COLOR = (I, "Colour")
-STATE = (I, "State: 0 = known (revealed by an action), 1 = visited")
+MAP = (T, "Map name (the Tiled map's file name, with or without folder and extension)")
+XY_INFO = "(inside the current map, or in the world when the current map is 'Whole world')"
 
 ACT, CON, EXP = [], [], []
-def act(menu, fn, title, *params): ACT.append((menu, fn, title, params))
-def con(menu, fn, title, *params, triggered=False): CON.append((menu, fn, title, params, triggered))
+LABELS = {}   # fn -> menu name
+def act(menu, fn, label, title, *params): ACT.append((menu, fn, title, params)); LABELS[fn] = label
+def con(menu, fn, label, title, *params, triggered=False): CON.append((menu, fn, title, params, triggered)); LABELS[fn] = label
 def exp(menu, fn, title, returns, *params): EXP.append((menu, fn, title, returns, params))
 
-# ---------------------------------------------------------------- actions (ids = order; append only)
-act("World", "LoadWorld", "Load world file %0", (T, "Path to the Tiled .world file (map files are found next to it)"))
-act("World", "ResetMap", "Reset discovered map")
-act("World", "UnloadWorld", "Unload world")
-act("Tiled names", "SetPropertyName", "Set Tiled property name for %0 to %1",
-    (I, "Role: 0 = section, 1 = map colour, 2 = outline colour, 3 = secret room, 4 = blocker, 5 = icon, 6 = icon always visible, 7 = solid object"),
-    (T, "Property name in your Tiled project (blank = don't use this feature)"))
-act("Tiled names", "SetCollisionLayers", "Set collision tile layers to %0", (T, "Tile layer names, separated by commas (non-empty tiles are solid)"))
-act("Reveal", "SetRevealMode", "Set reveal mode to %0", (I, "0 = as visited (everything in the visible area), 1 = sight (what the player can see), 2 = by action only"))
-act("Reveal", "SetCellSize", "Set cell size to %0 x %1", (I, "Cell width in pixels for the simple cells shape (0 = Fusion window width)"), (I, "Cell height in pixels for the simple cells shape (0 = Fusion window height)"))
-act("Reveal", "RevealRoom", "Reveal room %0", ROOM)
-act("Reveal", "RevealSection", "Reveal section %0", (T, "Section name (the map property set by 'section')"))
-act("Reveal", "RevealAll", "Reveal whole world")
-act("Reveal", "SetBlockerOpen", "Set blocker %1 in room %0 open: %2", ROOM, (I, "Tiled object ID of the blocker"), (I, "1 = open (sight passes), 0 = closed"))
-act("Reveal", "SetCoordinateMode", "Set Fusion coordinates to %0", (I, "0 = local to the current room (one Tiled map per frame), 1 = world coordinates"))
-act("Reveal", "SetVisibleArea", "Set visible area to (%0, %1) size %2 x %3", (I, "World X"), (I, "World Y"), (I, "Width"), (I, "Height"))
-act("Reveal", "UseFusionCamera", "Use the Fusion window as the visible area")
-act("Markers", "SetMarkerRoomPosition", "Set marker %0 position to (%2, %3) in room %1", NAME, ROOM, (I, "X inside the room"), (I, "Y inside the room"))
-act("Markers", "SetMarkerWorldPosition", "Set marker %0 position to world (%1, %2)", NAME, (I, "World X"), (I, "World Y"))
-act("Markers", "SetMarkerIcon", "Set marker %0 icon to %1", NAME, (T, "Icon type (see 'Set icon image')"))
-act("Markers", "SetMarkerVisibility", "Set marker %0 visibility to %1", NAME, (I, "0 = always, 1 = only where discovered, 2 = always and kept inside the map, 3 = hidden"))
-act("Markers", "RemoveMarker", "Remove marker %0", NAME)
-act("Icons", "SetIconImage", "Set icon image of type %0 from %1", (T, "Icon type (e.g. door_locked, player)"), (OBJ, "Active object: its current image is copied"))
-act("Icons", "AddIconWorld", "Add icon %0 of type %1 at world (%2, %3), always visible: %4", (T, "Icon ID (to remove it later)"), (T, "Icon type"), (I, "World X"), (I, "World Y"), (I, "1 = always visible, 0 = only where discovered"))
-act("Icons", "AddIconRoom", "Add icon %0 of type %1 at (%3, %4) in room %2, always visible: %5", (T, "Icon ID (to remove it later)"), (T, "Icon type"), ROOM, (I, "X inside the room"), (I, "Y inside the room"), (I, "1 = always visible, 0 = only where discovered"))
-act("Icons", "RemoveIcon", "Remove icon %0", (T, "Icon ID"))
-act("Icons", "SetObjectIconType", "Set icon of Tiled object %1 in room %0 to %2", ROOM, (I, "Tiled object ID"), (T, "Icon type (blank = hide the icon)"))
-act("Style", "SetMapShape", "Set map shape to %0", (I, "0 = simple cells, 1 = collision shape"))
-act("Style", "SetShapeResolution", "Set shape resolution to %0 tiles per dot", (I, "Tiles per map dot, each way (1 = full detail)"))
-act("Style", "SetFillMode", "Set fill mode to %0", (I, "0 = outlines only, 1 = filled"))
-act("Style", "SetOutlineWidth", "Set outline width to %0", (I, "Outline width in screen pixels"))
-act("Style", "SetColors", "Set %0 colours for state %1: fill %2, outline %3", (I, "0 = simple cells, 1 = collision shape"), STATE, (I, "Fill colour"), (I, "Outline colour"))
-act("Style", "SetSectionColors", "Set section %0 colours for state %1: fill %2, outline %3", (T, "Section name"), STATE, (I, "Fill colour"), (I, "Outline colour"))
-act("Style", "SetBackground", "Set background colour to %0, opacity %1", COLOR, (I, "Opacity 0 to 100 (0 = no background)"))
-act("View", "SetZoom", "Set zoom to %0", (F, "Map pixels per world pixel (e.g. 0.1)"))
-act("View", "ZoomBy", "Zoom by %0", (F, "Factor (2 = twice as big, 0.5 = half)"))
-act("View", "PanBy", "Pan by (%0, %1) pixels", (I, "Map pixels to the right"), (I, "Map pixels down"))
-act("View", "CenterOnWorld", "Center view on world (%0, %1)", (I, "World X"), (I, "World Y"))
-act("View", "CenterOnMarker", "Center view on marker %0", NAME)
-act("View", "FollowMarker", "Keep view centred on marker %0", (T, "Marker name (blank = stop following)"))
-act("View", "FitWorld", "Fit whole world in view")
-act("View", "SetMapSize", "Set map size to %0 x %1", (I, "Width in pixels"), (I, "Height in pixels"))
-act("Save", "LoadState", "Load discovered map from %0", (T, "Text from the State$ expression"))
+# ---------------------------------------------------------------- actions (ids = order in these lists)
+act("World", "LoadWorld", "Load world file", "Load world file %0", (T, "Path to the Tiled .world file (map files are found next to it)"))
+act("World", "SetCurrentMap", "Set current map", "Set current map to %0", (T, "Map name, or blank = this frame holds the whole world (overrides the 'Current map' property)"))
+
+act("Markers", "SetMarkerImage", "Set marker image", "Set marker %0, state %1, image from %2",
+    (T, "Marker name (e.g. chest)"),
+    (T, "State (blank = the normal picture, used for any state without its own picture)"), (OBJ, "Active object: its current image and hot spot are copied"))
+act("Markers", "SetMarkerVisibility", "Set marker visibility", "Set visibility of marker %0 to %1", (T, "Marker name"),
+    (I, "0 = always, 1 = when its map is discovered, 2 = when its spot is discovered (default), 3 = always, kept at the edge of the minimap, 4 = hidden"))
+act("Markers", "ShowTiledObjects", "Show Tiled objects as marker", "Show Tiled objects whose %0 is %1 as marker %2",
+    (I, "Match by: 0 = class, 1 = name"), (T, "Class or name to match (e.g. chest), in every map of the world"), (T, "Marker name (its picture comes from 'Set marker image')"))
+act("Markers", "SetTiledObjectState", "Set Tiled object state", "Set state of Tiled object %0 in map %2 to %1", (I, "Tiled object ID (e.g. from an alterable value, or TiledObjectAt)"),
+    (T, "State (e.g. open): picks the marker picture for that state; it does not affect sight"), (T, "Map name (blank = the current map)"))
+act("Markers", "SetPlayerObject", "Set player object", "Set player object to %0, marker %1", (OBJ, "Active object: its position drives the reveal, every frame"), (T, "Marker name for the player (e.g. player; blank = no marker)"))
+act("Markers", "ShowMarkerAtObject", "Show marker at Fusion object", "Show marker %0 at %1", (T, "Marker name"), (OBJ, "Active object: one marker per instance, following it"))
+act("Markers", "RemoveMarkerAtObject", "Remove marker at Fusion object", "Remove marker at %0", (OBJ, "Active object"))
+
+act("Reveal", "RevealMap", "Reveal map", "Reveal map %0", MAP)
+act("Reveal", "RevealSection", "Reveal section", "Reveal section %0", (T, "Section name (the map property set by 'section')"))
+act("Reveal", "RevealAll", "Reveal whole world", "Reveal whole world")
+act("Reveal", "ResetMap", "Reset discovered map", "Reset discovered map")
+act("Reveal", "SetRevealMode", "Set reveal mode", "Set reveal mode to %0", (I, "0 = as visited, 1 = sight, 2 = by action only (overrides the property)"))
+
+act("Style", "SetShowWalls", "Set show walls", "Set show walls to %0", (I, "1 = draw walls (collision layers and solid objects), 0 = plain blocks (overrides the property)"))
+act("Style", "SetBlockSize", "Set block size", "Set block size to %0 tiles", (I, "Block size in tiles, each way (1 = full detail, 0 = the Fusion window size) (overrides the property)"))
+act("Style", "SetColors", "Set colours", "Set colours of %0 %1: fill %2, outline %3", (I, "Where: 0 = everywhere (overrides the Fill and Outline colour properties), 1 = section, 2 = map"),
+    (T, "Section or map name (ignored for everywhere)"), (I, "Fill colour (-1 = no fill)"), (I, "Outline colour (-1 = no outline)"))
+act("Style", "SetOutlineWidth", "Set outline width", "Set outline width to %0", (I, "Outline width in screen pixels (overrides the property)"))
+act("Style", "SetKnownOpacity", "Set known opacity", "Set known opacity to %0", (I, "Opacity 0 to 100 of places revealed by an action but not seen yet (overrides the property)"))
+act("Style", "SetBackground", "Set background", "Set background colour to %0, opacity %1", (I, "Background colour (overrides the property)"), (I, "Background opacity 0 to 100 (0 = no background)"))
+
+act("Tiled properties", "SetCollisionLayers", "Set Tiled layers as solid", "Set solid Tiled layers to %0", (T, "Tile layer names, separated by commas (overrides the property)"))
+act("Tiled properties", "SetSolidObjectProperty", "Set Tiled objects as solid", "Set solid Tiled object property to %0", (T, "Object property name (bool) (overrides the property)"))
+act("Tiled properties", "SetTiledObjectSolid", "Change Tiled object solid state", "Set Tiled object %0 in map %2 solid: %1", (I, "Tiled object ID (an object marked with the solid object property, e.g. a door)"),
+    (I, "1 = solid (blocks sight, drawn as wall), 0 = open (sight passes, drawn as open space)"), (T, "Map name (blank = the current map)"))
+act("Tiled properties", "SetSectionProperty", "Set section property", "Set section property to %0", (T, "Map property name (string) (overrides the property)"))
+act("Tiled properties", "SetFillColourProperty", "Set fill colour property", "Set fill colour property to %0", (T, "Map property name (colour) (overrides the property)"))
+act("Tiled properties", "SetOutlineColourProperty", "Set outline colour property", "Set outline colour property to %0", (T, "Map property name (colour) (overrides the property)"))
+
+act("View", "SetZoom", "Set zoom", "Set zoom to %0", (F, "Minimap pixels per world pixel (e.g. 0.1)"))
+act("View", "ZoomBy", "Zoom by", "Zoom by %0", (F, "Factor (2 = twice as big, 0.5 = half)"))
+act("View", "PanBy", "Pan by", "Pan by (%0, %1) pixels", (I, "Minimap pixels to the right"), (I, "Minimap pixels down"))
+act("View", "CenterOn", "Center view on", "Center view on (%0, %1)", (I, "X " + XY_INFO), (I, "Y"))
+act("View", "FollowPlayer", "Keep view centred on player", "Keep view centred on the player: %0", (I, "1 = follow the player, 0 = stop following"))
+act("View", "FitWorld", "Fit whole world in view", "Fit whole world in view")
+act("View", "SetMinimapSize", "Set minimap size", "Set minimap size to %0 x %1", (I, "Width in pixels"), (I, "Height in pixels"))
+
+act("Save", "SaveToFile", "Save discovered map", "Save discovered map to file %0", (T, "File path; saves discovered places, solid objects switched on or off, which Tiled objects are shown as which marker, object states and marker visibility"))
+act("Save", "LoadFromFile", "Load discovered map", "Load discovered map from file %0", (T, "File path written by 'Save discovered map'"))
+act("Save", "LoadState", "Load discovered map from text", "Load discovered map from text %0", (T, "Text from the DiscoveredMapText$ expression (for games with their own save system); same contents as the file"))
 
 # ---------------------------------------------------------------- conditions
-con("World", "IsWorldLoaded", "%o : World is loaded")
-con("World", "OnError", "%o : On error", triggered=True)
-con("Reveal", "IsRoomVisited", "%o : Room %0 has been visited", ROOM)
-con("Reveal", "IsRoomKnown", "%o : Room %0 is on the map (visited or revealed)", ROOM)
-con("Reveal", "IsCellVisited", "%o : Cell (%1, %2) of room %0 has been visited", ROOM, (I, "Cell column (from 0)"), (I, "Cell row (from 0)"))
-con("Reveal", "IsSectionRevealed", "%o : Section %0 is fully revealed", (T, "Section name"))
+con("", "OnError", "On error", "%o : On error", triggered=True)
+con("", "IsMapVisited", "Map has been visited", "%o : Map %0 has been visited", MAP)
+con("", "IsSectionRevealed", "Section is fully revealed", "%o : Section %0 is fully revealed", (T, "Section name"))
+con("", "IsDiscoveredAt", "Position is discovered", "%o : Position (%0, %1) is discovered", (I, "X " + XY_INFO), (I, "Y"))
 
 # ---------------------------------------------------------------- expressions
-exp("World", "RoomCount", "RoomCount(", I)
-exp("World", "RoomName", "RoomName$(", T, (I, "Room index (from 0)"))
-exp("World", "CurrentRoom", "CurrentRoom$(", T)
-exp("World", "RoomAtWorld", "RoomAtWorld$(", T, (I, "World X"), (I, "World Y"))
-exp("Explored", "VisitedTiles", "VisitedTiles(", I)
-exp("Explored", "TotalTiles", "TotalWalkableTiles(", I)
-exp("Explored", "ExploredPercent", "ExploredPercent(", F)
-exp("View", "Zoom", "Zoom(", F)
-exp("View", "ViewCenterX", "ViewCenterX(", I)
-exp("View", "ViewCenterY", "ViewCenterY(", I)
-exp("Save", "State", "State$(", T)
-exp("Positions", "MapXFromRoom", "MapXFromRoom(", I, ROOM, (I, "X inside the room"))
-exp("Positions", "MapYFromRoom", "MapYFromRoom(", I, ROOM, (I, "Y inside the room"))
-exp("Positions", "MapXFromWorld", "MapXFromWorld(", I, (I, "World X"))
-exp("Positions", "MapYFromWorld", "MapYFromWorld(", I, (I, "World Y"))
-exp("Positions", "WorldXFromMap", "WorldXFromMap(", I, (I, "Frame X on the map"))
-exp("Positions", "WorldYFromMap", "WorldYFromMap(", I, (I, "Frame Y on the map"))
-exp("Positions", "RoomAtMap", "RoomAtMap$(", T, (I, "Frame X on the map"), (I, "Frame Y on the map"))
-exp("World", "RoomX", "RoomWorldX(", I, ROOM)
-exp("World", "RoomY", "RoomWorldY(", I, ROOM)
-exp("World", "RoomWidth", "RoomPixelWidth(", I, ROOM)
-exp("World", "RoomHeight", "RoomPixelHeight(", I, ROOM)
-exp("World", "RoomSection", "RoomSection$(", T, ROOM)
-exp("Markers", "MarkerX", "MarkerWorldX(", I, NAME)
-exp("Markers", "MarkerY", "MarkerWorldY(", I, NAME)
+exp("", "CurrentMap", "CurrentMap$(", T)
+exp("", "ExploredPercent", "ExploredPercent(", F)
+exp("", "Zoom", "Zoom(", F)
+exp("Save", "DiscoveredMapText", "DiscoveredMapText$(", T)
+exp("Markers", "TiledObjectAt", "TiledObjectAt(", I, (I, "X in the current map"), (I, "Y in the current map"))
+exp("Markers", "TiledObjectState", "TiledObjectState$(", T, (I, "Tiled object ID"), (T, "Map name (blank = the current map)"))
+exp("Positions", "MinimapXOf", "MinimapXOf(", I, (I, "Game X " + XY_INFO + ": gives the frame X where it appears on the minimap"))
+exp("Positions", "MinimapYOf", "MinimapYOf(", I, (I, "Game Y: gives the frame Y where it appears on the minimap"))
+exp("Positions", "GameXAt", "GameXAt(", I, (I, "Frame X of a point on the minimap: gives the game X there"))
+exp("Positions", "GameYAt", "GameYAt(", I, (I, "Frame Y of a point on the minimap: gives the game Y there"))
+exp("Positions", "MapAt", "MapAt$(", T, (I, "Frame X on the minimap"), (I, "Frame Y on the minimap"))
 exp("Debug", "Error", "Error$(", T)
 exp("Debug", "DebugInfo", "DebugInfo$(", T)
 
-# ---------------------------------------------------------------- menus: grouped by the first field
-def menu(items):
-    root, subs = [], {}
-    for menu_name, entry in items:
-        if not menu_name:
-            root.append(entry)
-            continue
-        if menu_name not in subs:
-            subs[menu_name] = [menu_name]
-            root.append(subs[menu_name])
-        subs[menu_name].append(entry)
-    return root
+# ---------------------------------------------------------------- menus: function names, "---" separator, "(Text)" greyed heading, {"sub": name, "items": [...]}
+MENUS = {
+    "actions": [
+        {"sub": "World", "items": ["LoadWorld", "---", "SetCurrentMap"]},
+        {"sub": "Markers", "items": [
+            "(Marker pictures)", "SetMarkerImage", "SetMarkerVisibility", "---",
+            "(Tiled objects)", "ShowTiledObjects", "SetTiledObjectState", "---",
+            "(Fusion objects)", "SetPlayerObject", "ShowMarkerAtObject", "RemoveMarkerAtObject"]},
+        {"sub": "Reveal", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetMap", "---", "SetRevealMode"]},
+        {"sub": "Style", "items": ["SetShowWalls", "SetBlockSize", "---", "SetColors", "SetOutlineWidth", "SetKnownOpacity", "---", "SetBackground"]},
+        {"sub": "Tiled properties", "items": ["(Solids are the collisions/walls)", "SetCollisionLayers", "SetSolidObjectProperty", "SetTiledObjectSolid", "---", "(Assign Tiled properties)", "SetSectionProperty", "SetFillColourProperty", "SetOutlineColourProperty"]},
+        {"sub": "View", "items": ["SetZoom", "ZoomBy", "PanBy", "---", "CenterOn", "FollowPlayer", "FitWorld", "---", "SetMinimapSize"]},
+        {"sub": "Save", "items": ["SaveToFile", "LoadFromFile", "---", "LoadState"]},
+    ],
+    "conditions": ["OnError", "---", "IsMapVisited", "IsSectionRevealed", "IsDiscoveredAt"],
+    "expressions": ["CurrentMap", "ExploredPercent", "Zoom", "---",
+                    {"sub": "Markers", "items": ["(Tiled objects)", "TiledObjectAt", "TiledObjectState"]},
+                    {"sub": "Positions", "items": ["(Game position to minimap)", "MinimapXOf", "MinimapYOf", "---", "(Point on the minimap to game)", "GameXAt", "GameYAt", "MapAt"]},
+                    {"sub": "Save", "items": ["DiscoveredMapText"]},
+                    {"sub": "Debug", "items": ["Error", "DebugInfo"]}],
+}
 
-def label(title):   # menu text: the title with "..." where the parameters go
-    return re.sub(r"%\d", "...", title.replace("%o : ", ""))
+# ---------------------------------------------------------------- properties
+def group(title, info=""): return {"Title": title, "Type": "Group", "Info": info}
+def prop(title, kind, info, default, **extra): return {"Title": title, "Type": kind, "Info": info, "DefaultState": default, **extra}
+def bgr(rgb): return ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >> 16)   # Fusion colours are 0x00BBGGRR
 
-ACTION_MENU = menu([(m, [i, label(t)]) for i, (m, _, t, _) in enumerate(ACT)])
-CONDITION_MENU = menu([(m, [i, label(t)]) for i, (m, _, t, _, _) in enumerate(CON)])
-EXPRESSION_MENU = menu([(m, [i, t]) for i, (m, _, t, _, _) in enumerate(EXP)])
+PROPS = [
+    group("World", "Everything here can also be changed while the game runs, with the action of the same name in the World submenu (it overrides the property)."),
+    prop("World file", "Editbox String", "Tiled .world file to load when the object is created. Leave blank to load it later with the 'Load world file' action, or to keep the world of the previous frame.", ""),
+    prop("Current map", "Combo Box", "Which Tiled map this Fusion frame shows. Frame name: the map with the same name as the frame (frame \"map1\" = map1.tmx); positions are inside that map. Set by action: use 'Set current map'. Whole world: the frame holds every map at its .world position; positions are world positions.", "Frame name", Items=["Frame name", "Set by action", "Whole world"]),
+    group("Reveal", "Change while the game runs with 'Set reveal mode'."),
+    prop("Reveal mode", "Combo Box", "As visited: everything inside the Fusion window appears. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything.", "As visited", Items=["As visited", "Sight", "By action only"]),
+    group("Style", "Start values; the actions of the same name in the Style submenu change them while the game runs."),
+    prop("Show walls", "Checkbox", "On: walls (collision layers and solid objects) are drawn, so maps show their shape. Off: discovered areas are drawn as plain blocks.", True),
+    prop("Block size (tiles)", "Editbox Number", "Size of one block of the minimap, in tiles each way. 1 = full detail; 0 = the Fusion window size (screen-sized blocks).", 1),
+    prop("Fill colour", "Color", "Fill of discovered places, unless a section or map has its own (Set colours, or the fill colour property).", bgr(0x4070B0)),
+    prop("Outline colour", "Color", "Outline of discovered places, unless a section or map has its own.", bgr(0xE0E8FF)),
+    prop("Outline width", "Editbox Number", "Outline width in screen pixels (0 = no outline).", 1),
+    prop("Known opacity (%)", "Editbox Number", "Places revealed by an action but not seen yet use the same colours at this opacity (100 = no difference).", 50),
+    prop("Background colour", "Color", "Drawn behind the minimap.", 0),
+    prop("Background opacity (%)", "Editbox Number", "0 = no background, 100 = solid.", 0),
+    group("Tiled properties", "Names in your Tiled project. Matched ignoring letter case; blank switches the feature off. The actions of the same name in the Tiled properties submenu change them while the game runs. When the next frame keeps the same world, the values of the first frame stay."),
+    prop("Solid Tiled layers", "Editbox String", "Tile layer names, separated by commas: their non-empty tiles are walls that never change.", "Collision"),
+    prop("Solid Tiled object property", "Editbox String", "Object property (bool): objects where it is true are walls. Use objects for walls that can change, like doors ('Change Tiled object solid state'); static walls can stay in the collision layers.", "Collision"),
+    prop("Section property", "Editbox String", "Map property (string) grouping maps, for 'Reveal section' and its condition.", "section"),
+    prop("Fill colour property", "Editbox String", "Map property (colour): that map's fill colour on the minimap.", "fill_color"),
+    prop("Outline colour property", "Editbox String", "Map property (colour): that map's outline colour on the minimap.", "outline_color"),
+]
+
+# ---------------------------------------------------------------- DarkExt.json
+FNS = {"actions": [a[1] for a in ACT], "conditions": [c[1] for c in CON], "expressions": [e[1] for e in EXP]}
+
+
+def fusion_menu(kind, items):
+    """Menu in DarkExt.json form: [id, text], "Separator", [name, ...] submenus. A heading is a greyed [id, text, true]
+    entry that borrows the id of the entry below it (it cannot be chosen)."""
+    ids = {fn: i for i, fn in enumerate(FNS[kind])}
+
+    def text(fn):
+        return EXP[ids[fn]][2].rstrip("(") if kind == "expressions" else LABELS[fn]
+
+    def first_id(rest):
+        for it in rest:
+            if isinstance(it, str) and it in ids:
+                return ids[it]
+            if isinstance(it, dict):
+                found = first_id(it["items"])
+                if found is not None:
+                    return found
+        return None
+
+    out = []
+    for n, it in enumerate(items):
+        if isinstance(it, dict):
+            out.append([it["sub"]] + fusion_menu(kind, it["items"]))
+        elif it == "---":
+            out.append("Separator")
+        elif it.startswith("("):
+            out.append([first_id(items[n + 1:]), it.strip("()"), True])
+        else:
+            out.append([ids[it], text(it)])
+    return out
+
 
 def params(ps): return [[kind, text] for kind, text in ps]
-
-actions = [{"Title": t, **({"Parameters": params(p)} if p else {})} for _, _, t, p in ACT]
-conditions = [{"Title": t, "Triggered": trig, **({"Parameters": params(p)} if p else {})} for _, _, t, p, trig in CON]
-expressions = [{"Title": t, "Returns": r, **({"Parameters": params(p)} if p else {})} for _, _, t, r, p in EXP]
 
 doc = {
     "Identifier": "TMNM",
@@ -130,21 +186,16 @@ doc = {
     "UK English": {
         "About": {"Name": "Tiled Minimap", "Author": "Tiled Minimap", "Comment": "Draws an overview map of a Tiled world, revealed as the player explores",
                   "Copyright": "MIT", "Help": "", "URL": "https://www.mapeditor.org/"},
-        "ActionMenu": ACTION_MENU,
-        "ConditionMenu": CONDITION_MENU,
-        "ExpressionMenu": EXPRESSION_MENU,
-        "Actions": actions,
-        "Conditions": conditions,
-        "Expressions": expressions,
-        "Properties": [
-            {"Title": "Start-up", "Type": "Group"},
-            {"Title": "World file", "Info": "Tiled .world file to load when the object is created. Leave blank to load it later with the 'Load world file' action.", "Type": "Editbox String", "DefaultState": ""},
-            {"Title": "Reveal mode", "Info": "As visited: everything inside the Fusion window appears, walls or not. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything.", "Type": "Combo Box", "DefaultState": "As visited", "Items": ["As visited", "Sight", "By action only"]},
-            {"Title": "Map shape", "Info": "Simple cells: each room is drawn as screen-sized cells. Collision shape: rooms are drawn from their collision layer.", "Type": "Combo Box", "DefaultState": "Simple cells", "Items": ["Simple cells", "Collision shape"]},
-            {"Title": "Fusion coordinates", "Info": "Local to the current room: each Tiled map is loaded at 0,0 of the Fusion frame. World: the whole world is laid out in one Fusion frame at the .world positions.", "Type": "Combo Box", "DefaultState": "Local to the current room", "Items": ["Local to the current room", "World"]},
-        ],
+        "ActionMenu": fusion_menu("actions", MENUS["actions"]),
+        "ConditionMenu": fusion_menu("conditions", MENUS["conditions"]),
+        "ExpressionMenu": fusion_menu("expressions", MENUS["expressions"]),
+        "Actions": [{"Title": t, **({"Parameters": params(p)} if p else {})} for _, _, t, p in ACT],
+        "Conditions": [{"Title": t, "Triggered": trig, **({"Parameters": params(p)} if p else {})} for _, _, t, p, trig in CON],
+        "Expressions": [{"Title": t, "Returns": r, **({"Parameters": params(p)} if p else {})} for _, _, t, r, p in EXP],
+        "Properties": PROPS,
     },
 }
+
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))

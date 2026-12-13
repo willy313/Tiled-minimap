@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Writes the test world into tests/data/ (generated, not committed). Tiles are 8 px.
 
-    d (-80,0) secret   | a (0,0) 20x10 castle           | b (160,0) 10x10 castle
+    d (-80,0)          | a (0,0) 20x10 castle           | b (160,0) 10x10 castle
                        | c (0,80) 20x5 caves (.tmj)     | e (160,80) 10x5, layer "Walls" only
 
-a: walls round the edge, open at the right edge rows 4-5 (into b). A wall at column 10 with a door (blocker, object 5) at row 5.
-   A solid object (bool property Collision = true) covers tiles (2..3, 2..3); object 8 only has class "Collision" and is not solid. Object 7 is an always-visible "save" icon.
-b: walls round the edge, open at the left edge rows 4-5. map_color #FF112233.
+a: walls round the edge, open at the right edge rows 4-5 (into b). A wall at column 10 with a door at row 5: object 5, named
+   "door", class "Door", solid (bool property Collision = true). Object 6 (same property) covers tiles (2..3, 2..3); object 8
+   only has class "Collision" and is not solid. Object 7 is a point of class "save" at (40,40); object 9 a chest (class
+   "chest") on tile (8,2).
+b: walls round the edge, open at the left edge rows 4-5. fill_color #FF112233.
 """
 import base64, gzip, json, os, struct, zlib
 
@@ -59,19 +61,19 @@ def main():
         a[y][10] = 1
     a[5][10] = 0  # the door's tile
     a_objects = (' <objectgroup id="3" name="Things" offsetx="0" offsety="0">\n'
-                 '  <object id="5" name="door" x="80" y="40" width="8" height="8">'
-                 + props_xml([("blocks_vision", "bool", "true"), ("map_icon", "string", "door")]) + '</object>\n'
+                 '  <object id="5" name="door" class="Door" x="80" y="40" width="8" height="8">' + props_xml([("collision", "bool", "true")]) + '</object>\n'
                  '  <object id="6" x="16" y="16" width="16" height="16"><properties><property name="Collision" type="bool" value="true"/></properties></object>\n'
                  '  <object id="8" class="Collision" x="144" y="16" width="16" height="16"/>\n'
-                 '  <object id="7" x="40" y="40">' + props_xml([("map_icon", "string", "save"), ("MAP_ICON_ALWAYS", "bool", "true")]) + '<point/></object>\n'
+                 '  <object id="7" class="save" x="40" y="40"><point/></object>\n'
+                 '  <object id="9" type="chest" x="64" y="16" width="8" height="8"/>\n'
                  ' </objectgroup>\n')
     open(os.path.join(OUT, "a.tmx"), "w").write(tmx(a, "csv", props=[("section", "string", "castle")], objects=a_objects))
 
     b = walls(10, 10, [(0, 4), (0, 5)])
-    open(os.path.join(OUT, "b.tmx"), "w").write(tmx(b, "zlib", props=[("section", "string", "castle"), ("map_color", "color", "#ff112233")]))
+    open(os.path.join(OUT, "b.tmx"), "w").write(tmx(b, "zlib", props=[("section", "string", "castle"), ("fill_color", "color", "#ff112233")]))
 
     d = walls(10, 10)
-    open(os.path.join(OUT, "d.tmx"), "w").write(tmx(d, "gzip", props=[("secret", "bool", "true")]))
+    open(os.path.join(OUT, "d.tmx"), "w").write(tmx(d, "gzip"))
 
     e = walls(10, 5)
     open(os.path.join(OUT, "e.tmx"), "w").write(tmx(e, "base64", layer_name="Walls"))

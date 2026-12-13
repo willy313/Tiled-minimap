@@ -2,136 +2,120 @@
 #include <cmath>
 #include <sstream>
 
-// Expressions are evaluated often, so an unknown room or marker gives 0 / "" (no error message).
-static int FindRoom(minimap::World& w, const TCHAR* name) { return w.findRoom(DarkEdif::TStringToUTF8(name)); }
+// Expressions are evaluated often, so an unknown map gives 0 / "" (no error message).
 static int Floor(double v) { return (int)std::floor(v); }
 
-///
-/// WORLD
-///
-
-int Extension::RoomCount() { return (int)world.rooms.size(); }
-
-const TCHAR* Extension::RoomName(int index)
+const TCHAR* Extension::CurrentMap()
 {
-	return Text(index >= 0 && index < (int)world.rooms.size() ? world.rooms[index].name : std::string());
-}
-
-const TCHAR* Extension::CurrentRoom()
-{
-	return Text(currentRoom >= 0 && currentRoom < (int)world.rooms.size() ? world.rooms[currentRoom].name : std::string());
-}
-
-const TCHAR* Extension::RoomAtWorld(int x, int y)
-{
-	const int r = world.roomAt(x, y);
-	return Text(r >= 0 ? world.rooms[r].name : std::string());
-}
-
-int Extension::RoomX(const TCHAR* room) { const int r = FindRoom(world, room); return r >= 0 ? world.rooms[r].x : 0; }
-int Extension::RoomY(const TCHAR* room) { const int r = FindRoom(world, room); return r >= 0 ? world.rooms[r].y : 0; }
-int Extension::RoomWidth(const TCHAR* room) { const int r = FindRoom(world, room); return r >= 0 ? world.rooms[r].width : 0; }
-int Extension::RoomHeight(const TCHAR* room) { const int r = FindRoom(world, room); return r >= 0 ? world.rooms[r].height : 0; }
-
-const TCHAR* Extension::RoomSection(const TCHAR* room)
-{
-	const int r = FindRoom(world, room);
-	return Text(r >= 0 && world.ensureLoaded(r) ? world.rooms[r].section : std::string());
-}
-
-///
-/// EXPLORED
-///
-
-int Extension::VisitedTiles()
-{
-	long long visited = 0, total = 0;
-	minimap::countExplored(world, visited, total);
-	return (int)visited;
-}
-
-int Extension::TotalTiles()
-{
-	long long visited = 0, total = 0;
-	minimap::countExplored(world, visited, total);
-	return (int)total;
+	return Text(currentMap >= 0 && currentMap < (int)world().rooms.size() ? world().rooms[currentMap].name : std::string());
 }
 
 float Extension::ExploredPercent()
 {
 	long long visited = 0, total = 0;
-	minimap::countExplored(world, visited, total);
+	minimap::countExplored(world(), visited, total);
 	return total > 0 ? (float)(100.0 * visited / total) : 0.0f;
 }
 
-///
-/// VIEW AND POSITIONS
-/// "Map" positions are Fusion frame coordinates on the layer of this object, so a Fusion object on the same layer placed
-/// there appears at that spot of the map.
-///
-
 float Extension::Zoom() { return (float)view.zoom; }
-int Extension::ViewCenterX() { return Floor(view.centerX); }
-int Extension::ViewCenterY() { return Floor(view.centerY); }
 
-int Extension::MapXFromWorld(int x) { return MapOriginX() + Floor(view.toScreenX(x)); }
-int Extension::MapYFromWorld(int y) { return MapOriginY() + Floor(view.toScreenY(y)); }
+const TCHAR* Extension::DiscoveredMapText() { return Text(minimap::saveState(world(), session->markers)); }
 
-int Extension::MapXFromRoom(const TCHAR* room, int x)
+///
+/// TILED OBJECTS
+///
+
+// The Tiled object at a game position: the last one in the map (drawn on top) whose box holds it. Points and lines count
+// within half a tile.
+int Extension::TiledObjectAt(int x, int y)
 {
-	const int r = FindRoom(world, room);
-	return r >= 0 ? MapXFromWorld(world.rooms[r].x + x) : 0;
+	double wx, wy;
+	int tx, ty;
+	if (!ToWorld(x, y, wx, wy))
+		return 0;
+	const int r = world().tileAt(wx, wy, tx, ty);
+	if (r < 0)
+		return 0;
+	const minimap::Room& room = world().rooms[r];
+	for (auto it = room.objects.rbegin(); it != room.objects.rend(); ++it)
+	{
+		const double padX = it->right - it->left < 1 ? room.tileW / 2.0 : 0, padY = it->bottom - it->top < 1 ? room.tileH / 2.0 : 0;
+		if (wx >= it->left - padX && wx < it->right + padX && wy >= it->top - padY && wy < it->bottom + padY)
+			return it->id;
+	}
+	return 0;
 }
 
-int Extension::MapYFromRoom(const TCHAR* room, int y)
+const TCHAR* Extension::TiledObjectState(int id, const TCHAR* map)
 {
-	const int r = FindRoom(world, room);
-	return r >= 0 ? MapYFromWorld(world.rooms[r].y + y) : 0;
-}
-
-int Extension::WorldXFromMap(int x) { return Floor(view.toWorldX(x - MapOriginX())); }
-int Extension::WorldYFromMap(int y) { return Floor(view.toWorldY(y - MapOriginY())); }
-
-const TCHAR* Extension::RoomAtMap(int x, int y)
-{
-	const int r = world.roomAt(view.toWorldX(x - MapOriginX()), view.toWorldY(y - MapOriginY()));
-	return Text(r >= 0 && !world.isHidden(r) ? world.rooms[r].name : std::string());
-}
-
-int Extension::MarkerX(const TCHAR* name)
-{
-	const minimap::Marker* m = overlay.findMarker(DarkEdif::TStringToUTF8(name));
-	return m ? Floor(m->x) : 0;
-}
-
-int Extension::MarkerY(const TCHAR* name)
-{
-	const minimap::Marker* m = overlay.findMarker(DarkEdif::TStringToUTF8(name));
-	return m ? Floor(m->y) : 0;
+	const std::string n = DarkEdif::TStringToUTF8(map);
+	const int r = n.empty() ? currentMap : world().findRoom(n);
+	return Text(r >= 0 ? world().states[r].objectState(id) : std::string());
 }
 
 ///
-/// SAVE AND DEBUG
+/// POSITIONS
+/// Minimap positions are Fusion frame coordinates on the layer of this object, so a Fusion object on the same layer placed
+/// there appears at that spot of the minimap. Game positions are inside the current map (or world positions).
 ///
 
-const TCHAR* Extension::State() { return Text(minimap::saveState(world)); }
+int Extension::MinimapXOf(int x)
+{
+	double ox, oy;
+	MapOrigin(ox, oy);
+	return MapOriginX() + Floor(view.toScreenX(x + ox));
+}
+
+int Extension::MinimapYOf(int y)
+{
+	double ox, oy;
+	MapOrigin(ox, oy);
+	return MapOriginY() + Floor(view.toScreenY(y + oy));
+}
+
+int Extension::GameXAt(int x)
+{
+	double ox, oy;
+	MapOrigin(ox, oy);
+	return Floor(view.toWorldX(x - MapOriginX()) - ox);
+}
+
+int Extension::GameYAt(int y)
+{
+	double ox, oy;
+	MapOrigin(ox, oy);
+	return Floor(view.toWorldY(y - MapOriginY()) - oy);
+}
+
+const TCHAR* Extension::MapAt(int x, int y)
+{
+	const int r = world().roomAt(view.toWorldX(x - MapOriginX()), view.toWorldY(y - MapOriginY()));
+	return Text(r >= 0 && world().states[r].discovered ? world().rooms[r].name : std::string());
+}
+
+///
+/// DEBUG
+///
 
 const TCHAR* Extension::Error() { return Text(lastError); }
 
 extern const char* const kBuildId;
 const TCHAR* Extension::DebugInfo()
 {
-	int lx = 0, ly = 0;
+	int lx = 0, ly = 0, ww = 0, wh = 0;
 	GetWindowPosition(lx, ly);
+	GetWindowSize(ww, wh);
 	int loaded = 0;
-	for (const minimap::Room& r : world.rooms)
+	for (const minimap::Room& r : world().rooms)
 		loaded += r.loaded ? 1 : 0;
 	std::ostringstream s;
 	s << "Tiled Minimap " << kBuildId
-	  << "\nworld: " << (worldPath.empty() ? "(none)" : worldPath) << ", rooms " << world.rooms.size() << " (" << loaded << " read)"
+	  << "\nworld: " << (session->worldPath.empty() ? "(none)" : session->worldPath) << ", maps " << world().rooms.size() << " (" << loaded << " read)"
+	  << "\ncurrent map: " << (currentMap >= 0 ? world().rooms[currentMap].name : currentMap == -1 ? "(whole world)" : "(none)") << ", frame '" << FrameName() << "'"
 	  << "\nview: centre " << Floor(view.centerX) << "," << Floor(view.centerY) << " zoom " << view.zoom << " size " << viewW << "x" << viewH
-	  << "\nobject at " << MapOriginX() << "," << MapOriginY() << ", window at " << lx << "," << ly
-	  << "\nHandle " << handleCalls << ", Display " << displayCalls << ", blits " << blits << " (failed " << failedBlits << "), last rects " << rects.size() << ", icons " << icons.size()
-	  << "\ncurrent room " << currentRoom << ", cell " << explorer.cellW << "x" << explorer.cellH;
+	  << "\nobject at " << MapOriginX() << "," << MapOriginY() << ", window at " << lx << "," << ly << " size " << ww << "x" << wh
+	  << "\nplayer: " << (playerFixed ? "set" : "none") << (hasPlayerPos ? ", at " + std::to_string(Floor(playerX)) + "," + std::to_string(Floor(playerY)) : std::string())
+	  << ", object markers " << objectMarkers.size() << ", marker rules " << session->markers.rules.size() << ", pictures " << session->pictures.size()
+	  << "\nHandle " << handleCalls << ", Display " << displayCalls << ", blits " << blits << " (failed " << failedBlits << "), last rects " << rects.size() << ", markers " << markersToDraw.size();
 	return Text(s.str());
 }

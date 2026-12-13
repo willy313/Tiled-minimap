@@ -7,7 +7,7 @@ with a name. 'Show Tiled objects as marker' picks Tiled objects by class or name
 Tiled object's "state" (blank at the start, changed by the game) can pick another picture. Fusion (Active) objects can show markers too."""
 I, F, T, OBJ = "Integer", "Float", "Text", "Object"
 MAP = (T, "Map name (the Tiled map's file name, with or without folder and extension)")
-XY_INFO = "(inside the current map, or in the world; see the 'Fusion coordinates' property)"
+XY_INFO = "(inside the current map, or in the world when the current map is 'Whole world')"
 
 ACT, CON, EXP = [], [], []
 LABELS = {}   # fn -> menu name
@@ -17,8 +17,7 @@ def exp(menu, fn, title, returns, *params): EXP.append((menu, fn, title, returns
 
 # ---------------------------------------------------------------- actions
 act("World", "LoadWorld", "Load world file", "Load world file %0", (T, "Path to the Tiled .world file (map files are found next to it)"))
-act("World", "SetFusionCoordinates", "Set Fusion coordinates", "Set Fusion coordinates to %0", (I, "0 = local to the current map, 1 = world (overrides the property)"))
-act("World", "SetCurrentMap", "Set current map", "Set current map to %0", (T, "Map name (overrides the 'Current map' property, e.g. when frame names differ from map names)"))
+act("World", "SetCurrentMap", "Set current map", "Set current map to %0", (T, "Map name, or blank = this frame holds the whole world (overrides the 'Current map' property)"))
 act("World", "SetKeepBetweenFrames", "Set keep between frames", "Set keep between frames to %0", (I, "1 = keep the minimap's data when the frame changes, 0 = start fresh (overrides the property)"))
 
 act("Markers", "SetMarkerImage", "Set marker image", "Set marker %0, state %1, image from %2",
@@ -39,7 +38,7 @@ act("Reveal", "RevealSection", "Reveal section", "Reveal section %0", (T, "Secti
 act("Reveal", "RevealAll", "Reveal whole world", "Reveal whole world")
 act("Reveal", "ResetMap", "Reset discovered map", "Reset discovered map")
 act("Reveal", "SetRevealMode", "Set reveal mode", "Set reveal mode to %0", (I, "0 = as visited, 1 = sight, 2 = by action only (overrides the property)"))
-act("Tiled properties", "SetTiledObjectSolid", "Set Tiled object solid", "Set Tiled object %0 in map %2 solid: %1", (I, "Tiled object ID (an object marked with the solid object property, e.g. a door)"),
+act("Tiled properties", "SetTiledObjectSolid", "Change Tiled object solid state", "Set Tiled object %0 in map %2 solid: %1", (I, "Tiled object ID (an object marked with the solid object property, e.g. a door)"),
     (I, "1 = solid (blocks sight, drawn as wall), 0 = open (sight passes, drawn as open space)"), (T, "Map name (blank = the current map)"))
 
 act("Style", "SetShowWalls", "Set show walls", "Set show walls to %0", (I, "1 = draw walls (collision layers and solid objects), 0 = plain blocks (overrides the property)"))
@@ -50,8 +49,8 @@ act("Style", "SetOutlineWidth", "Set outline width", "Set outline width to %0", 
 act("Style", "SetKnownOpacity", "Set known opacity", "Set known opacity to %0", (I, "Opacity 0 to 100 of places revealed by an action but not seen yet (overrides the property)"))
 act("Style", "SetBackground", "Set background", "Set background colour to %0, opacity %1", (I, "Background colour (overrides the property)"), (I, "Background opacity 0 to 100 (0 = no background)"))
 
-act("Tiled properties", "SetCollisionLayers", "Set collision layers", "Set collision layers to %0", (T, "Tile layer names, separated by commas (overrides the property)"))
-act("Tiled properties", "SetSolidObjectProperty", "Set solid object property", "Set solid object property to %0", (T, "Object property name (bool) (overrides the property)"))
+act("Tiled properties", "SetCollisionLayers", "Set Tiled layers as solid", "Set solid Tiled layers to %0", (T, "Tile layer names, separated by commas (overrides the property)"))
+act("Tiled properties", "SetSolidObjectProperty", "Set Tiled objects as solid", "Set solid object property to %0", (T, "Object property name (bool) (overrides the property)"))
 act("Tiled properties", "SetSectionProperty", "Set section property", "Set section property to %0", (T, "Map property name (string) (overrides the property)"))
 act("Tiled properties", "SetFillColourProperty", "Set fill colour property", "Set fill colour property to %0", (T, "Map property name (colour) (overrides the property)"))
 act("Tiled properties", "SetOutlineColourProperty", "Set outline colour property", "Set outline colour property to %0", (T, "Map property name (colour) (overrides the property)"))
@@ -92,14 +91,14 @@ exp("Debug", "DebugInfo", "DebugInfo$(", T)
 # ---------------------------------------------------------------- menu layouts (editor format: fn, "---", "(heading)", {"sub", "items"})
 MENUS = {
     "actions": [
-        {"sub": "World", "items": ["LoadWorld", "---", "SetFusionCoordinates", "SetCurrentMap", "SetKeepBetweenFrames"]},
+        {"sub": "World", "items": ["LoadWorld", "---", "SetCurrentMap", "SetKeepBetweenFrames"]},
         {"sub": "Markers", "items": [
             "(Marker pictures)", "SetMarkerImage", "SetMarkerVisibility", "---",
             "(Tiled objects)", "ShowTiledObjects", "SetTiledObjectState", "---",
             "(Fusion objects)", "SetPlayerObject", "ShowMarkerAtObject", "RemoveMarkerAtObject"]},
         {"sub": "Reveal", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetMap", "---", "SetRevealMode"]},
         {"sub": "Style", "items": ["SetShowWalls", "SetBlockSize", "---", "SetColors", "SetOutlineWidth", "SetKnownOpacity", "---", "SetBackground"]},
-        {"sub": "Tiled properties", "items": ["SetCollisionLayers", "SetSolidObjectProperty", "SetTiledObjectSolid", "---", "SetSectionProperty", "SetFillColourProperty", "SetOutlineColourProperty"]},
+        {"sub": "Tiled properties", "items": ["(Solids are the collisions/walls)", "SetCollisionLayers", "SetSolidObjectProperty", "SetTiledObjectSolid", "---", "(Assign Tiled properties)", "SetSectionProperty", "SetFillColourProperty", "SetOutlineColourProperty"]},
         {"sub": "View", "items": ["SetZoom", "ZoomBy", "PanBy", "---", "CenterOn", "FollowPlayer", "FitWorld", "---", "SetMinimapSize"]},
         {"sub": "Save", "items": ["SaveToFile", "LoadFromFile", "---", "LoadState"]},
     ],
@@ -117,8 +116,7 @@ def prop(title, kind, info): return {"Title": title, "Type": kind, "Info": info}
 PROPS = [
     group("World", "Everything here can also be changed while the game runs, with the action of the same name in the World submenu (it overrides the property)."),
     prop("World file", "Editbox String", "Tiled .world file to load when the object is created. Leave blank to load it later with the 'Load world file' action."),
-    prop("Fusion coordinates", "Combo Box", "Local to the current map: one Tiled map per Fusion frame, positions start at 0,0 of the map (use 'Set current map'). World: the whole world in one frame, at the .world positions."),
-    prop("Current map", "Combo Box", "Frame name: the Tiled map with the same name as the Fusion frame (frame \"map1\" = map1.tmx). Set by action: use 'Set current map'. Not used with world coordinates."),
+    prop("Current map", "Combo Box", "Which Tiled map this Fusion frame shows. Frame name: the map with the same name as the frame (frame \"map1\" = map1.tmx); positions are inside that map. Set by action: use 'Set current map'. Whole world: the frame holds every map at its .world position; positions are world positions."),
     prop("Keep between frames", "Checkbox", "On (default): the world, marker pictures, discovered map and object states stay in memory when the frame changes, as long as the next frame's minimap uses the same world file. Off: every frame starts fresh."),
     group("Reveal", "Change while the game runs with 'Set reveal mode'."),
     prop("Reveal mode", "Combo Box", "As visited: everything inside the Fusion window appears. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything."),

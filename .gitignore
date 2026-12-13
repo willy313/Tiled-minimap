@@ -1,3 +1,4 @@
 tests/data/
 *.o
 /build/
+__pycache__/

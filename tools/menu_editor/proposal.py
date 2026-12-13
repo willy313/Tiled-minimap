@@ -2,13 +2,11 @@
 Same table format as extension/gen_ext_json.py, plus menu names (LABELS) and menu layouts (MENUS), so
 tools/menu_editor/build.py can show it in the menu editor.
 
-Words: a "map" is one Tiled map of the world (one room); the "minimap" is what this object draws. A "marker type" is a
-named picture with a visibility rule; markers are the places where a type is drawn (from Active objects, Tiled objects,
-or the player)."""
+Words: a "map" is one Tiled map of the world (one room); the "minimap" is what this object draws. An "icon" is a picture
+with a name. Every Tiled object whose class has an icon is shown with it; its "state" (from a Tiled property, changed by
+the game) can pick another picture. Active objects can show icons too."""
 I, F, T, OBJ = "Integer", "Float", "Text", "Object"
 MAP = (T, "Map name (the Tiled map's file name, with or without folder and extension)")
-TYPE = (T, "Marker type name (e.g. chest)")
-OBJECT = (OBJ, "Active object")
 XY_INFO = "(inside the current map, or in the world; see the 'Fusion coordinates' property)"
 
 ACT, CON, EXP = [], [], []
@@ -18,54 +16,48 @@ def con(menu, fn, label, title, *params, triggered=False): CON.append((menu, fn,
 def exp(menu, fn, title, returns, *params): EXP.append((menu, fn, title, returns, params))
 
 # ---------------------------------------------------------------- actions
-act("World", "LoadWorld", "Load world file...", "Load world file %0", (T, "Path to the Tiled .world file (map files are found next to it)"))
-act("World", "SetCurrentMap", "Set current map...", "Set current map to %0", MAP)
+act("World", "LoadWorld", "Load world file", "Load world file %0", (T, "Path to the Tiled .world file (map files are found next to it)"))
+act("World", "SetCurrentMap", "Set current map", "Set current map to %0", MAP)
 
-act("Marker types", "AddMarkerType", "Add marker type...", "Add marker type %0 with image from %1", TYPE, (OBJ, "Active object: its current image and hot spot are copied"))
-act("Marker types", "SetMarkerTypeVisibility", "Set marker type visibility...", "Set visibility of marker type %0 to %1", TYPE,
-    (I, "0 = always, 1 = only where discovered, 2 = always and kept at the edge of the minimap, 3 = hidden"))
-act("Marker types", "RemoveMarkerType", "Remove marker type...", "Remove marker type %0 and all its markers", TYPE)
+act("Icons", "SetIconImage", "Set icon image", "Set icon %0, state %1, image from %2", (T, "Icon name: a Tiled object class (e.g. chest), or any name for Active objects"),
+    (T, "State (blank = the normal picture, used for any state without its own picture)"), (OBJ, "Active object: its current image and hot spot are copied"))
+act("Icons", "SetIconVisibility", "Set icon visibility", "Set visibility of icon %0 to %1", (T, "Icon name"),
+    (I, "0 = always, 1 = when its map is discovered, 2 = when its spot is discovered (default)"))
 
-act("Player", "SetPlayerObject", "Set player object...", "Set player object to %0, marker type %1", (OBJ, "Active object: its position drives the reveal, every frame"),
-    (T, "Marker type for the player (blank = use the object's own image)"))
-act("Player", "SetPlayerPosition", "Set player position...", "Set player position to (%0, %1)", (I, "X " + XY_INFO), (I, "Y"))
+act("Objects", "SetPlayerObject", "Set player object", "Set player object to %0", (OBJ, "Active object: its position drives the reveal, every frame; shown with icon \"player\""))
+act("Objects", "ShowIconAtObject", "Show icon at object", "Show icon %0 at %1", (T, "Icon name"), (OBJ, "Active object: one icon per instance, following it"))
+act("Objects", "RemoveIconAtObject", "Remove icon at object", "Remove icon at %0", (OBJ, "Active object"))
+act("Objects", "SetTiledObjectState", "Set state of Tiled object", "Set state of Tiled object %0 in map %2 to %1", (I, "Tiled object ID (e.g. from an alterable value, or TiledObjectAt)"),
+    (T, "State (e.g. open); doors with state \"open\" let sight through"), (T, "Map name (blank = the current map)"))
 
-act("Active objects", "AddMarkerAtObject", "Add marker at object...", "Add marker of type %0 at %1", TYPE,
-    (OBJ, "Active object: one marker per instance; it follows the object and stays at its last place when the object is gone"))
-act("Active objects", "RemoveMarkerAtObject", "Remove marker at object...", "Remove marker at %0", (OBJ, "Active object"))
-
-act("Tiled objects", "ShowTiledObjects", "Show Tiled objects as markers...", "Show Tiled objects whose %0 is %1 as marker type %2",
-    (I, "Match by: 0 = ID, 1 = name, 2 = class, 3 = property (the value is the property's name; true or non-empty matches)"),
-    (T, "Value to match"), TYPE)
-act("Tiled objects", "RemoveTiledObjectMarker", "Remove marker of Tiled object...", "Remove marker of Tiled object %1 in map %0", MAP, (I, "Tiled object ID"))
-
-act("Reveal", "RevealMap", "Reveal map...", "Reveal map %0", MAP)
-act("Reveal", "RevealSection", "Reveal section...", "Reveal section %0", (T, "Section name (the map property set by 'section')"))
+act("Reveal", "RevealMap", "Reveal map", "Reveal map %0", MAP)
+act("Reveal", "RevealSection", "Reveal section", "Reveal section %0", (T, "Section name (the map property set by 'section')"))
 act("Reveal", "RevealAll", "Reveal whole world", "Reveal whole world")
 act("Reveal", "ResetMap", "Reset discovered map", "Reset discovered map")
-act("Reveal", "SetDoorOpen", "Set door open...", "Set door %1 in map %0 open: %2", MAP, (I, "Tiled object ID of the door"), (I, "1 = open (sight passes), 0 = closed"))
 
-act("View", "SetZoom", "Set zoom...", "Set zoom to %0", (F, "Minimap pixels per world pixel (e.g. 0.1)"))
-act("View", "ZoomBy", "Zoom by...", "Zoom by %0", (F, "Factor (2 = twice as big, 0.5 = half)"))
-act("View", "PanBy", "Pan by...", "Pan by (%0, %1) pixels", (I, "Minimap pixels to the right"), (I, "Minimap pixels down"))
-act("View", "CenterOn", "Center view on...", "Center view on (%0, %1)", (I, "X " + XY_INFO), (I, "Y"))
-act("View", "FollowPlayer", "Keep view centred on player...", "Keep view centred on the player: %0", (I, "1 = follow the player, 0 = stop following"))
+act("View", "SetZoom", "Set zoom", "Set zoom to %0", (F, "Minimap pixels per world pixel (e.g. 0.1)"))
+act("View", "ZoomBy", "Zoom by", "Zoom by %0", (F, "Factor (2 = twice as big, 0.5 = half)"))
+act("View", "PanBy", "Pan by", "Pan by (%0, %1) pixels", (I, "Minimap pixels to the right"), (I, "Minimap pixels down"))
+act("View", "CenterOn", "Center view on", "Center view on (%0, %1)", (I, "X " + XY_INFO), (I, "Y"))
+act("View", "FollowPlayer", "Keep view centred on player", "Keep view centred on the player: %0", (I, "1 = follow the player, 0 = stop following"))
 act("View", "FitWorld", "Fit whole world in view", "Fit whole world in view")
-act("View", "SetMinimapSize", "Set minimap size...", "Set minimap size to %0 x %1", (I, "Width in pixels"), (I, "Height in pixels"))
+act("View", "SetMinimapSize", "Set minimap size", "Set minimap size to %0 x %1", (I, "Width in pixels"), (I, "Height in pixels"))
 
-act("Save", "LoadState", "Load discovered map...", "Load discovered map from %0", (T, "Text from the State$ expression (discovered places and markers)"))
+act("Save", "LoadState", "Load discovered map", "Load discovered map from %0", (T, "Text from the State$ expression (discovered places and object states)"))
 
 # ---------------------------------------------------------------- conditions
 con("", "OnError", "On error", "%o : On error", triggered=True)
-con("", "IsMapVisited", "Map has been visited...", "%o : Map %0 has been visited", MAP)
-con("", "IsSectionRevealed", "Section is fully revealed...", "%o : Section %0 is fully revealed", (T, "Section name"))
-con("", "IsDiscoveredAt", "Position is discovered...", "%o : Position (%0, %1) is discovered", (I, "X " + XY_INFO), (I, "Y"))
+con("", "IsMapVisited", "Map has been visited", "%o : Map %0 has been visited", MAP)
+con("", "IsSectionRevealed", "Section is fully revealed", "%o : Section %0 is fully revealed", (T, "Section name"))
+con("", "IsDiscoveredAt", "Position is discovered", "%o : Position (%0, %1) is discovered", (I, "X " + XY_INFO), (I, "Y"))
 
 # ---------------------------------------------------------------- expressions
 exp("", "CurrentMap", "CurrentMap$(", T)
 exp("", "ExploredPercent", "ExploredPercent(", F)
 exp("", "Zoom", "Zoom(", F)
 exp("", "State", "State$(", T)
+exp("Tiled objects", "TiledObjectAt", "TiledObjectAt(", I, (I, "X in the current map"), (I, "Y in the current map"))
+exp("Tiled objects", "TiledObjectState", "TiledObjectState$(", T, (I, "Tiled object ID"), (T, "Map name (blank = the current map)"))
 exp("Positions", "MinimapX", "MinimapX(", I, (I, "X " + XY_INFO))
 exp("Positions", "MinimapY", "MinimapY(", I, (I, "Y " + XY_INFO))
 exp("Positions", "XFromMinimap", "XFromMinimap(", I, (I, "Frame X on the minimap"))
@@ -78,17 +70,15 @@ exp("Debug", "DebugInfo", "DebugInfo$(", T)
 MENUS = {
     "actions": [
         {"sub": "World", "items": ["LoadWorld", "SetCurrentMap"]},
-        {"sub": "Markers", "items": [
-            "(Marker types)", "AddMarkerType", "SetMarkerTypeVisibility", "RemoveMarkerType", "---",
-            "(Player)", "SetPlayerObject", "SetPlayerPosition", "---",
-            {"sub": "Active objects", "items": ["AddMarkerAtObject", "RemoveMarkerAtObject"]},
-            {"sub": "Tiled objects", "items": ["ShowTiledObjects", "RemoveTiledObjectMarker"]}]},
-        {"sub": "Reveal", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetMap", "---", "SetDoorOpen"]},
+        {"sub": "Icons", "items": ["SetIconImage", "SetIconVisibility"]},
+        {"sub": "Objects", "items": ["SetPlayerObject", "---", "ShowIconAtObject", "RemoveIconAtObject", "---", "SetTiledObjectState"]},
+        {"sub": "Reveal", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetMap"]},
         {"sub": "View", "items": ["SetZoom", "ZoomBy", "PanBy", "---", "CenterOn", "FollowPlayer", "FitWorld", "---", "SetMinimapSize"]},
         {"sub": "Save", "items": ["LoadState"]},
     ],
     "conditions": ["OnError", "---", "IsMapVisited", "IsSectionRevealed", "IsDiscoveredAt"],
     "expressions": ["CurrentMap", "ExploredPercent", "Zoom", "---", "State", "---",
+                    {"sub": "Tiled objects", "items": ["TiledObjectAt", "TiledObjectState"]},
                     {"sub": "Positions", "items": ["MinimapX", "MinimapY", "---", "XFromMinimap", "YFromMinimap", "MapAtMinimap"]},
                     {"sub": "Debug", "items": ["Error", "DebugInfo"]}],
 }
@@ -122,5 +112,6 @@ PROPS = [
     prop("Map colour property", "Editbox String", "Map property (colour): fill colour of that map on the minimap."),
     prop("Outline colour property", "Editbox String", "Map property (colour): outline colour of that map on the minimap."),
     prop("Secret map property", "Editbox String", "Map property (bool): the map is not drawn until revealed by an action."),
-    prop("Door property", "Editbox String", "Object property (bool): the object stops sight while closed ('Set door open')."),
+    prop("State property", "Editbox String", "Object property (string): the object's starting state (e.g. open), which picks its icon picture."),
+    prop("Door property", "Editbox String", "Object property (bool): the object stops sight unless its state is \"open\"."),
 ]

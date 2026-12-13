@@ -23,11 +23,11 @@ act("Markers", "SetMarkerImage", "Set marker image", "Set marker %0, state %1, i
     (T, "Marker name (e.g. chest)"),
     (T, "State (blank = the normal picture, used for any state without its own picture)"), (OBJ, "Active object: its current image and hot spot are copied"))
 act("Markers", "SetMarkerVisibility", "Set marker visibility", "Set visibility of marker %0 to %1", (T, "Marker name"),
-    (I, "0 = always, 1 = when its map is discovered, 2 = when its spot is discovered (default)"))
+    (I, "0 = always, 1 = when its map is discovered, 2 = when its spot is discovered (default), 3 = always, kept at the edge of the minimap, 4 = hidden"))
 act("Markers", "ShowTiledObjects", "Show Tiled objects as marker", "Show Tiled objects whose %0 is %1 as marker %2",
     (I, "Match by: 0 = class, 1 = name"), (T, "Class or name to match (e.g. chest), in every map of the world"), (T, "Marker name (its picture comes from 'Set marker image')"))
 act("Markers", "SetTiledObjectState", "Set Tiled object state", "Set state of Tiled object %0 in map %2 to %1", (I, "Tiled object ID (e.g. from an alterable value, or TiledObjectAt)"),
-    (T, "State (e.g. open); doors with state \"open\" let sight through"), (T, "Map name (blank = the current map)"))
+    (T, "State (e.g. open): picks the marker picture for that state; it does not affect sight"), (T, "Map name (blank = the current map)"))
 act("Markers", "SetPlayerObject", "Set player object", "Set player object to %0", (OBJ, "Active object: its position drives the reveal, every frame; shown with marker \"player\""))
 act("Markers", "ShowMarkerAtObject", "Show marker at Fusion object", "Show marker %0 at %1", (T, "Marker name"), (OBJ, "Active object: one marker per instance, following it"))
 act("Markers", "RemoveMarkerAtObject", "Remove marker at Fusion object", "Remove marker at %0", (OBJ, "Active object"))
@@ -36,6 +36,8 @@ act("Reveal", "RevealMap", "Reveal map", "Reveal map %0", MAP)
 act("Reveal", "RevealSection", "Reveal section", "Reveal section %0", (T, "Section name (the map property set by 'section')"))
 act("Reveal", "RevealAll", "Reveal whole world", "Reveal whole world")
 act("Reveal", "ResetMap", "Reset discovered map", "Reset discovered map")
+act("Reveal", "SetDoorOpen", "Set door open", "Set door %0 in map %2 open: %1", (I, "Tiled object ID of the door (an object with the door property)"),
+    (I, "1 = open (sight passes, sight mode), 0 = closed"), (T, "Map name (blank = the current map)"))
 
 act("View", "SetZoom", "Set zoom", "Set zoom to %0", (F, "Minimap pixels per world pixel (e.g. 0.1)"))
 act("View", "ZoomBy", "Zoom by", "Zoom by %0", (F, "Factor (2 = twice as big, 0.5 = half)"))
@@ -45,9 +47,9 @@ act("View", "FollowPlayer", "Keep view centred on player", "Keep view centred on
 act("View", "FitWorld", "Fit whole world in view", "Fit whole world in view")
 act("View", "SetMinimapSize", "Set minimap size", "Set minimap size to %0 x %1", (I, "Width in pixels"), (I, "Height in pixels"))
 
-act("Save", "SaveToFile", "Save discovered map", "Save discovered map to file %0", (T, "File path (discovered places and object states)"))
+act("Save", "SaveToFile", "Save discovered map", "Save discovered map to file %0", (T, "File path; saves discovered places, open doors, which Tiled objects are shown as which marker, object states and marker visibility"))
 act("Save", "LoadFromFile", "Load discovered map", "Load discovered map from file %0", (T, "File path written by 'Save discovered map'"))
-act("Save", "LoadState", "Load discovered map from text", "Load discovered map from text %0", (T, "Text from the State$ expression (for games with their own save system)"))
+act("Save", "LoadState", "Load discovered map from text", "Load discovered map from text %0", (T, "Text from the State$ expression (for games with their own save system); same contents as the file"))
 
 # ---------------------------------------------------------------- conditions
 con("", "OnError", "On error", "%o : On error", triggered=True)
@@ -78,7 +80,7 @@ MENUS = {
             "(Marker pictures)", "SetMarkerImage", "SetMarkerVisibility", "---",
             "(Tiled objects)", "ShowTiledObjects", "SetTiledObjectState", "---",
             "(Fusion objects)", "SetPlayerObject", "ShowMarkerAtObject", "RemoveMarkerAtObject"]},
-        {"sub": "Reveal", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetMap"]},
+        {"sub": "Reveal", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetMap", "---", "SetDoorOpen"]},
         {"sub": "View", "items": ["SetZoom", "ZoomBy", "PanBy", "---", "CenterOn", "FollowPlayer", "FitWorld", "---", "SetMinimapSize"]},
         {"sub": "Save", "items": ["SaveToFile", "LoadFromFile", "---", "LoadState"]},
     ],
@@ -120,6 +122,6 @@ PROPS = [
     prop("Map colour property", "Editbox String", "Map property (colour): fill colour of that map on the minimap."),
     prop("Outline colour property", "Editbox String", "Map property (colour): outline colour of that map on the minimap."),
     prop("Secret map property", "Editbox String", "Map property (bool): the map is not drawn until revealed by an action."),
-    prop("State property", "Editbox String", "Object property (string): the object's starting state (e.g. open), which picks its marker picture."),
-    prop("Door property", "Editbox String", "Object property (bool): the object stops sight unless its state is \"open\"."),
+    prop("State property", "Editbox String", "Object property (string): the object's starting state (e.g. open), which picks its marker picture. Only affects markers, not sight."),
+    prop("Door property", "Editbox String", "Object property (bool): the object stops sight in sight mode while closed; open it with 'Set door open'. Only affects sight, not markers."),
 ]

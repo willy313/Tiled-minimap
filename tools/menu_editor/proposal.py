@@ -64,7 +64,7 @@ act("View", "SetMinimapSize", "Set minimap size", "Set minimap size to %0 x %1",
 
 act("Save", "SaveToFile", "Save discovered map", "Save discovered map to file %0", (T, "File path; saves discovered places, solid objects switched on or off, which Tiled objects are shown as which marker, object states and marker visibility"))
 act("Save", "LoadFromFile", "Load discovered map", "Load discovered map from file %0", (T, "File path written by 'Save discovered map'"))
-act("Save", "LoadState", "Load discovered map from text", "Load discovered map from text %0", (T, "Text from the State$ expression (for games with their own save system); same contents as the file"))
+act("Save", "LoadState", "Load discovered map from text", "Load discovered map from text %0", (T, "Text from the DiscoveredMapText$ expression (for games with their own save system); same contents as the file"))
 
 # ---------------------------------------------------------------- conditions
 con("", "OnError", "On error", "%o : On error", triggered=True)
@@ -76,7 +76,7 @@ con("", "IsDiscoveredAt", "Position is discovered", "%o : Position (%0, %1) is d
 exp("", "CurrentMap", "CurrentMap$(", T)
 exp("", "ExploredPercent", "ExploredPercent(", F)
 exp("", "Zoom", "Zoom(", F)
-exp("", "State", "State$(", T)
+exp("Save", "DiscoveredMapText", "DiscoveredMapText$(", T)
 exp("Markers", "TiledObjectAt", "TiledObjectAt(", I, (I, "X in the current map"), (I, "Y in the current map"))
 exp("Markers", "TiledObjectState", "TiledObjectState$(", T, (I, "Tiled object ID"), (T, "Map name (blank = the current map)"))
 exp("Positions", "MinimapXOf", "MinimapXOf(", I, (I, "Game X " + XY_INFO + ": gives the frame X where it appears on the minimap"))
@@ -102,9 +102,10 @@ MENUS = {
         {"sub": "Save", "items": ["SaveToFile", "LoadFromFile", "---", "LoadState"]},
     ],
     "conditions": ["OnError", "---", "IsMapVisited", "IsSectionRevealed", "IsDiscoveredAt"],
-    "expressions": ["CurrentMap", "ExploredPercent", "Zoom", "---", "State", "---",
+    "expressions": ["CurrentMap", "ExploredPercent", "Zoom", "---",
                     {"sub": "Markers", "items": ["(Tiled objects)", "TiledObjectAt", "TiledObjectState"]},
                     {"sub": "Positions", "items": ["(Game position to minimap)", "MinimapXOf", "MinimapYOf", "---", "(Point on the minimap to game)", "GameXAt", "GameYAt", "MapAt"]},
+                    {"sub": "Save", "items": ["DiscoveredMapText"]},
                     {"sub": "Debug", "items": ["Error", "DebugInfo"]}],
 }
 

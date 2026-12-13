@@ -17,7 +17,7 @@ def exp(menu, fn, title, returns, *params): EXP.append((menu, fn, title, returns
 
 # ---------------------------------------------------------------- actions
 act("World", "LoadWorld", "Load world file", "Load world file %0", (T, "Path to the Tiled .world file (map files are found next to it)"))
-act("World", "SetCurrentMap", "Set current map", "Set current map to %0", MAP)
+act("World", "SetCurrentMap", "Set current map", "Set current map to %0", (T, "Map name (only needed when the 'Current map' property is 'Set by action', or to override the frame name)"))
 
 act("Icons", "SetIconImage", "Set icon image", "Set icon %0, state %1, image from %2", (T, "Icon name: a Tiled object class (e.g. chest), or any name for Active objects"),
     (T, "State (blank = the normal picture, used for any state without its own picture)"), (OBJ, "Active object: its current image and hot spot are copied"))
@@ -43,7 +43,9 @@ act("View", "FollowPlayer", "Keep view centred on player", "Keep view centred on
 act("View", "FitWorld", "Fit whole world in view", "Fit whole world in view")
 act("View", "SetMinimapSize", "Set minimap size", "Set minimap size to %0 x %1", (I, "Width in pixels"), (I, "Height in pixels"))
 
-act("Save", "LoadState", "Load discovered map", "Load discovered map from %0", (T, "Text from the State$ expression (discovered places and object states)"))
+act("Save", "SaveToFile", "Save discovered map", "Save discovered map to file %0", (T, "File path (discovered places and object states)"))
+act("Save", "LoadFromFile", "Load discovered map", "Load discovered map from file %0", (T, "File path written by 'Save discovered map'"))
+act("Save", "LoadState", "Load discovered map from text", "Load discovered map from text %0", (T, "Text from the State$ expression (for games with their own save system)"))
 
 # ---------------------------------------------------------------- conditions
 con("", "OnError", "On error", "%o : On error", triggered=True)
@@ -74,7 +76,7 @@ MENUS = {
         {"sub": "Objects", "items": ["SetPlayerObject", "---", "ShowIconAtObject", "RemoveIconAtObject", "---", "SetTiledObjectState"]},
         {"sub": "Reveal", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetMap"]},
         {"sub": "View", "items": ["SetZoom", "ZoomBy", "PanBy", "---", "CenterOn", "FollowPlayer", "FitWorld", "---", "SetMinimapSize"]},
-        {"sub": "Save", "items": ["LoadState"]},
+        {"sub": "Save", "items": ["SaveToFile", "LoadFromFile", "---", "LoadState"]},
     ],
     "conditions": ["OnError", "---", "IsMapVisited", "IsSectionRevealed", "IsDiscoveredAt"],
     "expressions": ["CurrentMap", "ExploredPercent", "Zoom", "---", "State", "---",
@@ -91,6 +93,8 @@ PROPS = [
     group("Start-up"),
     prop("World file", "Editbox String", "Tiled .world file to load when the object is created. Leave blank to load it later with the 'Load world file' action."),
     prop("Fusion coordinates", "Combo Box", "Local to the current map: one Tiled map per Fusion frame, positions start at 0,0 of the map (use 'Set current map'). World: the whole world in one frame, at the .world positions."),
+    prop("Current map", "Combo Box", "Frame name: the Tiled map with the same name as the Fusion frame (frame \"map1\" = map1.tmx). Set by action: use 'Set current map'. Not used with world coordinates."),
+    prop("Keep between frames", "Checkbox", "On (default): the world, icons, discovered map and object states stay in memory when the frame changes, as long as the next frame's minimap uses the same world file. Off: every frame starts fresh."),
     prop("Reveal mode", "Combo Box", "As visited: everything inside the Fusion window appears. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything."),
     group("Look"),
     prop("Map shape", "Combo Box", "Simple cells: each map is drawn as blocks of the cell size. Collision shape: maps are drawn from their walls."),

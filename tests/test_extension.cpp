@@ -27,6 +27,7 @@ static char typeChar(const std::string& t) { return t == "Integer" ? 'i' : t == 
 // (greyed headings borrow the id of an entry and do not count).
 static void testJsonMatchesCpp() {
 	EDITDATA ed{ { 100, 50 }, {} };
+	ed.Props.sets["Markers"].resize(1);   // a set always has an entry
 	RunObject obj;
 	{ Extension ext(&obj, &ed, nullptr); }
 	const json doc = loadJson();
@@ -68,24 +69,61 @@ static void testJsonMatchesCpp() {
 		for (size_t i = 0; i < list.size(); ++i) { CHECK(inMenu[(int)i] == 1); }
 		if (k.kind == 'A') { CHECK(headings == 5); }
 	}
-	for (const auto& p : u["Properties"]) {
+	// Property sets, checked the way DarkEdif checks them when Fusion loads the extension
+	const json& props = u["Properties"];
+	const auto indexOf = [&](const json& title) { for (size_t i = 0; i < props.size(); ++i) { if (props[i]["Title"] == title) { return (int)i; } } return -1; };
+	std::set<int> setLists;
+	CHECK(u["PropertySets"].size() == 1);
+	for (const auto& s : u["PropertySets"]) {
+		const int add = indexOf(s["AddButton"]), del = indexOf(s["DeleteButton"]), list = indexOf(s["EntryList"]), name = indexOf(s["EntryName"]);
+		const int start = indexOf(s["StartItem"]), end = indexOf(s["EndItem"]);
+		CHECK(add >= 0 && del >= 0 && list >= 0 && name >= 0 && start >= 0 && end >= start && !s["SetName"].get<std::string>().empty());
+		if (add < 0 || del < 0 || list < 0 || name < 0 || start < 0 || end < 0) { continue; }
+		const auto inside = [&](int i) { return i >= start && i <= end; };
+		CHECK(!inside(add) && !inside(del) && !inside(list) && inside(name) && add != del);
+		CHECK(props[add]["Type"] == "Edit button" && props[del]["Type"] == "Edit button" && props[list]["Type"] == "Combo Box" && props[name]["Type"] == "Editbox String");
+		CHECK(!props[list].contains("Items") && !props[list].contains("DefaultState"));
+		for (int i = start; i <= end; ++i) { CHECK(props[i]["Type"] != "Group"); }
+		setLists.insert(list);
+	}
+	for (size_t i = 0; i < props.size(); ++i) {
+		const json& p = props[i];
 		const std::string t = p["Type"];
-		CHECK(t == "Group" || t == "Editbox String" || t == "Combo Box" || t == "Checkbox" || t == "Editbox Number" || t == "Color");
-		if (t != "Group") { CHECK(p.contains("DefaultState")); }
-		if (t == "Combo Box") { CHECK(std::find(p["Items"].begin(), p["Items"].end(), p["DefaultState"]) != p["Items"].end()); }
+		CHECK(t == "Group" || t == "Editbox String" || t == "Combo Box" || t == "Checkbox" || t == "Editbox Number" || t == "Color" || t == "Edit button" || t == "Image List");
+		if (t == "Image List") { CHECK(!p.contains("DefaultState") && p["NumImages"].get<int>() > 0); }
+		else if (t != "Group" && !setLists.count((int)i)) { CHECK(p.contains("DefaultState")); }
+		if (t == "Combo Box" && !setLists.count((int)i)) { CHECK(std::find(p["Items"].begin(), p["Items"].end(), p["DefaultState"]) != p["Items"].end()); }
 	}
 }
 
-// Properties as Fusion gives them for a new object: the defaults of DarkExt.json
+// Properties as Fusion gives them for a new object: the defaults of DarkExt.json. A property set has one entry.
 static EDITDATA newObject(int w, int h) {
 	EDITDATA ed{ { w, h }, {} };
 	const json doc = loadJson();
-	for (const auto& p : doc["UK English"]["Properties"]) {
+	const json& props = doc["UK English"]["Properties"];
+	std::map<std::string, std::string> inSet;   // title -> set name
+	for (const auto& s : doc["UK English"]["PropertySets"]) {
+		bool on = false;
+		for (const auto& p : props) {
+			on = on || p["Title"] == s["StartItem"];
+			if (on) { inSet[p["Title"].get<std::string>()] = s["SetName"].get<std::string>(); }
+			if (p["Title"] == s["EndItem"]) { break; }
+		}
+		ed.Props.sets[s["SetName"].get<std::string>()].resize(1);
+	}
+	for (const auto& p : props) {
 		if (!p.contains("DefaultState")) { continue; }
 		const json& d = p["DefaultState"];
-		ed.Props.values[p["Title"].get<std::string>()] = d.is_boolean() ? (d.get<bool>() ? "1" : "0") : d.is_string() ? d.get<std::string>() : std::to_string(d.get<long long>());
+		const std::string title = p["Title"].get<std::string>();
+		const std::string v = d.is_boolean() ? (d.get<bool>() ? "1" : "0") : d.is_string() ? d.get<std::string>() : std::to_string(d.get<long long>());
+		if (inSet.count(title)) { ed.Props.sets[inSet[title]][0][title] = v; } else { ed.Props.values[title] = v; }
 	}
 	return ed;
+}
+
+// A Markers entry of the Properties panel
+static std::map<std::string, std::string> markerEntry(const std::string& name, int imageId, const std::string& visibility, const std::string& show = "No", const std::string& value = "") {
+	return { { "Marker name", name }, { "Marker picture", std::to_string(imageId) }, { "Marker visibility", visibility }, { "Show Tiled objects", show }, { "Tiled class or name", value } };
 }
 
 // A new application: no world shared from an earlier frame, no objects
@@ -180,11 +218,11 @@ static void testFrameMap() {
 	for (int y = 0; y < 240; ++y) { for (int x = 0; x < 320; ++x) { if ((x < 10 || y < 20 || x >= 210 || y >= 120) && at(x, y)) { ++outside; } } }
 	CHECK(outside == 0);   // nothing drawn outside the minimap
 
-	// Tiled objects: found by position, state set by the game
+	// Tiled objects: found by position, marker set by the game
 	CHECK(ext.TiledObjectAt(84, 44) == 5 && ext.TiledObjectAt(68, 20) == 9 && ext.TiledObjectAt(41, 39) == 7 && ext.TiledObjectAt(100, 10) == 0);
-	ext.SetTiledObjectState(9, _T("Open"), _T(""));
-	CHECK(std::string(ext.TiledObjectState(9, _T(""))) == "Open" && std::string(ext.TiledObjectState(9, _T("a"))) == "Open" && std::string(ext.TiledObjectState(5, _T(""))).empty());
-	ext.SetTiledObjectState(42, _T("x"), _T(""));
+	ext.SetTiledObjectMarker(9, _T("Open"), _T(""));
+	CHECK(std::string(ext.TiledObjectMarker(9, _T(""))) == "Open" && std::string(ext.TiledObjectMarker(9, _T("a"))) == "Open" && std::string(ext.TiledObjectMarker(5, _T(""))).empty());
+	ext.SetTiledObjectMarker(42, _T("x"), _T(""));
 	CHECK(std::string(ext.Error()).find("no Tiled object with ID 42") != std::string::npos);
 
 	// Opening the door (a solid object) reveals the rest of a on the next Handle()
@@ -199,25 +237,36 @@ static void testFrameMap() {
 	makeImage(green, 3, 0x00FF00);
 	makeImage(blue, 4, 0x0000FF);
 	makeImage(yellow, 5, 0xFFFF00);
-	ext.SetMarkerImage(_T("Player"), _T(""), &green);
-	CHECK(ext.session->pictures.count("player|") == 1 && ext.session->pictures["player|"].hotX == 1);
+	ext.SetMarkerImage(_T("Player"), &green);
+	CHECK(ext.session->pictures.count("player") == 1 && ext.session->pictures["player"].hotX == 1);
 	clearFrame();
 	ext.Display();
 	const int px = ext.MinimapXOf(44), py = ext.MinimapYOf(44);
 	CHECK(at(px - 1, py - 1) == fusion(0x00FF00) && at(px, py) == fusion(0x00FF00) && at(px + 1, py) != fusion(0x00FF00));
 
-	// Tiled objects shown as a marker; the object's state picks the picture, the normal one for any other state
+	// Tiled objects shown as a marker; 'Set Tiled object marker' replaces it for one object
 	ext.ShowTiledObjects(0, _T("chest"), _T("Chest"));
-	ext.SetMarkerImage(_T("chest"), _T(""), &blue);
-	ext.SetMarkerImage(_T("chest"), _T("OPEN"), &yellow);
+	ext.SetMarkerImage(_T("chest"), &blue);
+	ext.SetMarkerImage(_T("chest OPEN"), &yellow);
 	const int cx = ext.MinimapXOf(68), cy = ext.MinimapYOf(20);
 	clearFrame();
 	ext.Display();
-	CHECK(at(cx, cy) == fusion(0xFFFF00));
-	ext.SetTiledObjectState(9, _T("locked"), _T("a"));
+	CHECK(at(cx, cy) == fill);   // "Open" has no picture: only the map
+	ext.SetTiledObjectMarker(9, _T("Chest open"), _T("a"));
 	clearFrame();
 	ext.Display();
-	CHECK(at(cx, cy) == fusion(0x0000FF));
+	CHECK(at(cx, cy) == fusion(0xFFFF00));
+	ext.SetTiledObjectMarker(9, _T(""), _T("a"));
+	clearFrame();
+	ext.Display();
+	CHECK(at(cx, cy) == fill && std::string(ext.TiledObjectMarker(9, _T(""))).empty());
+	ext.SetTiledObjectMarker(9, _T("chest"), _T("a"));
+	clearFrame();
+	ext.Display();
+	CHECK(at(cx, cy) == fusion(0x0000FF) && std::string(ext.TiledObjectMarker(9, _T(""))) == "chest");
+	ext.world().states[0].objectMarkers.erase(9);   // back to the rule's marker
+	CHECK(std::string(ext.TiledObjectMarker(9, _T(""))) == "Chest");
+	ext.SetTiledObjectMarker(9, _T("locked"), _T("a"));
 	ext.ShowTiledObjects(2, _T("chest"), _T("chest"));
 	ext.ShowTiledObjects(0, _T(""), _T("chest"));
 	ext.Handle();
@@ -228,7 +277,7 @@ static void testFrameMap() {
 	enemy.fixed = 2;
 	enemy.ho.x = 30; enemy.ho.y = 40;
 	Edif::Runtime::Objects()[2] = &enemy;
-	ext.SetMarkerImage(_T("enemy"), _T(""), &blue);
+	ext.SetMarkerImage(_T("enemy"), &blue);
 	ext.SetMarkerVisibility(_T("enemy"), 0);
 	ext.ShowMarkerAtObject(_T("enemy"), &enemy);
 	ext.ShowMarkerAtObject(_T("enemy"), &enemy);   // the same instance again
@@ -260,8 +309,8 @@ static void testFrameMap() {
 	ext.Display();
 	CHECK(at(209, py) != fusion(0x00FF00));
 	green.hasCom = false;
-	ext.SetMarkerImage(_T("x"), _T(""), &green);
-	CHECK(ext.Error()[0] != 0 && ext.session->pictures.count("x|") == 0);
+	ext.SetMarkerImage(_T("x"), &green);
+	CHECK(ext.Error()[0] != 0 && ext.session->pictures.count("x") == 0);
 	player.ho.x = 44;
 	ext.Handle();
 
@@ -299,9 +348,9 @@ static void testFrameMap() {
 	// Save and load, as text and as a file
 	const std::string saved = ext.DiscoveredMapText();
 	CHECK(saved.rfind("TMM2;R,a,", 0) == 0 && saved.find(";S,a,5,0") != std::string::npos && saved.find(";O,a,9,locked") != std::string::npos);
-	CHECK(saved.find(";T,0,chest,chest") != std::string::npos && saved.find(";V,enemy,0") != std::string::npos);
+	CHECK(saved.find(";T,0,chest,Chest") != std::string::npos && saved.find(";V,enemy,0") != std::string::npos);
 	ext.ResetMap();
-	CHECK(ext.ExploredPercent() == 0 && !ext.IsMapVisited(_T("a")) && std::string(ext.TiledObjectState(9, _T(""))).empty() && ext.world().rooms[0].isSolid(10, 5));
+	CHECK(ext.ExploredPercent() == 0 && !ext.IsMapVisited(_T("a")) && std::string(ext.TiledObjectMarker(9, _T(""))) == "Chest" && ext.world().rooms[0].isSolid(10, 5));
 	ext.LoadState(saved.c_str());
 	CHECK(std::string(ext.DiscoveredMapText()) == saved && ext.IsMapVisited(_T("a")));
 	const std::string file = std::string(std::getenv("TMPDIR") ? std::getenv("TMPDIR") : "/tmp") + "/minimap_test/saves/slot1.txt";
@@ -459,12 +508,54 @@ static void testWholeWorld() {
 	CHECK(!ext2.IsMapVisited(_T("b")) && ext2.IsMapVisited(_T("a")));
 }
 
+// The Markers list of the Properties panel: each marker is set up by the first object that has it
+static void testMarkerProperties() {
+	newApp("a");
+	{
+		EDITDATA ed = newObject(200, 100);
+		RunObject obj;
+		Extension ext(&obj, &ed, nullptr);
+		CHECK(ext.session->pictures.empty() && ext.session->knownMarkers.count("marker") == 1 && ext.session->markers.rules.empty());   // the default entry
+	}
+	newApp("a");
+	DarkEdif::Surface::Bank()[10] = { 2, 2, fusion(0x0000FF), fusion(0x0000FF), fusion(0x0000FF), fusion(0x0000FF) };
+	DarkEdif::Surface::Bank()[11] = { 2, 2, fusion(0x00FF00), fusion(0x00FF00), fusion(0x00FF00), fusion(0x00FF00) };
+	EDITDATA ed = newObject(200, 100);
+	ed.Props.values["World file"] = "data/test.world";
+	ed.Props.sets["Markers"] = { markerEntry("Chest", 10, "Always", "By class", "CHEST"), markerEntry("Player", 11, "Always, kept at the edge"),
+		markerEntry("", 11, "Hidden"), markerEntry("chest", 11, "Hidden"), markerEntry("door", 0, "Hidden", "By name", "door"), markerEntry("lost", 99, "Always") };
+	RunObject obj;
+	obj.ho.x = 10; obj.ho.y = 20;
+	Extension ext(&obj, &ed, nullptr);
+	const auto& m = ext.session->markers;
+	CHECK(ext.session->pictures.size() == 2 && ext.session->pictures.count("chest") && ext.session->pictures["chest"].hotX == 1);   // the mock has no image hot spots: the centre
+	CHECK(m.visibilityOf("chest") == minimap::MarkerVisibility::Always && m.visibilityOf("player") == minimap::MarkerVisibility::AlwaysAtEdge && m.visibilityOf("door") == minimap::MarkerVisibility::Hidden);
+	CHECK(m.rules.size() == 2 && m.rules[0].matchBy == minimap::MarkerRule::Class && m.rules[0].value == "CHEST" && m.rules[0].marker == "Chest" && m.rules[1].matchBy == minimap::MarkerRule::Name);
+	CHECK(std::string(ext.Error()).find("'lost'") != std::string::npos && ext.session->knownMarkers.count("lost") == 1);
+	CHECK(std::string(ext.TiledObjectMarker(9, _T(""))) == "Chest" && std::string(ext.TiledObjectMarker(5, _T(""))) == "door");
+	clearFrame();
+	ext.Display();
+	CHECK(at(ext.MinimapXOf(68), ext.MinimapYOf(20)) == fusion(0x0000FF));   // shown before anything is discovered
+	ext.SetMarkerVisibility(_T("chest"), 4);
+
+	// The next frame: an object with the same marker names changes nothing; a new name is added
+	mockRunHeader().app.frame.name = "b";
+	EDITDATA ed2 = newObject(200, 100);
+	ed2.Props.values["World file"] = "data/test.world";
+	ed2.Props.sets["Markers"] = { markerEntry("CHEST", 11, "Always", "By class", "save"), markerEntry("save", 11, "Always") };
+	RunObject obj2;
+	Extension ext2(&obj2, &ed2, nullptr);
+	CHECK(ext2.session == ext.session && m.visibilityOf("chest") == minimap::MarkerVisibility::Hidden && m.rules.size() == 2);
+	CHECK(ext.session->pictures.size() == 3 && m.visibilityOf("save") == minimap::MarkerVisibility::Always);
+}
+
 int main() {
 	testJsonMatchesCpp();
 	testNoWorld();
 	testFrameMap();
 	testFrames();
 	testWholeWorld();
+	testMarkerProperties();
 	std::printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

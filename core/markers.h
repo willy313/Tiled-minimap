@@ -1,6 +1,7 @@
 // Markers: named pictures drawn on top of the map. They show Tiled objects (picked by class or name with
-// 'Show Tiled objects as marker'), Fusion objects and the player. This decides what is visible and where; the extension
-// picks the picture (by marker name and the Tiled object's state) and draws it.
+// 'Show Tiled objects as marker', or given one by the game with 'Set Tiled object marker'), Fusion objects and the player.
+// This decides what is visible and where; the extension draws the marker's picture. Marker names are matched ignoring
+// letter case.
 #pragma once
 #include <map>
 #include <string>
@@ -24,7 +25,7 @@ struct MarkerRule {
 	enum MatchBy { Class = 0, Name = 1 };
 	int matchBy = Class;
 	std::string value;                 // matched ignoring letter case
-	std::string marker;                // lower case
+	std::string marker;                // as given
 };
 
 // A marker at a position that is not a Tiled object (Fusion objects, the player).
@@ -34,7 +35,7 @@ struct PlacedMarker {
 };
 
 struct MarkerToDraw {
-	std::string marker, state;         // the state of the Tiled object ("" for others)
+	std::string marker;                // lower case
 	double x = 0, y = 0;               // minimap pixels
 	bool keepAtEdge = false;           // the extension moves it inside the minimap
 };
@@ -48,8 +49,10 @@ public:
 	// Adds a rule, or replaces the one with the same match. A blank marker removes it.
 	void setRule(int matchBy, const std::string& value, const std::string& marker);
 	MarkerVisibility visibilityOf(const std::string& marker) const;
-	// The marker of a Tiled object, or null.
+	// The marker a rule gives a Tiled object, or null.
 	const std::string* markerOf(const TiledObject& o) const;
+	// The marker a Tiled object shows: the one the game set for it, else its rule's. Blank if none.
+	std::string shownMarker(const World& world, int room, const TiledObject& o) const;
 
 	// Markers to draw in the minimap: Tiled objects first, then `placed` in their order (draw the player last, on top).
 	// `margin`: how far outside the minimap (in pixels) a picture can still be partly visible.
@@ -57,7 +60,7 @@ public:
 
 private:
 	struct Matched { int room; size_t object; std::string marker; };
-	std::vector<Matched> matched_;                         // Tiled objects that have a marker
+	std::vector<Matched> matched_;                         // Tiled objects that a rule gives a marker
 	unsigned matchedVersion_ = ~0u, matchedMaps_ = ~0u;
 };
 

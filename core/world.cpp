@@ -17,10 +17,9 @@ bool RoomState::raise(const Room& r, int tx, int ty, uint8_t level) {
 	return true;
 }
 
-const std::string& RoomState::objectState(int id) const {
-	static const std::string none;
-	const auto it = objectStates.find(id);
-	return it == objectStates.end() ? none : it->second;
+const std::string* RoomState::objectMarker(int id) const {
+	const auto it = objectMarkers.find(id);
+	return it == objectMarkers.end() ? nullptr : &it->second;
 }
 
 const TiledObject* Room::findObject(int id) const {
@@ -252,7 +251,7 @@ bool World::bounds(double& x, double& y, double& w, double& h) const {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Solid objects and object states
+// Solid objects and object markers
 // ------------------------------------------------------------------------------------------------
 void World::updateSolid(int index) {
 	Room& room = rooms[index];
@@ -273,9 +272,8 @@ void World::setObjectSolid(int room, int objectId, bool solid) {
 	touch(room);
 }
 
-void World::setObjectState(int room, int objectId, const std::string& state) {
-	if (state.empty()) { states[room].objectStates.erase(objectId); }
-	else { states[room].objectStates[objectId] = state; }
+void World::setObjectMarker(int room, int objectId, const std::string& marker) {
+	states[room].objectMarkers[objectId] = marker;
 }
 
 }  // namespace minimap

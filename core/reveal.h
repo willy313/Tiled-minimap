@@ -43,7 +43,7 @@ int revealArea(World& world, const WorldRect& view);
 void revealRoom(World& world, int room);
 void revealSection(World& world, const std::string& section);
 void revealAll(World& world);
-// Forgets everything that was discovered, and the solid objects switched on or off and the Tiled object states.
+// Forgets everything that was discovered, the solid objects switched on or off and the markers the game gave Tiled objects.
 void resetReveal(World& world);
 
 // True if every room of the section has been entered or revealed by an action. False if no room has that section.

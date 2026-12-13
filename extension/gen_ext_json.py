@@ -4,8 +4,9 @@ menus and C++ links stay in step. Run from anywhere:  python3 extension/gen_ext_
 The menu editor (tools/menu_editor/build.py) shows the same tables.
 
 Words: a "map" is one Tiled map of the world; the "minimap" is what this object draws. A "marker" is a picture with a
-name. 'Show Tiled objects as marker' picks Tiled objects by class or name; a Tiled object's "state" (blank at the start,
-changed by the game) can pick another picture. Fusion (Active) objects can show markers too.
+name; its picture and settings come from the Markers list in the Properties panel, or from actions. 'Show Tiled
+objects as marker' picks Tiled objects by class or name; 'Set Tiled object marker' gives one object another marker (e.g.
+"chest open"). Fusion (Active) objects can show markers too.
 
 Rules once released: never renumber (only append to the end of a list), never change the identifier, never add
 or rename editor properties (objects already placed in frames would break)."""
@@ -25,15 +26,14 @@ def exp(menu, fn, title, returns, *params): EXP.append((menu, fn, title, returns
 act("World", "LoadWorld", "Load world file", "Load world file %0", (T, "Path to the Tiled .world file (map files are found next to it)"))
 act("World", "SetCurrentMap", "Set current map", "Set current map to %0", (T, "Map name, or blank = this frame holds the whole world (overrides the 'Current map' property)"))
 
-act("Markers", "SetMarkerImage", "Set marker image", "Set marker %0, state %1, image from %2",
-    (T, "Marker name (e.g. chest)"),
-    (T, "State (blank = the normal picture, used for any state without its own picture)"), (OBJ, "Active object: its current image and hot spot are copied"))
+act("Markers", "SetMarkerImage", "Set marker image", "Set marker %0 image from %1",
+    (T, "Marker name (e.g. chest)"), (OBJ, "Active object: its current image and hot spot are copied (replaces the picture from the Markers list)"))
 act("Markers", "SetMarkerVisibility", "Set marker visibility", "Set visibility of marker %0 to %1", (T, "Marker name"),
     (I, "0 = always, 1 = when its map is discovered, 2 = when its spot is discovered (default), 3 = always, kept at the edge of the minimap, 4 = hidden"))
 act("Markers", "ShowTiledObjects", "Show Tiled objects as marker", "Show Tiled objects whose %0 is %1 as marker %2",
     (I, "Match by: 0 = class, 1 = name"), (T, "Class or name to match (e.g. chest), in every map of the world"), (T, "Marker name (its picture comes from 'Set marker image')"))
-act("Markers", "SetTiledObjectState", "Set Tiled object state", "Set state of Tiled object %0 in map %2 to %1", (I, "Tiled object ID (e.g. from an alterable value, or TiledObjectAt)"),
-    (T, "State (e.g. open): picks the marker picture for that state; it does not affect sight"), (T, "Map name (blank = the current map)"))
+act("Markers", "SetTiledObjectMarker", "Set Tiled object marker", "Set Tiled object %0 in map %2 to marker %1", (I, "Tiled object ID (e.g. from an alterable value, or TiledObjectAt)"),
+    (T, "Marker name (e.g. chest open; blank = no marker). Replaces the marker 'Show Tiled objects' gives it; saved with the discovered map"), (T, "Map name (blank = the current map)"))
 act("Markers", "SetPlayerObject", "Set player object", "Set player object to %0, marker %1", (OBJ, "Active object: its position drives the reveal, every frame"), (T, "Marker name for the player (e.g. player; blank = no marker)"))
 act("Markers", "ShowMarkerAtObject", "Show marker at Fusion object", "Show marker %0 at %1", (T, "Marker name"), (OBJ, "Active object: one marker per instance, following it"))
 act("Markers", "RemoveMarkerAtObject", "Remove marker at Fusion object", "Remove marker at %0", (OBJ, "Active object"))
@@ -68,7 +68,7 @@ act("View", "FollowPlayer", "Keep view centred on player", "Keep view centred on
 act("View", "FitWorld", "Fit whole world in view", "Fit whole world in view")
 act("View", "SetMinimapSize", "Set minimap size", "Set minimap size to %0 x %1", (I, "Width in pixels"), (I, "Height in pixels"))
 
-act("Save", "SaveToFile", "Save discovered map", "Save discovered map to file %0", (T, "File path; saves discovered places, solid objects switched on or off, which Tiled objects are shown as which marker, object states and marker visibility"))
+act("Save", "SaveToFile", "Save discovered map", "Save discovered map to file %0", (T, "File path; saves discovered places, solid objects switched on or off, which Tiled objects are shown as which marker, Tiled object markers and marker visibility"))
 act("Save", "LoadFromFile", "Load discovered map", "Load discovered map from file %0", (T, "File path written by 'Save discovered map'"))
 act("Save", "LoadState", "Load discovered map from text", "Load discovered map from text %0", (T, "Text from the DiscoveredMapText$ expression (for games with their own save system); same contents as the file"))
 
@@ -84,7 +84,7 @@ exp("", "ExploredPercent", "ExploredPercent(", F)
 exp("", "Zoom", "Zoom(", F)
 exp("Save", "DiscoveredMapText", "DiscoveredMapText$(", T)
 exp("Markers", "TiledObjectAt", "TiledObjectAt(", I, (I, "X in the current map"), (I, "Y in the current map"))
-exp("Markers", "TiledObjectState", "TiledObjectState$(", T, (I, "Tiled object ID"), (T, "Map name (blank = the current map)"))
+exp("Markers", "TiledObjectMarker", "TiledObjectMarker$(", T, (I, "Tiled object ID"), (T, "Map name (blank = the current map)"))
 exp("Positions", "MinimapXOf", "MinimapXOf(", I, (I, "Game X " + XY_INFO + ": gives the frame X where it appears on the minimap"))
 exp("Positions", "MinimapYOf", "MinimapYOf(", I, (I, "Game Y: gives the frame Y where it appears on the minimap"))
 exp("Positions", "GameXAt", "GameXAt(", I, (I, "Frame X of a point on the minimap: gives the game X there"))
@@ -99,7 +99,7 @@ MENUS = {
         {"sub": "World", "items": ["LoadWorld", "---", "SetCurrentMap"]},
         {"sub": "Markers", "items": [
             "(Marker pictures)", "SetMarkerImage", "SetMarkerVisibility", "---",
-            "(Tiled objects)", "ShowTiledObjects", "SetTiledObjectState", "---",
+            "(Tiled objects)", "ShowTiledObjects", "SetTiledObjectMarker", "---",
             "(Fusion objects)", "SetPlayerObject", "ShowMarkerAtObject", "RemoveMarkerAtObject"]},
         {"sub": "Reveal", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetMap", "---", "SetRevealMode"]},
         {"sub": "Style", "items": ["SetShowWalls", "SetBlockSize", "---", "SetColors", "SetOutlineWidth", "SetKnownOpacity", "---", "SetBackground"]},
@@ -109,7 +109,7 @@ MENUS = {
     ],
     "conditions": ["OnError", "---", "IsMapVisited", "IsSectionRevealed", "IsDiscoveredAt"],
     "expressions": ["CurrentMap", "ExploredPercent", "Zoom", "---",
-                    {"sub": "Markers", "items": ["(Tiled objects)", "TiledObjectAt", "TiledObjectState"]},
+                    {"sub": "Markers", "items": ["(Tiled objects)", "TiledObjectAt", "TiledObjectMarker"]},
                     {"sub": "Positions", "items": ["(Game position to minimap)", "MinimapXOf", "MinimapYOf", "---", "(Point on the minimap to game)", "GameXAt", "GameYAt", "MapAt"]},
                     {"sub": "Save", "items": ["DiscoveredMapText"]},
                     {"sub": "Debug", "items": ["Error", "DebugInfo"]}],
@@ -120,10 +120,26 @@ def group(title, info=""): return {"Title": title, "Type": "Group", "Info": info
 def prop(title, kind, info, default, **extra): return {"Title": title, "Type": kind, "Info": info, "DefaultState": default, **extra}
 def bgr(rgb): return ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >> 16)   # Fusion colours are 0x00BBGGRR
 
+MARKER_VISIBILITY = ["Always", "When its map is discovered", "When its spot is discovered", "Always, kept at the edge", "Hidden"]   # = MarkerVisibility
+MARKER_SET = {"SetName": "Markers", "AddButton": "Add marker", "DeleteButton": "Delete marker", "EntryList": "Marker list",
+              "EntryName": "Marker name", "StartItem": "Marker name", "EndItem": "Tiled class or name"}
+
 PROPS = [
     group("World", "Everything here can also be changed while the game runs, with the action of the same name in the World submenu (it overrides the property)."),
     prop("World file", "Editbox String", "Tiled .world file to load when the object is created. Leave blank to load it later with the 'Load world file' action, or to keep the world of the previous frame.", ""),
     prop("Current map", "Combo Box", "Which Tiled map this Fusion frame shows. Frame name: the map with the same name as the frame (frame \"map1\" = map1.tmx); positions are inside that map. Set by action: use 'Set current map'. Whole world: the frame holds every map at its .world position; positions are world positions.", "Frame name", Items=["Frame name", "Set by action", "Whole world"]),
+    group("Markers", "Named pictures drawn on the minimap. Add one per picture (\"chest\", \"chest open\", \"player\"...) and use the names in the event editor. When the next frame keeps the same world, markers already known keep their settings, and actions can change them."),
+    {"Title": "Marker list", "Type": "Combo Box", "Info": "Pick a marker to edit its settings below."},
+    prop("Add marker", "Edit button", "Adds a marker to the list.", "Add"),
+    prop("Delete marker", "Edit button", "Removes the marker picked in the list.", "Delete"),
+    prop("Marker name", "Editbox String", "Name used in the event editor, matched ignoring letter case.", "marker"),
+    {"Title": "Marker picture", "Type": "Image List", "Info": "The picture, drawn unscaled with its hot spot on the marker's position. 'Set marker image' can replace it with an Active object's image while the game runs.",
+     "NumImages": 1, "MaxNumImages": 1, "HotSpotAndActionPoint": True, "ImageSize": [16, 16], "WindowTitle": "Marker picture"},
+    prop("Marker visibility", "Combo Box", "When the marker is drawn. Change while the game runs with 'Set marker visibility'.", "When its spot is discovered",
+         Items=MARKER_VISIBILITY),
+    prop("Show Tiled objects", "Combo Box", "Show this marker on Tiled objects with the class or name below, in every map of the world (like 'Show Tiled objects as marker').", "No",
+         Items=["No", "By class", "By name"]),
+    prop("Tiled class or name", "Editbox String", "The Tiled class or object name to match, ignoring letter case.", ""),
     group("Reveal", "Change while the game runs with 'Set reveal mode'."),
     prop("Reveal mode", "Combo Box", "As visited: everything inside the Fusion window appears. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything.", "As visited", Items=["As visited", "Sight", "By action only"]),
     group("Style", "Start values; the actions of the same name in the Style submenu change them while the game runs."),
@@ -193,6 +209,7 @@ doc = {
         "Conditions": [{"Title": t, "Triggered": trig, **({"Parameters": params(p)} if p else {})} for _, _, t, p, trig in CON],
         "Expressions": [{"Title": t, "Returns": r, **({"Parameters": params(p)} if p else {})} for _, _, t, r, p in EXP],
         "Properties": PROPS,
+        "PropertySets": [MARKER_SET],
     },
 }
 

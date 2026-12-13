@@ -13,7 +13,7 @@ PROPERTIES = g.PROPS
 def label(title):   # menu text: the title with "..." where the parameters go
     return re.sub(r"%\d", "...", title.replace("%o : ", ""))
 
-KINDS = {"Editbox String": "text", "Combo Box": "list", "Checkbox": "checkbox", "Editbox Number": "number", "Color": "color"}
+KINDS = {"Editbox String": "text", "Combo Box": "list", "Checkbox": "checkbox", "Editbox Number": "number", "Color": "color", "Edit button": "button", "Image List": "images"}
 
 LABELS = getattr(g, "LABELS", {})   # menu names given by the table, else made from the event text
 

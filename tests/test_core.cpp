@@ -122,10 +122,10 @@ static void testSolidObjects() {
 	w.forgetMaps();
 	CHECK(w.ensureLoaded(a) && !w.rooms[a].isSolid(2, 2) && w.rooms[a].isSolid(10, 5));
 
-	w.setObjectState(a, 9, "open");
-	CHECK(w.states[a].objectState(9) == "open" && w.states[a].objectState(5).empty());
-	w.setObjectState(a, 9, "");
-	CHECK(w.states[a].objectStates.empty());
+	w.setObjectMarker(a, 9, "Chest open");
+	CHECK(w.states[a].objectMarker(9) && *w.states[a].objectMarker(9) == "Chest open" && !w.states[a].objectMarker(5));
+	w.setObjectMarker(a, 9, "");   // kept: blank means "no marker", not "back to the rule's"
+	CHECK(w.states[a].objectMarker(9) && w.states[a].objectMarker(9)->empty());
 }
 
 static void testSight() {
@@ -202,12 +202,12 @@ static void testAsVisitedAndActions() {
 	CHECK(total == (200 - 66) + (100 - 34) + (100 - 52) + (100 - 36) + 50);   // walkable tiles of a, b, c, d, e
 	CHECK(visited == 50 - 14);   // a's tiles x 0..9, y 5..9 minus its solid ones
 
-	// Reset forgets doors and object states too
+	// Reset forgets doors and object markers too
 	w.setObjectSolid(a, 5, false);
-	w.setObjectState(a, 9, "open");
+	w.setObjectMarker(a, 9, "open");
 	resetReveal(w);
 	CHECK(!isRevealedAt(w, 44, 44) && !w.states[a].entered && !w.states[a].discovered && !w.states[b].revealed);
-	CHECK(w.rooms[a].isSolid(10, 5) && w.states[a].objectState(9).empty());
+	CHECK(w.rooms[a].isSolid(10, 5) && !w.states[a].objectMarker(9));
 }
 
 static void testMarkers() {
@@ -220,15 +220,31 @@ static void testMarkers() {
 	CHECK(out.empty() && !w.rooms[0].loaded);   // no rules: maps are not read for markers
 
 	m.setRule(MarkerRule::Class, "CHEST", "Chest");
-	CHECK(m.rules.size() == 1 && m.rules[0].marker == "chest");
+	CHECK(m.rules.size() == 1 && m.rules[0].marker == "Chest");
 	m.collect(w, view, 16, {}, out);
 	CHECK(out.empty() && w.rooms[0].loaded && w.rooms[2].loaded);   // not discovered yet (default visibility); every map read
 	m.visibility["chest"] = MarkerVisibility::Always;
 	m.collect(w, view, 16, {}, out);
-	CHECK(out.size() == 1 && out[0].marker == "chest" && out[0].x == 68 && out[0].y == 20 && out[0].state.empty() && !out[0].keepAtEdge);
-	w.setObjectState(0, 9, "open");
+	CHECK(out.size() == 1 && out[0].marker == "chest" && out[0].x == 68 && out[0].y == 20 && !out[0].keepAtEdge);
+	CHECK(m.shownMarker(w, 0, *w.rooms[0].findObject(9)) == "Chest");
+	// The game gives the chest another marker; blank hides it
+	w.setObjectMarker(0, 9, "Chest OPEN");
 	m.collect(w, view, 16, {}, out);
-	CHECK(out.size() == 1 && out[0].state == "open");
+	CHECK(out.empty());   // "chest open" is not discovered (default visibility)
+	m.visibility["chest open"] = MarkerVisibility::Always;
+	m.collect(w, view, 16, {}, out);
+	CHECK(out.size() == 1 && out[0].marker == "chest open" && m.shownMarker(w, 0, *w.rooms[0].findObject(9)) == "Chest OPEN");
+	w.setObjectMarker(0, 9, "");
+	m.collect(w, view, 16, {}, out);
+	CHECK(out.empty() && m.shownMarker(w, 0, *w.rooms[0].findObject(9)).empty());
+	// An object no rule matches can be given a marker too
+	w.setObjectMarker(0, 9, "chest");
+	w.setObjectMarker(0, 7, "chest");
+	m.collect(w, view, 16, {}, out);
+	CHECK(out.size() == 2 && out[0].marker == "chest" && out[1].marker == "chest" && out[1].x == 40);
+	w.states[0].objectMarkers.erase(7);
+	m.collect(w, view, 16, {}, out);
+	CHECK(out.size() == 1);
 
 	// By name; the first rule that matches wins
 	m.setRule(MarkerRule::Name, "Door", "door");
@@ -272,7 +288,8 @@ static void testSaveLoad() {
 	revealBySight(w, 44, 44, WorldRect{ -100, -100, 500, 300 });
 	w.states[0].entered = true;
 	w.setObjectSolid(0, 5, false);
-	w.setObjectState(0, 9, "open, really;");
+	w.setObjectMarker(0, 9, "open, really;");
+	w.setObjectMarker(0, 6, "");
 	revealRoom(w, 3);
 	m.setRule(MarkerRule::Name, "door", "door");
 	m.visibility["player"] = MarkerVisibility::AlwaysAtEdge;
@@ -280,6 +297,7 @@ static void testSaveLoad() {
 	CHECK(saved.rfind("TMM2;R,a,20x10,1,", 0) == 0);
 	CHECK(saved.find(";S,a,5,0") != std::string::npos);
 	CHECK(saved.find(";O,a,9,open%2C really%3B") != std::string::npos);
+	CHECK(saved.find(";O,a,6,;") != std::string::npos);
 	CHECK(saved.find(";R,d,10x10,2,") != std::string::npos);
 	CHECK(saved.find(";R,b,") == std::string::npos);   // nothing discovered in b
 	CHECK(saved.find(";T,1,door,door;V,player,3") != std::string::npos);
@@ -290,7 +308,8 @@ static void testSaveLoad() {
 	std::string warning;
 	CHECK(loadState(w2, m2, saved, warning) && warning.empty());
 	for (int i = 0; i < 5; ++i) { w.ensureLoaded(i); w2.ensureLoaded(i); CHECK(w.states[i].tiles == w2.states[i].tiles); }
-	CHECK(w2.states[0].entered && !w2.rooms[0].isSolid(10, 5) && w2.states[0].objectState(9) == "open, really;");
+	CHECK(w2.states[0].entered && !w2.rooms[0].isSolid(10, 5) && *w2.states[0].objectMarker(9) == "open, really;");
+	CHECK(w2.states[0].objectMarker(6) && w2.states[0].objectMarker(6)->empty() && !w2.states[0].objectMarker(5));
 	CHECK(w2.states[3].revealed && w2.states[3].discovered && !w2.states[1].discovered);
 	CHECK(m2.rules.size() == 2 && m2.visibilityOf("player") == MarkerVisibility::AlwaysAtEdge);
 	m2.setRule(MarkerRule::Class, "chest", "");

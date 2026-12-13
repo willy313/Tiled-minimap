@@ -26,7 +26,7 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	LinkAction(2, SetMarkerImage);
 	LinkAction(3, SetMarkerVisibility);
 	LinkAction(4, ShowTiledObjects);
-	LinkAction(5, SetTiledObjectState);
+	LinkAction(5, SetTiledObjectMarker);
 	LinkAction(6, SetPlayerObject);
 	LinkAction(7, ShowMarkerAtObject);
 	LinkAction(8, RemoveMarkerAtObject);
@@ -66,7 +66,7 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	LinkExpression(2, Zoom);
 	LinkExpression(3, DiscoveredMapText);
 	LinkExpression(4, TiledObjectAt);
-	LinkExpression(5, TiledObjectState);
+	LinkExpression(5, TiledObjectMarker);
 	LinkExpression(6, MinimapXOf);
 	LinkExpression(7, MinimapYOf);
 	LinkExpression(8, GameXAt);
@@ -115,6 +115,7 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 		session = new Session();
 		Runtime.WriteGlobal(_T("TiledMinimap"), session);
 	}
+	ReadMarkerProperties(edPtr);
 	const std::string path = str("World file"sv);
 	if (!path.empty())
 		LoadWorld(DarkEdif::UTF8ToTString(path).c_str());
@@ -164,6 +165,54 @@ std::string Extension::FrameName()
 		return DarkEdif::TStringToUTF8(rhPtr->get_App()->get_Frame()->get_name());
 #endif
 	return std::string();
+}
+
+// Each marker of the list is set up by the first object of the session that has it; later objects (in this frame or the
+// next ones) leave it as it is, so changes made by actions stay.
+void Extension::ReadMarkerProperties(const EDITDATA* edPtr)
+{
+	const auto& props = edPtr->Props;
+	const auto str = [&](std::string_view name) { return DarkEdif::TStringToUTF8(props.GetPropertyStr(name)); };
+	static const char* const visibilities[] = { "Always", "When its map is discovered", "When its spot is discovered", "Always, kept at the edge", "Hidden" };
+	for (DarkEdif_IteratePropSet(props, "Markers"sv))
+	{
+		const std::string name = str("Marker name"sv), key = minimap::lowerCase(name);
+		if (key.empty() || !session->knownMarkers.insert(key).second)
+			continue;
+		const std::uint16_t imageId = props.GetPropertyImageID("Marker picture"sv, 0);
+		if (imageId != 0 && imageId != UINT16_MAX && !SetPicture(key, imageId, -1, -1))
+			SetError("Marker '" + name + "': could not load its picture (image " + std::to_string(imageId) + ").");
+		const std::string vis = str("Marker visibility"sv);
+		for (int i = 0; i < 5; ++i)
+			if (vis == visibilities[i])
+				session->markers.visibility[key] = (minimap::MarkerVisibility)i;
+		const std::string by = str("Show Tiled objects"sv), value = str("Tiled class or name"sv);
+		if ((by == "By class" || by == "By name") && !value.empty())
+			session->markers.setRule(by == "By name" ? minimap::MarkerRule::Name : minimap::MarkerRule::Class, value, name);
+	}
+}
+
+// Copies an image of Fusion's image bank as the marker's picture, as a GPU texture when the display mode has them.
+bool Extension::SetPicture(const std::string& marker, std::uint16_t imageId, int hotX, int hotY)
+{
+	std::unique_ptr<DarkEdif::Surface> surf = DarkEdif::Surface::CreateFromImageBankID(rhPtr, imageId, false, false);
+	if (!surf || surf->GetWidth() == 0)
+		return false;
+	const int w = (int)surf->GetWidth(), h = (int)surf->GetHeight();
+	if (hotX < 0)
+	{
+		hotX = w / 2, hotY = h / 2;
+#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
+		Img info = {};
+		if (GetImageInfos(rhPtr->rhIdAppli, imageId, &info) && info.imgWidth == w && info.imgHeight == h)
+			hotX = info.imgXSpot, hotY = info.imgYSpot;
+#endif
+	}
+	Session::Picture& pic = session->pictures[marker];
+	pic.hotX = std::clamp(hotX, 0, w);
+	pic.hotY = std::clamp(hotY, 0, h);
+	pic.surf = std::move(surf);
+	return true;
 }
 
 // A world was loaded, or this object found the one of an earlier frame: find the current map again and show everything.
@@ -378,9 +427,7 @@ void Extension::FillRect(DarkEdif::Surface& frame, int x, int y, int w, int h, s
 
 void Extension::DrawMarker(DarkEdif::Surface& frame, const minimap::MarkerToDraw& marker, int left, int top)
 {
-	auto it = session->pictures.find(marker.marker + "|" + minimap::lowerCase(marker.state));
-	if (it == session->pictures.end() || !it->second.surf)
-		it = session->pictures.find(marker.marker + "|");   // the normal picture, for any state without its own
+	auto it = session->pictures.find(marker.marker);
 	if (it == session->pictures.end() || !it->second.surf)
 		return;
 	const Session::Picture& pic = it->second;

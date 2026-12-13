@@ -53,10 +53,11 @@ public:
 	struct Session
 	{
 		std::string worldPath;          // UTF-8
-		minimap::World world;           // maps, what they say, and the runtime state (discovered, doors, object states)
+		minimap::World world;           // maps, what they say, and the runtime state (discovered, doors, Tiled object markers)
 		minimap::Markers markers;       // which Tiled objects show which marker, marker visibilities
 		struct Picture { std::unique_ptr<DarkEdif::Surface> surf; int hotX = 0, hotY = 0; };
-		std::map<std::string, Picture> pictures;   // by "marker|state", lower case
+		std::map<std::string, Picture> pictures;   // by lower-case marker name
+		std::set<std::string> knownMarkers;        // set up from an object's Markers list already (lower case)
 		std::set<int> reportedMapErrors;
 	};
 	Session* session = nullptr;
@@ -116,6 +117,8 @@ public:
 	int MapParam(const TCHAR* name, const char* what);         // map index (blank = the current map), or -1 (and an error)
 	bool CheckObject(int map, int id, const char* what);       // the map has that Tiled object (else an error)
 	void TiledNamesChanged();
+	void ReadMarkerProperties(const EDITDATA* edPtr);   // the Markers list of the Properties panel
+	bool SetPicture(const std::string& marker, std::uint16_t imageId, int hotX, int hotY);   // hotX < 0: the image's own hot spot
 	int MapOriginX();                            // frame position of the minimap's top-left corner
 	int MapOriginY();
 	const TCHAR* Text(const std::string& utf8);  // copies a string for an expression result
@@ -125,10 +128,10 @@ public:
 	// ======================================
 	void LoadWorld(const TCHAR* path);
 	void SetCurrentMap(const TCHAR* name);
-	void SetMarkerImage(const TCHAR* name, const TCHAR* state, RunObject* object);
+	void SetMarkerImage(const TCHAR* name, RunObject* object);
 	void SetMarkerVisibility(const TCHAR* name, int visibility);
 	void ShowTiledObjects(int matchBy, const TCHAR* value, const TCHAR* marker);
-	void SetTiledObjectState(int id, const TCHAR* state, const TCHAR* map);
+	void SetTiledObjectMarker(int id, const TCHAR* marker, const TCHAR* map);
 	void SetPlayerObject(RunObject* object, const TCHAR* marker);
 	void ShowMarkerAtObject(const TCHAR* marker, RunObject* object);
 	void RemoveMarkerAtObject(RunObject* object);
@@ -176,7 +179,7 @@ public:
 	float Zoom();
 	const TCHAR* DiscoveredMapText();
 	int TiledObjectAt(int x, int y);
-	const TCHAR* TiledObjectState(int id, const TCHAR* map);
+	const TCHAR* TiledObjectMarker(int id, const TCHAR* map);
 	int MinimapXOf(int x);
 	int MinimapYOf(int y);
 	int GameXAt(int x);

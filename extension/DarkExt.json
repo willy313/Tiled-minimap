@@ -52,7 +52,7 @@
 				],
 				[
 					5,
-					"Set Tiled object state"
+					"Set Tiled object marker"
 				],
 				"Separator",
 				[
@@ -261,7 +261,7 @@
 				],
 				[
 					5,
-					"TiledObjectState$"
+					"TiledObjectMarker$"
 				]
 			],
 			[
@@ -337,19 +337,15 @@
 				]
 			},
 			{
-				"Title": "Set marker %0, state %1, image from %2",
+				"Title": "Set marker %0 image from %1",
 				"Parameters": [
 					[
 						"Text",
 						"Marker name (e.g. chest)"
 					],
 					[
-						"Text",
-						"State (blank = the normal picture, used for any state without its own picture)"
-					],
-					[
 						"Object",
-						"Active object: its current image and hot spot are copied"
+						"Active object: its current image and hot spot are copied (replaces the picture from the Markers list)"
 					]
 				]
 			},
@@ -384,7 +380,7 @@
 				]
 			},
 			{
-				"Title": "Set state of Tiled object %0 in map %2 to %1",
+				"Title": "Set Tiled object %0 in map %2 to marker %1",
 				"Parameters": [
 					[
 						"Integer",
@@ -392,7 +388,7 @@
 					],
 					[
 						"Text",
-						"State (e.g. open): picks the marker picture for that state; it does not affect sight"
+						"Marker name (e.g. chest open; blank = no marker). Replaces the marker 'Show Tiled objects' gives it; saved with the discovered map"
 					],
 					[
 						"Text",
@@ -674,7 +670,7 @@
 				"Parameters": [
 					[
 						"Text",
-						"File path; saves discovered places, solid objects switched on or off, which Tiled objects are shown as which marker, object states and marker visibility"
+						"File path; saves discovered places, solid objects switched on or off, which Tiled objects are shown as which marker, Tiled object markers and marker visibility"
 					]
 				]
 			},
@@ -769,7 +765,7 @@
 				]
 			},
 			{
-				"Title": "TiledObjectState$(",
+				"Title": "TiledObjectMarker$(",
 				"Returns": "Text",
 				"Parameters": [
 					[
@@ -867,6 +863,77 @@
 					"Set by action",
 					"Whole world"
 				]
+			},
+			{
+				"Title": "Markers",
+				"Type": "Group",
+				"Info": "Named pictures drawn on the minimap. Add one per picture (\"chest\", \"chest open\", \"player\"...) and use the names in the event editor. When the next frame keeps the same world, markers already known keep their settings, and actions can change them."
+			},
+			{
+				"Title": "Marker list",
+				"Type": "Combo Box",
+				"Info": "Pick a marker to edit its settings below."
+			},
+			{
+				"Title": "Add marker",
+				"Type": "Edit button",
+				"Info": "Adds a marker to the list.",
+				"DefaultState": "Add"
+			},
+			{
+				"Title": "Delete marker",
+				"Type": "Edit button",
+				"Info": "Removes the marker picked in the list.",
+				"DefaultState": "Delete"
+			},
+			{
+				"Title": "Marker name",
+				"Type": "Editbox String",
+				"Info": "Name used in the event editor, matched ignoring letter case.",
+				"DefaultState": "marker"
+			},
+			{
+				"Title": "Marker picture",
+				"Type": "Image List",
+				"Info": "The picture, drawn unscaled with its hot spot on the marker's position. 'Set marker image' can replace it with an Active object's image while the game runs.",
+				"NumImages": 1,
+				"MaxNumImages": 1,
+				"HotSpotAndActionPoint": true,
+				"ImageSize": [
+					16,
+					16
+				],
+				"WindowTitle": "Marker picture"
+			},
+			{
+				"Title": "Marker visibility",
+				"Type": "Combo Box",
+				"Info": "When the marker is drawn. Change while the game runs with 'Set marker visibility'.",
+				"DefaultState": "When its spot is discovered",
+				"Items": [
+					"Always",
+					"When its map is discovered",
+					"When its spot is discovered",
+					"Always, kept at the edge",
+					"Hidden"
+				]
+			},
+			{
+				"Title": "Show Tiled objects",
+				"Type": "Combo Box",
+				"Info": "Show this marker on Tiled objects with the class or name below, in every map of the world (like 'Show Tiled objects as marker').",
+				"DefaultState": "No",
+				"Items": [
+					"No",
+					"By class",
+					"By name"
+				]
+			},
+			{
+				"Title": "Tiled class or name",
+				"Type": "Editbox String",
+				"Info": "The Tiled class or object name to match, ignoring letter case.",
+				"DefaultState": ""
 			},
 			{
 				"Title": "Reveal",
@@ -971,6 +1038,17 @@
 				"Type": "Editbox String",
 				"Info": "Map property (colour): that map's outline colour on the minimap.",
 				"DefaultState": "outline_color"
+			}
+		],
+		"PropertySets": [
+			{
+				"SetName": "Markers",
+				"AddButton": "Add marker",
+				"DeleteButton": "Delete marker",
+				"EntryList": "Marker list",
+				"EntryName": "Marker name",
+				"StartItem": "Marker name",
+				"EndItem": "Tiled class or name"
 			}
 		]
 	}

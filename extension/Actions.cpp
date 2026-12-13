@@ -54,28 +54,24 @@ void Extension::SetCurrentMap(const TCHAR* name)
 /// MARKERS
 ///
 
-// Copies the Active object's current image (animation frame) from Fusion's image bank, as a GPU texture when the display
-// mode has them.
-void Extension::SetMarkerImage(const TCHAR* name, const TCHAR* state, RunObject* object)
+// Copies the Active object's current image (animation frame).
+void Extension::SetMarkerImage(const TCHAR* name, RunObject* object)
 {
-	const std::string marker = lowerCase(U8(name)), st = lowerCase(U8(state));
+	const std::string marker = lowerCase(U8(name));
 	if (marker.empty())
 		return SetError("Set marker image: give the marker a name.");
 	if (!object || !object->get_roc())
 		return SetError("Set marker image '" + marker + "': the object has no image (use an Active object).");
 	const int imageId = object->get_roc()->get_image();
-	std::unique_ptr<DarkEdif::Surface> surf = DarkEdif::Surface::CreateFromImageBankID(rhPtr, (std::uint16_t)imageId, false, false);
-	if (!surf || surf->GetWidth() == 0)
-		return SetError("Set marker image '" + marker + "': could not copy image " + std::to_string(imageId) + " of the object.");
-	Session::Picture& pic = session->pictures[marker + "|" + st];
-	const int w = (int)surf->GetWidth(), h = (int)surf->GetHeight();
-	// Use the object's hot spot if it belongs to this image, else the image's centre
+	// The object's hot spot, if it belongs to this image; else the image's own
 	HeaderObject* ho = object->get_rHo();
-	const int hx = ho->get_ImgXSpot(), hy = ho->get_ImgYSpot();
-	const bool hotSpotFits = ho->get_ImgWidth() == w && ho->get_ImgHeight() == h && hx >= 0 && hy >= 0 && hx <= w && hy <= h;
-	pic.hotX = hotSpotFits ? hx : w / 2;
-	pic.hotY = hotSpotFits ? hy : h / 2;
-	pic.surf = std::move(surf);
+	const int hx = ho->get_ImgXSpot(), hy = ho->get_ImgYSpot(), w = ho->get_ImgWidth(), h = ho->get_ImgHeight();
+	const bool hotSpotFits = w > 0 && h > 0 && hx >= 0 && hy >= 0 && hx <= w && hy <= h;
+	if (!SetPicture(marker, (std::uint16_t)imageId, hotSpotFits ? hx : -1, hotSpotFits ? hy : -1))
+		return SetError("Set marker image '" + marker + "': could not copy image " + std::to_string(imageId) + " of the object.");
+	Session::Picture& pic = session->pictures[marker];
+	if (hotSpotFits && ((int)pic.surf->GetWidth() != w || (int)pic.surf->GetHeight() != h))
+		pic.hotX = (int)pic.surf->GetWidth() / 2, pic.hotY = (int)pic.surf->GetHeight() / 2;   // the object's size is not this image's
 }
 
 void Extension::SetMarkerVisibility(const TCHAR* name, int visibility)
@@ -94,11 +90,11 @@ void Extension::ShowTiledObjects(int matchBy, const TCHAR* value, const TCHAR* m
 	session->markers.setRule(matchBy, U8(value), U8(marker));
 }
 
-void Extension::SetTiledObjectState(int id, const TCHAR* state, const TCHAR* map)
+void Extension::SetTiledObjectMarker(int id, const TCHAR* marker, const TCHAR* map)
 {
-	const int r = MapParam(map, "Set Tiled object state");
-	if (r >= 0 && CheckObject(r, id, "Set Tiled object state"))
-		world().setObjectState(r, id, U8(state));
+	const int r = MapParam(map, "Set Tiled object marker");
+	if (r >= 0 && CheckObject(r, id, "Set Tiled object marker"))
+		world().setObjectMarker(r, id, U8(marker));
 }
 
 void Extension::SetPlayerObject(RunObject* object, const TCHAR* marker)

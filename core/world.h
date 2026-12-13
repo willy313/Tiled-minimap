@@ -1,5 +1,5 @@
 // The world: maps placed by a Tiled .world file, what each map says (static data), and the game's runtime state of each map
-// (what was discovered, solid objects switched on or off, Tiled object states; saved with save_state.h).
+// (what was discovered, solid objects switched on or off, markers of Tiled objects changed by the game; saved with save_state.h).
 // Plain C++17, no Fusion dependencies. In the code a "room" is one Tiled map of the world.
 #pragma once
 #include <cstdint>
@@ -64,12 +64,12 @@ struct RoomState {
 	bool revealed = false;                // revealed by an action (reveal map / section / all)
 	bool discovered = false;              // some tile is Known or Visited
 	std::map<int, bool> solidOverrides;   // Tiled object ID -> solid, set by the game (doors)
-	std::map<int, std::string> objectStates;   // Tiled object ID -> state (blank at the start)
+	std::map<int, std::string> objectMarkers;  // Tiled object ID -> marker set by the game (blank = none); replaces its rule's marker
 	unsigned version = 0;                 // changes whenever something the renderer draws changes
 
 	uint8_t at(const Room& r, int tx, int ty) const { return (tx < 0 || ty < 0 || tx >= r.cols || ty >= r.rows || tiles.empty()) ? Hidden : tiles[(size_t)ty * r.cols + tx]; }
 	bool raise(const Room& r, int tx, int ty, uint8_t level);   // sets the tile to `level` if it is lower; true if it changed
-	const std::string& objectState(int id) const;
+	const std::string* objectMarker(int id) const;   // null if the game did not set one
 };
 
 class World {
@@ -105,7 +105,7 @@ public:
 
 	// Switches a Tiled object solid or open (any object with an area). Kept in the state, also for maps not read yet.
 	void setObjectSolid(int room, int objectId, bool solid);
-	void setObjectState(int room, int objectId, const std::string& state);
+	void setObjectMarker(int room, int objectId, const std::string& marker);
 	// Works out Room::solid from the collision layers, the solid objects and the overrides.
 	void updateSolid(int room);
 

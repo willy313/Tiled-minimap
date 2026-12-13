@@ -22,8 +22,8 @@ The map is drawn straight into the frame (manual display). Direct3D 9 or 11 disp
    with one map per frame), *Whole world* (one frame holds every map at its `.world` position) or *Set by action*.
 4. At the start of each frame: *Markers > Set player object* with your player's Active object and a marker name such as `player`.
    Its position reveals the map every frame.
-5. Give markers a picture: *Markers > Set marker image* with marker `player` and an Active object (its current image and hot spot
-   are copied).
+5. Give markers a picture in the **Markers** list of its properties (see below), or with *Markers > Set marker image* and an
+   Active object (its current image and hot spot are copied).
 
 The world and everything discovered stay between frames as long as the frames use the same world file (or leave **World file**
 blank). A new game starts with *Reveal > Reset discovered map*.
@@ -35,10 +35,27 @@ blank). A new game starts with *Reveal > Reset discovered map*.
 - The **minimap** is what this object draws.
 - A **marker** is a named picture. Markers show Tiled objects (*Show Tiled objects as marker* picks them by class or name, in every
   map), Fusion objects (*Show marker at Fusion object*, one marker per instance, following it) and the player.
-- A Tiled object's **state** is blank at the start; the game changes it with *Set Tiled object state* (a chest becomes `open`). A
-  marker can have a picture per state (*Set marker image* with a state); states without their own picture use the normal one.
+- *Set Tiled object marker* gives one Tiled object another marker: a chest shown as `chest closed` becomes `chest open`, and a blank
+  name hides it. `TiledObjectMarker$(` gives the marker an object shows.
 - **Solid** tiles are walls: they stop sight and are drawn as walls. Static walls come from the solid Tiled layers; walls that can
   change (doors) are Tiled objects with the solid object property, switched with *Change Tiled object solid state*.
+
+## Markers
+
+The **Markers** list in the Properties panel sets markers up without events. *Add marker* adds an entry; pick an entry in
+**Marker list** to edit it:
+
+| Property | Meaning |
+| --- | --- |
+| Marker name | The name used in the event editor (matched ignoring letter case) |
+| Marker picture | The picture, drawn unscaled with its hot spot on the marker's position |
+| Marker visibility | Always, when its map is discovered, when its spot is discovered (the default), always and kept at the edge of the minimap, or hidden |
+| Show Tiled objects | *By class* or *By name*: Tiled objects with the class or name below show this marker, in every map |
+| Tiled class or name | The class or object name to match |
+
+Each marker is set up by the first object created with it; minimap objects in later frames do not change a marker that is already
+known, so changes made by actions stay. The actions (*Set marker image*, *Set marker visibility*, *Show Tiled objects as marker*)
+change markers while the game runs, including ones that are not in the list.
 
 ## Your Tiled project
 
@@ -76,8 +93,8 @@ groups are found. Tilesets and images are never read.
 
 *Save discovered map* writes a file (folders are created); *Load discovered map* reads it. `DiscoveredMapText$(` gives the same
 contents as one line of text, for games with their own save system; *Load discovered map from text* puts it back. It holds the
-discovered tiles, which maps were entered or revealed, the solid objects switched on or off, the Tiled object states, which Tiled
-objects are shown as which marker and the marker visibilities. Maps are stored by name and objects by Tiled object ID, so a save
+discovered tiles, which maps were entered or revealed, the solid objects switched on or off, the markers given to Tiled objects,
+which Tiled objects are shown as which marker and the marker visibilities. Maps are stored by name and objects by Tiled object ID, so a save
 still loads after you add maps. Markers of Fusion objects and the player are not saved: the frame's events set them.
 
 ## Errors

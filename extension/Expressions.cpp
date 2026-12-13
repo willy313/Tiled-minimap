@@ -46,11 +46,13 @@ int Extension::TiledObjectAt(int x, int y)
 	return 0;
 }
 
-const TCHAR* Extension::TiledObjectState(int id, const TCHAR* map)
+// The marker the Tiled object shows (set by 'Set Tiled object marker', else by 'Show Tiled objects'); blank if none.
+const TCHAR* Extension::TiledObjectMarker(int id, const TCHAR* map)
 {
 	const std::string n = DarkEdif::TStringToUTF8(map);
 	const int r = n.empty() ? currentMap : world().findRoom(n);
-	return Text(r >= 0 ? world().states[r].objectState(id) : std::string());
+	const minimap::TiledObject* o = r >= 0 && world().ensureLoaded(r) ? world().rooms[r].findObject(id) : nullptr;
+	return Text(o ? session->markers.shownMarker(world(), r, *o) : std::string());
 }
 
 ///

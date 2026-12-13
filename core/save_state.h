@@ -4,7 +4,7 @@
 //   R,<map name>,<cols>x<rows>,<flags>,<tiles>   flags: 1 = entered, 2 = revealed by an action
 //                                               tiles: run-length bytes (state | (run length - 1) << 2), base64
 //   S,<map name>,<Tiled object ID>,<1 or 0>      a Tiled object switched solid or open by the game
-//   O,<map name>,<Tiled object ID>,<state>       a Tiled object's state
+//   O,<map name>,<Tiled object ID>,<marker>      the marker the game gave a Tiled object (blank = none)
 //   T,<0 = class, 1 = name>,<value>,<marker>     'Show Tiled objects as marker'
 //   V,<marker>,<visibility>                      'Set marker visibility'
 // Maps are found by name and objects by Tiled object ID, so the text still loads after maps are added or reordered.
@@ -18,7 +18,7 @@
 namespace minimap {
 
 std::string saveState(World& world, const Markers& markers);
-// Replaces the discovered map, the solid objects switched on or off and the object states. Marker rules and visibilities in
+// Replaces the discovered map, the solid objects switched on or off and the markers the game gave Tiled objects. Marker rules and visibilities in
 // the text are added to the current ones. False (and nothing changed) if the text is not a saved state.
 // `warning` lists maps that are no longer in the world or changed size.
 bool loadState(World& world, Markers& markers, const std::string& text, std::string& warning);

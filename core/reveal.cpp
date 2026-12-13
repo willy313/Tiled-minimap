@@ -140,7 +140,7 @@ void resetReveal(World& world) {
 		std::fill(st.tiles.begin(), st.tiles.end(), (uint8_t)Hidden);
 		st.entered = st.revealed = st.discovered = false;
 		st.solidOverrides.clear();
-		st.objectStates.clear();
+		st.objectMarkers.clear();
 		world.updateSolid((int)i);
 		world.touch((int)i);
 	}

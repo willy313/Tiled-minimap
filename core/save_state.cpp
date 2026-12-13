@@ -53,11 +53,9 @@ static std::string unescape(const std::string& s) {
 	return out;
 }
 
-static std::vector<std::string> split(const std::string& s, char sep) {
-	std::vector<std::string> parts;
-	std::stringstream ss(s);
-	std::string item;
-	while (std::getline(ss, item, sep)) { parts.push_back(item); }
+static std::vector<std::string> split(const std::string& s, char sep) {   // keeps empty fields, also a last one
+	std::vector<std::string> parts(1);
+	for (char c : s) { if (c == sep) { parts.emplace_back(); } else { parts.back() += c; } }
 	return parts;
 }
 
@@ -83,7 +81,7 @@ std::string saveState(World& world, const Markers& markers) {
 			     + std::to_string(flags) + "," + (anyTile ? toBase64(runs) : std::string());
 		}
 		for (const auto& s : st.solidOverrides) { out += ";S," + name + "," + std::to_string(s.first) + "," + (s.second ? "1" : "0"); }
-		for (const auto& o : st.objectStates) { out += ";O," + name + "," + std::to_string(o.first) + "," + escape(o.second); }
+		for (const auto& o : st.objectMarkers) { out += ";O," + name + "," + std::to_string(o.first) + "," + escape(o.second); }
 	}
 	for (const MarkerRule& r : markers.rules) { out += ";T," + std::to_string(r.matchBy) + "," + escape(r.value) + "," + escape(r.marker); }
 	for (const auto& v : markers.visibility) { out += ";V," + escape(v.first) + "," + std::to_string((int)v.second); }
@@ -111,7 +109,7 @@ bool loadState(World& world, Markers& markers, const std::string& text, std::str
 		if (f[0] == "S") {
 			world.setObjectSolid(room, std::atoi(f[2].c_str()), f[3] == "1");
 		} else if (f[0] == "O") {
-			world.setObjectState(room, std::atoi(f[2].c_str()), unescape(f[3]));
+			world.setObjectMarker(room, std::atoi(f[2].c_str()), unescape(f[3]));
 		} else if (f[0] == "R") {
 			const int flags = std::atoi(f[3].c_str());
 			st.entered = (flags & 1) != 0;

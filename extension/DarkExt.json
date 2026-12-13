@@ -1006,7 +1006,7 @@
 			{
 				"Title": "Marker picture",
 				"Type": "Image List",
-				"Info": "The picture, drawn unscaled with its hot spot on the marker's position. Leave it empty for a map pin. 'Set marker image' can replace it with an Active object's image while the game runs.",
+				"Info": "The picture, drawn unscaled with its hot spot on the marker's position. New markers start with a map pin; an empty picture also shows the pin. 'Set marker image' can replace it with an Active object's image while the game runs.",
 				"NumImages": 1,
 				"MaxNumImages": 2,
 				"FixedNumOfImages": true,
@@ -1015,7 +1015,8 @@
 					16,
 					16
 				],
-				"WindowTitle": "Marker picture"
+				"WindowTitle": "Marker picture",
+				"DefaultImage": "map pin"
 			},
 			{
 				"Title": "Marker visibility",

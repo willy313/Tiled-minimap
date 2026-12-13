@@ -73,6 +73,21 @@ Patch (Join-Path $dst ($name + ".Shared.vcxitems")) {
   $x -replace '(<ClCompile Include="\$\(MSBuildThisFileDirectory\)Actions\.cpp" />)', ($extra.Replace('$', '$$') + "`r`n    `$1")
 } "core\\render\.cpp"
 
+# Image List properties can start with a picture: a property with "DefaultImage" in DarkExt.json gets the image made by
+# DarkEdifExt_DefaultImageListImage (Extension.cpp), when an object is created and when a Markers entry is added.
+Patch (Join-Path $Sdk "DarkEdif\Lib\Shared\DarkEdif.cpp") {
+  param($d)
+  $before = '(?m)^(\s*)ImgListProperty\* prop = \(ImgListProperty\*\)calloc\(\+\+numImages, 2\);\r?\n(\s*)prop->numImages = numImages - 1;'
+  $after = '$1std::uint16_t extDefaultImg = 0;' + "`r`n" +
+    '#if EditorBuild' + "`r`n" +
+    '$1if (prop["DefaultImage"sv].type == json_string) { extern std::uint16_t DarkEdifExt_DefaultImageListImage(const char*); extDefaultImg = DarkEdifExt_DefaultImageListImage(std::string(std::string_view(prop["DefaultImage"sv])).c_str()); }' + "`r`n" +
+    '#endif' + "`r`n" +
+    '$1ImgListProperty* prop = (ImgListProperty*)calloc(++numImages, 2);' + "`r`n" +
+    '$2prop->numImages = numImages - 1;' + "`r`n" +
+    '$2if (extDefaultImg != 0) prop->imageIDs[0] = extDefaultImg;'
+  [regex]::Replace($d, $before, $after)
+} "extDefaultImg != 0"
+
 # DarkEdif aborts when Fusion asks for the platform collision mask (flags 4096); ignore the extra flag bits.
 Patch (Join-Path $Sdk "DarkEdif\Lib\Shared\Edif.General.cpp") {
   param($g)

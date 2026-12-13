@@ -196,7 +196,26 @@ void Extension::ReadMarkerProperties(const EDITDATA* edPtr)
 bool Extension::SetPicture(const std::string& marker, std::uint16_t imageId, int hotX, int hotY)
 {
 	// A software bitmap: copying the image into a GPU texture sometimes left the texture with garbage in it
-	std::unique_ptr<DarkEdif::Surface> surf = DarkEdif::Surface::CreateFromImageBankID(rhPtr, imageId, true, false);
+	std::unique_ptr<DarkEdif::Surface> surf;
+#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
+	// DarkEdif's CreateFromImageBankID copies the colours but not the alpha channel (transparent parts became black): copy
+	// both, and the transparent colour of images without alpha.
+	cSurface locked;
+	if (!LockImageSurface(rhPtr->rhIdAppli, imageId, locked, (int)LockImageSurfaceMode::ReadBlitOnly))
+		return false;
+	const bool alpha = locked.HasAlpha() != FALSE;
+	if (locked.GetWidth() > 0 && locked.GetHeight() > 0)
+	{
+		surf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, locked.GetWidth(), locked.GetHeight(), alpha);
+		if (!alpha)
+			surf->surf->SetTransparentColor(locked.GetTransparentColor());
+		if (!locked.Blit(*surf->surf, 0, 0, BlitMode::BMODE_OPAQUE, BlitOp::BOP_COPY, 0, alpha ? (ULONG)WinSurf_BlitOptions::CopyAlpha : 0))
+			surf.reset();
+	}
+	UnlockImageSurface(locked);
+#else
+	surf = DarkEdif::Surface::CreateFromImageBankID(rhPtr, imageId, true, false);
+#endif
 	if (!surf || surf->GetWidth() == 0)
 		return false;
 	const int w = (int)surf->GetWidth(), h = (int)surf->GetHeight();
@@ -216,44 +235,83 @@ bool Extension::SetPicture(const std::string& marker, std::uint16_t imageId, int
 	return true;
 }
 
-// The picture of markers that have none of their own: a map pin, its tip on the marker's position
+// The map pin: the picture of markers that have none of their own, and the default of the Marker picture property.
+// 0xRRGGBB; magenta = transparent.
+static constexpr int PinSize = 16, PinHotX = 8, PinHotY = 15;   // hot spot on the tip
+static std::uint32_t PinPixel(int x, int y)
+{
+	static const char* const rows[PinSize] = {
+		".....aaaaaa.....",
+		"....aabbbbaa....",
+		"...aaaaaaaaaa...",
+		"...aaaaaaaaaa...",
+		"..aaaa....aaaa..",
+		"..aaa......aaa..",
+		"..aaa......aaa..",
+		"..aaac....caaa..",
+		"...aaac..caaa...",
+		"...aaaaccaaaa...",
+		"....aaaaaaaa....",
+		".....aaaaaa.....",
+		".....aaaaaa.....",
+		"......aaaa......",
+		"......aaaa......",
+		".......aa.......",
+	};
+	const char c = rows[y][x];
+	return c == 'a' ? 0xAE2929 : c == 'b' ? 0xCB3B3B : c == 'c' ? 0x881919 : 0xFF00FF;
+}
+
+// The picture of markers that have none of their own
 const Extension::Session::Picture& Extension::DefaultPicture()
 {
 	Session::Picture& pic = session->defaultPicture;
 	if (pic.surf)
 		return pic;
-	static const char* const rows[] = {
-		".....mmmmmm.....",
-		"....mmllllmm....",
-		"...mmmmmmmmmm...",
-		"...mmmmmmmmmm...",
-		"..mmm......mmm..",
-		"..mmm......mmm..",
-		"..mmm......mmm..",
-		"..mmmd....dmmm..",
-		"...mmm....mmm...",
-		"....mmddddmm....",
-		"....mmmmmmmm....",
-		".....mmmmmm.....",
-		".....mmmmmm.....",
-		"......mmmm......",
-		"......mmmm......",
-		".......mm.......",
-	};
-	// No alpha channel: '.' pixels get the surface's transparent colour (magenta), skipped by transparent blits
-	pic.surf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, 16, 16, false);
-	for (int y = 0; y < 16; ++y)
-		for (int x = 0; x < 16; ++x)
+	// No alpha channel: transparent pixels get the surface's transparent colour (magenta), skipped by transparent blits
+	pic.surf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, PinSize, PinSize, false);
+	for (int y = 0; y < PinSize; ++y)
+		for (int x = 0; x < PinSize; ++x)
 		{
-			const char c = rows[y][x];
-			const std::uint32_t color = c == 'm' ? DarkEdif::ColorRGB(174, 41, 41) : c == 'l' ? DarkEdif::ColorRGB(203, 59, 59)
-				: c == 'd' ? DarkEdif::ColorRGB(136, 25, 25) : DarkEdif::ColorRGB(255, 0, 255);
-			pic.surf->SetPixel(DarkEdif::Point(x, y), color, false);
+			const std::uint32_t rgb = PinPixel(x, y);
+			pic.surf->SetPixel(DarkEdif::Point(x, y), DarkEdif::ColorRGB(rgb >> 16, (rgb >> 8) & 255, rgb & 255), false);
 		}
-	pic.hotX = 8;
-	pic.hotY = 15;
+	pic.hotX = PinHotX;
+	pic.hotY = PinHotY;
 	return pic;
 }
+
+#if EditorBuild && defined(_WIN32)
+// Called by DarkEdif (patched by ci/assemble.ps1) when it fills a new Image List property, for a new object or a new entry
+// of the Markers list: puts the map pin in Fusion's image bank so the property shows it. Returns its image ID, 0 if it failed.
+std::uint16_t DarkEdifExt_DefaultImageListImage(const char* /*name*/)
+{
+	if (!Edif::SDK || !Edif::SDK->mV || !Edif::SDK->mV->mvIdAppli)
+		return 0;
+	constexpr int stride = PinSize * 3;   // 24-bit rows; 48 bytes is already a multiple of 4
+	std::vector<std::uint8_t> dib(sizeof(BITMAPINFOHEADER) + stride * PinSize);
+	BITMAPINFOHEADER& h = *(BITMAPINFOHEADER*)dib.data();
+	h.biSize = sizeof(BITMAPINFOHEADER);
+	h.biWidth = PinSize;
+	h.biHeight = PinSize;   // bottom-up rows
+	h.biPlanes = 1;
+	h.biBitCount = 24;
+	h.biCompression = BI_RGB;
+	h.biSizeImage = stride * PinSize;
+	for (int y = 0; y < PinSize; ++y)
+		for (int x = 0; x < PinSize; ++x)
+		{
+			const std::uint32_t rgb = PinPixel(x, y);
+			std::uint8_t* p = dib.data() + sizeof(BITMAPINFOHEADER) + (PinSize - 1 - y) * stride + x * 3;
+			p[0] = rgb & 255; p[1] = (rgb >> 8) & 255; p[2] = (rgb >> 16) & 255;   // BGR
+		}
+	Img img = {};
+	img.imgXSpot = PinHotX;
+	img.imgYSpot = PinHotY;
+	const DWORD id = DibToImageEx((Appli*)Edif::SDK->mV->mvIdAppli, &img, &h, RGB(255, 0, 255), 0);
+	return id > 0 && id < 0xFFFF ? (std::uint16_t)id : 0;
+}
+#endif
 
 // A world was loaded, or this object found the one of an earlier frame: find the current map again and show everything.
 void Extension::AttachWorld(bool fit)

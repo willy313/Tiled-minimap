@@ -2,9 +2,9 @@
 Same table format as extension/gen_ext_json.py, plus menu names (LABELS) and menu layouts (MENUS), so
 tools/menu_editor/build.py can show it in the menu editor.
 
-Words: a "map" is one Tiled map of the world (one room); the "minimap" is what this object draws. An "icon" is a picture
-with a name. Every Tiled object whose class has an icon is shown with it; its "state" (from a Tiled property, changed by
-the game) can pick another picture. Active objects can show icons too."""
+Words: a "map" is one Tiled map of the world (one room); the "minimap" is what this object draws. A "marker" is a picture
+with a name. Every Tiled object whose class has a marker picture is shown with it; its "state" (from a Tiled property,
+changed by the game) can pick another picture. Fusion (Active) objects can show markers too."""
 I, F, T, OBJ = "Integer", "Float", "Text", "Object"
 MAP = (T, "Map name (the Tiled map's file name, with or without folder and extension)")
 XY_INFO = "(inside the current map, or in the world; see the 'Fusion coordinates' property)"
@@ -19,16 +19,16 @@ def exp(menu, fn, title, returns, *params): EXP.append((menu, fn, title, returns
 act("World", "LoadWorld", "Load world file", "Load world file %0", (T, "Path to the Tiled .world file (map files are found next to it)"))
 act("World", "SetCurrentMap", "Set current map", "Set current map to %0", (T, "Map name (only needed when the 'Current map' property is 'Set by action', or to override the frame name)"))
 
-act("Icons", "SetIconImage", "Set icon image", "Set icon %0, state %1, image from %2", (T, "Icon name: a Tiled object class (e.g. chest), or any name for Active objects"),
+act("Markers", "SetMarkerImage", "Set marker image", "Set marker %0, state %1, image from %2",
+    (T, "Marker name: a Tiled object class (e.g. chest), or any name for Fusion objects (e.g. enemy)"),
     (T, "State (blank = the normal picture, used for any state without its own picture)"), (OBJ, "Active object: its current image and hot spot are copied"))
-act("Icons", "SetIconVisibility", "Set icon visibility", "Set visibility of icon %0 to %1", (T, "Icon name"),
+act("Markers", "SetMarkerVisibility", "Set marker visibility", "Set visibility of marker %0 to %1", (T, "Marker name"),
     (I, "0 = always, 1 = when its map is discovered, 2 = when its spot is discovered (default)"))
-
-act("Objects", "SetPlayerObject", "Set player object", "Set player object to %0", (OBJ, "Active object: its position drives the reveal, every frame; shown with icon \"player\""))
-act("Objects", "ShowIconAtObject", "Show icon at object", "Show icon %0 at %1", (T, "Icon name"), (OBJ, "Active object: one icon per instance, following it"))
-act("Objects", "RemoveIconAtObject", "Remove icon at object", "Remove icon at %0", (OBJ, "Active object"))
-act("Objects", "SetTiledObjectState", "Set state of Tiled object", "Set state of Tiled object %0 in map %2 to %1", (I, "Tiled object ID (e.g. from an alterable value, or TiledObjectAt)"),
+act("Markers", "SetTiledObjectState", "Set Tiled object state", "Set state of Tiled object %0 in map %2 to %1", (I, "Tiled object ID (e.g. from an alterable value, or TiledObjectAt)"),
     (T, "State (e.g. open); doors with state \"open\" let sight through"), (T, "Map name (blank = the current map)"))
+act("Markers", "SetPlayerObject", "Set player object", "Set player object to %0", (OBJ, "Active object: its position drives the reveal, every frame; shown with marker \"player\""))
+act("Markers", "ShowMarkerAtObject", "Show marker at Fusion object", "Show marker %0 at %1", (T, "Marker name"), (OBJ, "Active object: one marker per instance, following it"))
+act("Markers", "RemoveMarkerAtObject", "Remove marker at Fusion object", "Remove marker at %0", (OBJ, "Active object"))
 
 act("Reveal", "RevealMap", "Reveal map", "Reveal map %0", MAP)
 act("Reveal", "RevealSection", "Reveal section", "Reveal section %0", (T, "Section name (the map property set by 'section')"))
@@ -58,8 +58,8 @@ exp("", "CurrentMap", "CurrentMap$(", T)
 exp("", "ExploredPercent", "ExploredPercent(", F)
 exp("", "Zoom", "Zoom(", F)
 exp("", "State", "State$(", T)
-exp("Tiled objects", "TiledObjectAt", "TiledObjectAt(", I, (I, "X in the current map"), (I, "Y in the current map"))
-exp("Tiled objects", "TiledObjectState", "TiledObjectState$(", T, (I, "Tiled object ID"), (T, "Map name (blank = the current map)"))
+exp("Markers", "TiledObjectAt", "TiledObjectAt(", I, (I, "X in the current map"), (I, "Y in the current map"))
+exp("Markers", "TiledObjectState", "TiledObjectState$(", T, (I, "Tiled object ID"), (T, "Map name (blank = the current map)"))
 exp("Positions", "MinimapX", "MinimapX(", I, (I, "X " + XY_INFO))
 exp("Positions", "MinimapY", "MinimapY(", I, (I, "Y " + XY_INFO))
 exp("Positions", "XFromMinimap", "XFromMinimap(", I, (I, "Frame X on the minimap"))
@@ -72,15 +72,17 @@ exp("Debug", "DebugInfo", "DebugInfo$(", T)
 MENUS = {
     "actions": [
         {"sub": "World", "items": ["LoadWorld", "SetCurrentMap"]},
-        {"sub": "Icons", "items": ["SetIconImage", "SetIconVisibility"]},
-        {"sub": "Objects", "items": ["SetPlayerObject", "---", "ShowIconAtObject", "RemoveIconAtObject", "---", "SetTiledObjectState"]},
+        {"sub": "Markers", "items": [
+            "(Marker pictures)", "SetMarkerImage", "SetMarkerVisibility", "---",
+            "(Tiled objects: shown by their class)", "SetTiledObjectState", "---",
+            "(Fusion objects)", "SetPlayerObject", "ShowMarkerAtObject", "RemoveMarkerAtObject"]},
         {"sub": "Reveal", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetMap"]},
         {"sub": "View", "items": ["SetZoom", "ZoomBy", "PanBy", "---", "CenterOn", "FollowPlayer", "FitWorld", "---", "SetMinimapSize"]},
         {"sub": "Save", "items": ["SaveToFile", "LoadFromFile", "---", "LoadState"]},
     ],
     "conditions": ["OnError", "---", "IsMapVisited", "IsSectionRevealed", "IsDiscoveredAt"],
     "expressions": ["CurrentMap", "ExploredPercent", "Zoom", "---", "State", "---",
-                    {"sub": "Tiled objects", "items": ["TiledObjectAt", "TiledObjectState"]},
+                    {"sub": "Markers", "items": ["(Tiled objects)", "TiledObjectAt", "TiledObjectState"]},
                     {"sub": "Positions", "items": ["MinimapX", "MinimapY", "---", "XFromMinimap", "YFromMinimap", "MapAtMinimap"]},
                     {"sub": "Debug", "items": ["Error", "DebugInfo"]}],
 }
@@ -94,7 +96,7 @@ PROPS = [
     prop("World file", "Editbox String", "Tiled .world file to load when the object is created. Leave blank to load it later with the 'Load world file' action."),
     prop("Fusion coordinates", "Combo Box", "Local to the current map: one Tiled map per Fusion frame, positions start at 0,0 of the map (use 'Set current map'). World: the whole world in one frame, at the .world positions."),
     prop("Current map", "Combo Box", "Frame name: the Tiled map with the same name as the Fusion frame (frame \"map1\" = map1.tmx). Set by action: use 'Set current map'. Not used with world coordinates."),
-    prop("Keep between frames", "Checkbox", "On (default): the world, icons, discovered map and object states stay in memory when the frame changes, as long as the next frame's minimap uses the same world file. Off: every frame starts fresh."),
+    prop("Keep between frames", "Checkbox", "On (default): the world, marker pictures, discovered map and object states stay in memory when the frame changes, as long as the next frame's minimap uses the same world file. Off: every frame starts fresh."),
     prop("Reveal mode", "Combo Box", "As visited: everything inside the Fusion window appears. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything."),
     group("Look"),
     prop("Map shape", "Combo Box", "Simple cells: each map is drawn as blocks of the cell size. Collision shape: maps are drawn from their walls."),
@@ -116,6 +118,6 @@ PROPS = [
     prop("Map colour property", "Editbox String", "Map property (colour): fill colour of that map on the minimap."),
     prop("Outline colour property", "Editbox String", "Map property (colour): outline colour of that map on the minimap."),
     prop("Secret map property", "Editbox String", "Map property (bool): the map is not drawn until revealed by an action."),
-    prop("State property", "Editbox String", "Object property (string): the object's starting state (e.g. open), which picks its icon picture."),
+    prop("State property", "Editbox String", "Object property (string): the object's starting state (e.g. open), which picks its marker picture."),
     prop("Door property", "Editbox String", "Object property (bool): the object stops sight unless its state is \"open\"."),
 ]

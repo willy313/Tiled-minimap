@@ -71,7 +71,7 @@ static void testJsonMatchesCpp() {
 	}
 	// Property sets, checked the way DarkEdif checks them when Fusion loads the extension
 	const json& props = u["Properties"];
-	const auto indexOf = [&](const json& title) { for (size_t i = 0; i < props.size(); ++i) { if (props[i]["Title"] == title) { return (int)i; } } return -1; };
+	const auto indexOf = [&](const json& title) { for (size_t i = 0; i < props.size(); ++i) { if (props[i].value("Title", "") == title.get<std::string>()) { return (int)i; } } return -1; };
 	std::set<int> setLists;
 	CHECK(u["PropertySets"].size() == 1);
 	for (const auto& s : u["PropertySets"]) {
@@ -83,17 +83,23 @@ static void testJsonMatchesCpp() {
 		CHECK(!inside(add) && !inside(del) && !inside(list) && inside(name) && add != del);
 		CHECK(props[add]["Type"] == "Edit button" && props[del]["Type"] == "Edit button" && props[list]["Type"] == "Combo Box" && props[name]["Type"] == "Editbox String");
 		CHECK(!props[list].contains("Items") && !props[list].contains("DefaultState"));
-		for (int i = start; i <= end; ++i) { CHECK(props[i]["Type"] != "Group"); }
+		for (int i = start; i <= end; ++i) { CHECK(props[i]["Type"] != "Group" && props[i]["Type"] != "Folder" && props[i]["Type"] != "FolderEnd"); }
 		setLists.insert(list);
 	}
+	int openFolders = 0;
+	std::set<std::string> titles;
 	for (size_t i = 0; i < props.size(); ++i) {
 		const json& p = props[i];
 		const std::string t = p["Type"];
-		CHECK(t == "Group" || t == "Editbox String" || t == "Combo Box" || t == "Checkbox" || t == "Editbox Number" || t == "Color" || t == "Edit button" || t == "Image List");
+		CHECK(t == "Group" || t == "Editbox String" || t == "Combo Box" || t == "Checkbox" || t == "Editbox Number" || t == "Color" || t == "Edit button" || t == "Image List" || t == "Folder" || t == "FolderEnd");
+		if (t == "FolderEnd") { CHECK(--openFolders >= 0); continue; }
+		CHECK(p.contains("Title") && titles.insert(p["Title"].get<std::string>()).second);   // titles are unique
+		if (t == "Folder") { ++openFolders; continue; }
 		if (t == "Image List") { CHECK(!p.contains("DefaultState") && p["NumImages"].get<int>() > 0); }
 		else if (t != "Group" && !setLists.count((int)i)) { CHECK(p.contains("DefaultState")); }
 		if (t == "Combo Box" && !setLists.count((int)i)) { CHECK(std::find(p["Items"].begin(), p["Items"].end(), p["DefaultState"]) != p["Items"].end()); }
 	}
+	CHECK(openFolders == 0);
 }
 
 // Properties as Fusion gives them for a new object: the defaults of DarkExt.json. A property set has one entry.
@@ -105,9 +111,10 @@ static EDITDATA newObject(int w, int h) {
 	for (const auto& s : doc["UK English"]["PropertySets"]) {
 		bool on = false;
 		for (const auto& p : props) {
-			on = on || p["Title"] == s["StartItem"];
-			if (on) { inSet[p["Title"].get<std::string>()] = s["SetName"].get<std::string>(); }
-			if (p["Title"] == s["EndItem"]) { break; }
+			const std::string title = p.value("Title", "");
+			on = on || title == s["StartItem"].get<std::string>();
+			if (on) { inSet[title] = s["SetName"].get<std::string>(); }
+			if (title == s["EndItem"].get<std::string>()) { break; }
 		}
 		ed.Props.sets[s["SetName"].get<std::string>()].resize(1);
 	}

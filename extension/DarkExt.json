@@ -865,77 +865,6 @@
 				]
 			},
 			{
-				"Title": "Markers",
-				"Type": "Group",
-				"Info": "Named pictures drawn on the minimap. Add one per picture (\"chest\", \"chest open\", \"player\"...) and use the names in the event editor. When the next frame keeps the same world, markers already known keep their settings, and actions can change them."
-			},
-			{
-				"Title": "Marker list",
-				"Type": "Combo Box",
-				"Info": "Pick a marker to edit its settings below."
-			},
-			{
-				"Title": "Add marker",
-				"Type": "Edit button",
-				"Info": "Adds a marker to the list.",
-				"DefaultState": "Add"
-			},
-			{
-				"Title": "Delete marker",
-				"Type": "Edit button",
-				"Info": "Removes the marker picked in the list.",
-				"DefaultState": "Delete"
-			},
-			{
-				"Title": "Marker name",
-				"Type": "Editbox String",
-				"Info": "Name used in the event editor, matched ignoring letter case.",
-				"DefaultState": "marker"
-			},
-			{
-				"Title": "Marker picture",
-				"Type": "Image List",
-				"Info": "The picture, drawn unscaled with its hot spot on the marker's position. 'Set marker image' can replace it with an Active object's image while the game runs.",
-				"NumImages": 1,
-				"MaxNumImages": 1,
-				"HotSpotAndActionPoint": true,
-				"ImageSize": [
-					16,
-					16
-				],
-				"WindowTitle": "Marker picture"
-			},
-			{
-				"Title": "Marker visibility",
-				"Type": "Combo Box",
-				"Info": "When the marker is drawn. Change while the game runs with 'Set marker visibility'.",
-				"DefaultState": "When its spot is discovered",
-				"Items": [
-					"Always",
-					"When its map is discovered",
-					"When its spot is discovered",
-					"Always, kept at the edge",
-					"Hidden"
-				]
-			},
-			{
-				"Title": "Show Tiled objects",
-				"Type": "Combo Box",
-				"Info": "Show this marker on Tiled objects with the class or name below, in every map of the world (like 'Show Tiled objects as marker').",
-				"DefaultState": "No",
-				"Items": [
-					"No",
-					"By class",
-					"By name"
-				]
-			},
-			{
-				"Title": "Tiled class or name",
-				"Type": "Editbox String",
-				"Info": "The Tiled class or object name to match, ignoring letter case.",
-				"DefaultState": ""
-			},
-			{
 				"Title": "Reveal",
 				"Type": "Group",
 				"Info": "Change while the game runs with 'Set reveal mode'."
@@ -1038,6 +967,87 @@
 				"Type": "Editbox String",
 				"Info": "Map property (colour): that map's outline colour on the minimap.",
 				"DefaultState": "outline_color"
+			},
+			{
+				"Title": "Markers",
+				"Type": "Group",
+				"Info": "Named pictures drawn on the minimap. Add one per picture (\"chest\", \"chest open\", \"player\"...) and use the names in the event editor. When the next frame keeps the same world, markers already known keep their settings, and actions can change them."
+			},
+			{
+				"Title": "Marker list",
+				"Type": "Combo Box",
+				"Info": "Pick a marker to edit its settings below.",
+				"Bold": true
+			},
+			{
+				"Title": "Add marker",
+				"Type": "Edit button",
+				"Info": "Adds a marker to the list.",
+				"DefaultState": "Add"
+			},
+			{
+				"Title": "Delete marker",
+				"Type": "Edit button",
+				"Info": "Removes the marker picked in the list.",
+				"DefaultState": "Delete"
+			},
+			{
+				"Title": "Selected marker",
+				"Type": "Folder",
+				"Info": "The settings of the marker picked in the Marker list."
+			},
+			{
+				"Title": "Marker name",
+				"Type": "Editbox String",
+				"Info": "Name used in the event editor, matched ignoring letter case.",
+				"DefaultState": "marker",
+				"Bold": true
+			},
+			{
+				"Title": "Marker picture",
+				"Type": "Image List",
+				"Info": "The picture, drawn unscaled with its hot spot on the marker's position. 'Set marker image' can replace it with an Active object's image while the game runs.",
+				"NumImages": 1,
+				"MaxNumImages": 1,
+				"HotSpotAndActionPoint": true,
+				"ImageSize": [
+					16,
+					16
+				],
+				"WindowTitle": "Marker picture"
+			},
+			{
+				"Title": "Marker visibility",
+				"Type": "Combo Box",
+				"Info": "When the marker is drawn. Change while the game runs with 'Set marker visibility'.",
+				"DefaultState": "When its spot is discovered",
+				"Items": [
+					"Always",
+					"When its map is discovered",
+					"When its spot is discovered",
+					"Always, kept at the edge",
+					"Hidden"
+				]
+			},
+			{
+				"Title": "Show Tiled objects",
+				"Type": "Combo Box",
+				"Info": "Show this marker on Tiled objects with the class or name below, in every map of the world (like 'Show Tiled objects as marker').",
+				"DefaultState": "No",
+				"Items": [
+					"No",
+					"By class",
+					"By name"
+				]
+			},
+			{
+				"Title": "Tiled class or name",
+				"Type": "Editbox String",
+				"Info": "The Tiled class or object name to match, ignoring letter case.",
+				"DefaultState": ""
+			},
+			{
+				"Type": "FolderEnd"
 			}
 		],
 		"PropertySets": [

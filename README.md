@@ -42,8 +42,8 @@ blank). A new game starts with *Reveal > Reset discovered map*.
 
 ## Markers
 
-The **Markers** list in the Properties panel sets markers up without events. *Add marker* adds an entry; pick an entry in
-**Marker list** to edit it:
+The **Markers** group, at the bottom of the Properties panel, sets markers up without events. *Add marker* adds an entry; pick
+an entry in **Marker list** and edit it in the **Selected marker** folder below:
 
 | Property | Meaning |
 | --- | --- |

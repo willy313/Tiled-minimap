@@ -13,7 +13,7 @@ PROPERTIES = g.PROPS
 def label(title):   # menu text: the title with "..." where the parameters go
     return re.sub(r"%\d", "...", title.replace("%o : ", ""))
 
-KINDS = {"Editbox String": "text", "Combo Box": "list", "Checkbox": "checkbox", "Editbox Number": "number", "Color": "color", "Edit button": "button", "Image List": "images"}
+KINDS = {"Editbox String": "text", "Combo Box": "list", "Checkbox": "checkbox", "Editbox Number": "number", "Color": "color", "Edit button": "button", "Image List": "images", "Folder": "folder"}
 
 LABELS = getattr(g, "LABELS", {})   # menu names given by the table, else made from the event text
 
@@ -38,6 +38,8 @@ def spec(table):   # the editor's menu format: function names, "---", "(heading)
 
 props = []
 for p in PROPERTIES:
+    if p["Type"] == "FolderEnd":   # closes the folder above; nothing to show
+        continue
     if p["Type"] == "Group":
         props.append({"kind": "heading", "title": p["Title"], "info": p.get("Info", "")})
     else:

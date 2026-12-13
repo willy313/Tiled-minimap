@@ -1006,9 +1006,10 @@
 			{
 				"Title": "Marker picture",
 				"Type": "Image List",
-				"Info": "The picture, drawn unscaled with its hot spot on the marker's position. 'Set marker image' can replace it with an Active object's image while the game runs.",
+				"Info": "The picture, drawn unscaled with its hot spot on the marker's position. Leave it empty for a map pin. 'Set marker image' can replace it with an Active object's image while the game runs.",
 				"NumImages": 1,
-				"MaxNumImages": 1,
+				"MaxNumImages": 2,
+				"FixedNumOfImages": true,
 				"HotSpotAndActionPoint": true,
 				"ImageSize": [
 					16,

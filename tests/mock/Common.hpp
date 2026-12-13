@@ -72,7 +72,8 @@ namespace DarkEdif {
 			px.at((size_t)p.y * w + p.x) = c;
 		}
 		// Real: cSurface::Stretch. The mock stretches a 1x1 source and copies same-size rectangles; Blend mixes with coef/128 of
-		// the destination (guess, matches DarkEdif's 0..128 range); transparent copies skip pixels equal to 0 (the mock's "no pixel").
+		// the destination (guess, matches DarkEdif's 0..128 range); transparent copies skip pixels equal to 0 (the mock's "no pixel")
+		// and magenta (DarkEdif's transparent colour for surfaces without alpha).
 		bool CopySection(Rect s, Surface& d, Rect dr, bool transparent, BlitOptions, BlitOperation op, std::uint8_t coef) const {
 			const int sw = s.right - s.left, sh = s.bottom - s.top, dw = dr.right - dr.left, dh = dr.bottom - dr.top;
 			if (dr.left < 0 || dr.top < 0 || dr.right > d.w || dr.bottom > d.h || dw <= 0 || dh <= 0) { throw std::runtime_error("mock: dest rect outside the surface"); }
@@ -81,7 +82,7 @@ namespace DarkEdif {
 			for (int y = 0; y < dh; ++y) {
 				for (int x = 0; x < dw; ++x) {
 					const std::uint32_t c = sw == 1 && sh == 1 ? px[(size_t)s.top * w + s.left] : px[(size_t)(s.top + y) * w + s.left + x];
-					if (transparent && c == 0) { continue; }
+					if (transparent && (c == 0 || c == ColorRGB(255, 0, 255))) { continue; }
 					std::uint32_t& t = d.px[(size_t)(dr.top + y) * d.w + dr.left + x];
 					if (op == BlitOperation::Blend) {
 						std::uint32_t out = 0xFF000000u;

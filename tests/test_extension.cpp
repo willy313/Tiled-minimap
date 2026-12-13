@@ -220,7 +220,10 @@ static void testFrameMap() {
 	clearFrame();
 	ext.Display();
 	const std::uint32_t fill = fusion(0x4070B0);
-	CHECK(at(ext.MinimapXOf(44), ext.MinimapYOf(44)) == fill);
+	const std::uint32_t pin = DarkEdif::ColorRGB(174, 41, 41);
+	const int pinX = ext.MinimapXOf(44), pinY = ext.MinimapYOf(44);
+	CHECK(at(pinX, pinY) == pin && at(pinX, pinY - 15) == pin && at(pinX, pinY - 11) == fill && at(pinX + 8, pinY) == fill);   // no picture: the map pin, tip on the player
+	CHECK(at(pinX - 1, pinY - 14) != fusion(0xFF00FF));   // the pin's background is transparent
 	CHECK(at(ext.MinimapXOf(124), ext.MinimapYOf(44)) == 0);   // behind the closed door
 	int outside = 0;
 	for (int y = 0; y < 240; ++y) { for (int x = 0; x < 320; ++x) { if ((x < 10 || y < 20 || x >= 210 || y >= 120) && at(x, y)) { ++outside; } } }
@@ -259,7 +262,7 @@ static void testFrameMap() {
 	const int cx = ext.MinimapXOf(68), cy = ext.MinimapYOf(20);
 	clearFrame();
 	ext.Display();
-	CHECK(at(cx, cy) == fill);   // "Open" has no picture: only the map
+	CHECK(at(cx, cy) == pin);   // "Open" has no picture: the map pin
 	ext.SetTiledObjectMarker(9, _T("Chest open"), _T("a"));
 	clearFrame();
 	ext.Display();

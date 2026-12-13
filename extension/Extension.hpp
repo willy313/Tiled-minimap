@@ -57,6 +57,7 @@ public:
 		minimap::Markers markers;       // which Tiled objects show which marker, marker visibilities
 		struct Picture { std::unique_ptr<DarkEdif::Surface> surf; int hotX = 0, hotY = 0; };
 		std::map<std::string, Picture> pictures;   // by lower-case marker name
+		Picture defaultPicture;                    // the map pin, for markers without a picture of their own
 		std::set<std::string> knownMarkers;        // set up from an object's Markers list already (lower case)
 		std::set<int> reportedMapErrors;
 	};
@@ -119,6 +120,7 @@ public:
 	void TiledNamesChanged();
 	void ReadMarkerProperties(const EDITDATA* edPtr);   // the Markers list of the Properties panel
 	bool SetPicture(const std::string& marker, std::uint16_t imageId, int hotX, int hotY);   // hotX < 0: the image's own hot spot
+	const Session::Picture& DefaultPicture();
 	int MapOriginX();                            // frame position of the minimap's top-left corner
 	int MapOriginY();
 	const TCHAR* Text(const std::string& utf8);  // copies a string for an expression result

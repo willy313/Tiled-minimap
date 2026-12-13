@@ -33,7 +33,7 @@ blank). A new game starts with *Reveal > Reset discovered map*.
 - A **map** is one Tiled map of the world. The **current map** is the one this Fusion frame shows: game positions (of the player,
   of *Center view on*, of the position expressions and conditions) are inside it, or world positions when it is the whole world.
 - The **minimap** is what this object draws.
-- A **marker** is a named picture. Markers show Tiled objects (*Show Tiled objects as marker* picks them by class or name, in every
+- A **marker** is a named picture (a map pin until it is given one). Markers show Tiled objects (*Show Tiled objects as marker* picks them by class or name, in every
   map), Fusion objects (*Show marker at Fusion object*, one marker per instance, following it) and the player.
 - *Set Tiled object marker* gives one Tiled object another marker: a chest shown as `chest closed` becomes `chest open`, and a blank
   name hides it. `TiledObjectMarker$(` gives the marker an object shows.
@@ -48,7 +48,7 @@ an entry in **Marker list** and edit it in the **Selected marker** folder below:
 | Property | Meaning |
 | --- | --- |
 | Marker name | The name used in the event editor (matched ignoring letter case) |
-| Marker picture | The picture, drawn unscaled with its hot spot on the marker's position |
+| Marker picture | The picture, drawn unscaled with its hot spot on the marker's position. Empty: a map pin |
 | Marker visibility | Always, when its map is discovered, when its spot is discovered (the default), always and kept at the edge of the minimap, or hidden |
 | Show Tiled objects | *By class* or *By name*: Tiled objects with the class or name below show this marker, in every map |
 | Tiled class or name | The class or object name to match |

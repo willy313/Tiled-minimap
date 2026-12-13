@@ -195,7 +195,8 @@ void Extension::ReadMarkerProperties(const EDITDATA* edPtr)
 // Copies an image of Fusion's image bank as the marker's picture, as a GPU texture when the display mode has them.
 bool Extension::SetPicture(const std::string& marker, std::uint16_t imageId, int hotX, int hotY)
 {
-	std::unique_ptr<DarkEdif::Surface> surf = DarkEdif::Surface::CreateFromImageBankID(rhPtr, imageId, false, false);
+	// A software bitmap: copying the image into a GPU texture sometimes left the texture with garbage in it
+	std::unique_ptr<DarkEdif::Surface> surf = DarkEdif::Surface::CreateFromImageBankID(rhPtr, imageId, true, false);
 	if (!surf || surf->GetWidth() == 0)
 		return false;
 	const int w = (int)surf->GetWidth(), h = (int)surf->GetHeight();
@@ -213,6 +214,45 @@ bool Extension::SetPicture(const std::string& marker, std::uint16_t imageId, int
 	pic.hotY = std::clamp(hotY, 0, h);
 	pic.surf = std::move(surf);
 	return true;
+}
+
+// The picture of markers that have none of their own: a map pin, its tip on the marker's position
+const Extension::Session::Picture& Extension::DefaultPicture()
+{
+	Session::Picture& pic = session->defaultPicture;
+	if (pic.surf)
+		return pic;
+	static const char* const rows[] = {
+		".....mmmmmm.....",
+		"....mmllllmm....",
+		"...mmmmmmmmmm...",
+		"...mmmmmmmmmm...",
+		"..mmm......mmm..",
+		"..mmm......mmm..",
+		"..mmm......mmm..",
+		"..mmmd....dmmm..",
+		"...mmm....mmm...",
+		"....mmddddmm....",
+		"....mmmmmmmm....",
+		".....mmmmmm.....",
+		".....mmmmmm.....",
+		"......mmmm......",
+		"......mmmm......",
+		".......mm.......",
+	};
+	// No alpha channel: '.' pixels get the surface's transparent colour (magenta), skipped by transparent blits
+	pic.surf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, 16, 16, false);
+	for (int y = 0; y < 16; ++y)
+		for (int x = 0; x < 16; ++x)
+		{
+			const char c = rows[y][x];
+			const std::uint32_t color = c == 'm' ? DarkEdif::ColorRGB(174, 41, 41) : c == 'l' ? DarkEdif::ColorRGB(203, 59, 59)
+				: c == 'd' ? DarkEdif::ColorRGB(136, 25, 25) : DarkEdif::ColorRGB(255, 0, 255);
+			pic.surf->SetPixel(DarkEdif::Point(x, y), color, false);
+		}
+	pic.hotX = 8;
+	pic.hotY = 15;
+	return pic;
 }
 
 // A world was loaded, or this object found the one of an earlier frame: find the current map again and show everything.
@@ -429,10 +469,10 @@ void Extension::FillRect(DarkEdif::Surface& frame, int x, int y, int w, int h, s
 
 void Extension::DrawMarker(DarkEdif::Surface& frame, const minimap::MarkerToDraw& marker, int left, int top)
 {
-	auto it = session->pictures.find(marker.marker);
-	if (it == session->pictures.end() || !it->second.surf)
+	const auto it = session->pictures.find(marker.marker);
+	const Session::Picture& pic = it != session->pictures.end() && it->second.surf ? it->second : DefaultPicture();
+	if (!pic.surf)
 		return;
-	const Session::Picture& pic = it->second;
 	DarkEdif::Surface& img = *pic.surf;
 	const int w = (int)img.GetWidth(), h = (int)img.GetHeight();
 	int cx = (int)std::floor(marker.x), cy = (int)std::floor(marker.y);

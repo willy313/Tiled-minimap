@@ -3,8 +3,8 @@ Same table format as extension/gen_ext_json.py, plus menu names (LABELS) and men
 tools/menu_editor/build.py can show it in the menu editor.
 
 Words: a "map" is one Tiled map of the world (one room); the "minimap" is what this object draws. A "marker" is a picture
-with a name. Every Tiled object whose class has a marker picture is shown with it; its "state" (from a Tiled property,
-changed by the game) can pick another picture. Fusion (Active) objects can show markers too."""
+with a name. 'Show Tiled objects as marker' picks Tiled objects by class or name; a
+Tiled object's "state" (from a Tiled property, changed by the game) can pick another picture. Fusion (Active) objects can show markers too."""
 I, F, T, OBJ = "Integer", "Float", "Text", "Object"
 MAP = (T, "Map name (the Tiled map's file name, with or without folder and extension)")
 XY_INFO = "(inside the current map, or in the world; see the 'Fusion coordinates' property)"
@@ -20,10 +20,12 @@ act("World", "LoadWorld", "Load world file", "Load world file %0", (T, "Path to 
 act("World", "SetCurrentMap", "Set current map", "Set current map to %0", (T, "Map name (only needed when the 'Current map' property is 'Set by action', or to override the frame name)"))
 
 act("Markers", "SetMarkerImage", "Set marker image", "Set marker %0, state %1, image from %2",
-    (T, "Marker name: a Tiled object class (e.g. chest), or any name for Fusion objects (e.g. enemy)"),
+    (T, "Marker name (e.g. chest)"),
     (T, "State (blank = the normal picture, used for any state without its own picture)"), (OBJ, "Active object: its current image and hot spot are copied"))
 act("Markers", "SetMarkerVisibility", "Set marker visibility", "Set visibility of marker %0 to %1", (T, "Marker name"),
     (I, "0 = always, 1 = when its map is discovered, 2 = when its spot is discovered (default)"))
+act("Markers", "ShowTiledObjects", "Show Tiled objects as marker", "Show Tiled objects whose %0 is %1 as marker %2",
+    (I, "Match by: 0 = class, 1 = name"), (T, "Class or name to match (e.g. chest), in every map of the world"), (T, "Marker name (its picture comes from 'Set marker image')"))
 act("Markers", "SetTiledObjectState", "Set Tiled object state", "Set state of Tiled object %0 in map %2 to %1", (I, "Tiled object ID (e.g. from an alterable value, or TiledObjectAt)"),
     (T, "State (e.g. open); doors with state \"open\" let sight through"), (T, "Map name (blank = the current map)"))
 act("Markers", "SetPlayerObject", "Set player object", "Set player object to %0", (OBJ, "Active object: its position drives the reveal, every frame; shown with marker \"player\""))
@@ -74,7 +76,7 @@ MENUS = {
         {"sub": "World", "items": ["LoadWorld", "SetCurrentMap"]},
         {"sub": "Markers", "items": [
             "(Marker pictures)", "SetMarkerImage", "SetMarkerVisibility", "---",
-            "(Tiled objects: shown by their class)", "SetTiledObjectState", "---",
+            "(Tiled objects)", "ShowTiledObjects", "SetTiledObjectState", "---",
             "(Fusion objects)", "SetPlayerObject", "ShowMarkerAtObject", "RemoveMarkerAtObject"]},
         {"sub": "Reveal", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetMap"]},
         {"sub": "View", "items": ["SetZoom", "ZoomBy", "PanBy", "---", "CenterOn", "FollowPlayer", "FitWorld", "---", "SetMinimapSize"]},

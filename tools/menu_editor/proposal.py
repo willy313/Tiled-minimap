@@ -4,7 +4,7 @@ tools/menu_editor/build.py can show it in the menu editor.
 
 Words: a "map" is one Tiled map of the world (one room); the "minimap" is what this object draws. A "marker" is a picture
 with a name. 'Show Tiled objects as marker' picks Tiled objects by class or name; a
-Tiled object's "state" (from a Tiled property, changed by the game) can pick another picture. Fusion (Active) objects can show markers too."""
+Tiled object's "state" (blank at the start, changed by the game) can pick another picture. Fusion (Active) objects can show markers too."""
 I, F, T, OBJ = "Integer", "Float", "Text", "Object"
 MAP = (T, "Map name (the Tiled map's file name, with or without folder and extension)")
 XY_INFO = "(inside the current map, or in the world; see the 'Fusion coordinates' property)"
@@ -39,7 +39,7 @@ act("Reveal", "RevealSection", "Reveal section", "Reveal section %0", (T, "Secti
 act("Reveal", "RevealAll", "Reveal whole world", "Reveal whole world")
 act("Reveal", "ResetMap", "Reset discovered map", "Reset discovered map")
 act("Reveal", "SetRevealMode", "Set reveal mode", "Set reveal mode to %0", (I, "0 = as visited, 1 = sight, 2 = by action only (overrides the property)"))
-act("Reveal", "SetTiledObjectSolid", "Set Tiled object solid", "Set Tiled object %0 in map %2 solid: %1", (I, "Tiled object ID (an object marked with the solid object property, e.g. a door)"),
+act("Tiled properties", "SetTiledObjectSolid", "Set Tiled object solid", "Set Tiled object %0 in map %2 solid: %1", (I, "Tiled object ID (an object marked with the solid object property, e.g. a door)"),
     (I, "1 = solid (blocks sight, drawn as wall), 0 = open (sight passes, drawn as open space)"), (T, "Map name (blank = the current map)"))
 
 act("Style", "SetShowWalls", "Set show walls", "Set show walls to %0", (I, "1 = draw walls (collision layers and solid objects), 0 = plain blocks (overrides the property)"))
@@ -55,7 +55,6 @@ act("Tiled properties", "SetSolidObjectProperty", "Set solid object property", "
 act("Tiled properties", "SetSectionProperty", "Set section property", "Set section property to %0", (T, "Map property name (string) (overrides the property)"))
 act("Tiled properties", "SetFillColourProperty", "Set fill colour property", "Set fill colour property to %0", (T, "Map property name (colour) (overrides the property)"))
 act("Tiled properties", "SetOutlineColourProperty", "Set outline colour property", "Set outline colour property to %0", (T, "Map property name (colour) (overrides the property)"))
-act("Tiled properties", "SetStateProperty", "Set state property", "Set state property to %0", (T, "Object property name (string) (overrides the property)"))
 
 act("View", "SetZoom", "Set zoom", "Set zoom to %0", (F, "Minimap pixels per world pixel (e.g. 0.1)"))
 act("View", "ZoomBy", "Zoom by", "Zoom by %0", (F, "Factor (2 = twice as big, 0.5 = half)"))
@@ -98,9 +97,9 @@ MENUS = {
             "(Marker pictures)", "SetMarkerImage", "SetMarkerVisibility", "---",
             "(Tiled objects)", "ShowTiledObjects", "SetTiledObjectState", "---",
             "(Fusion objects)", "SetPlayerObject", "ShowMarkerAtObject", "RemoveMarkerAtObject"]},
-        {"sub": "Reveal", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetMap", "---", "SetRevealMode", "SetTiledObjectSolid"]},
+        {"sub": "Reveal", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetMap", "---", "SetRevealMode"]},
         {"sub": "Style", "items": ["SetShowWalls", "SetBlockSize", "---", "SetColors", "SetOutlineWidth", "SetKnownOpacity", "---", "SetBackground"]},
-        {"sub": "Tiled properties", "items": ["SetCollisionLayers", "SetSolidObjectProperty", "---", "SetSectionProperty", "SetFillColourProperty", "SetOutlineColourProperty", "---", "SetStateProperty"]},
+        {"sub": "Tiled properties", "items": ["SetCollisionLayers", "SetSolidObjectProperty", "SetTiledObjectSolid", "---", "SetSectionProperty", "SetFillColourProperty", "SetOutlineColourProperty"]},
         {"sub": "View", "items": ["SetZoom", "ZoomBy", "PanBy", "---", "CenterOn", "FollowPlayer", "FitWorld", "---", "SetMinimapSize"]},
         {"sub": "Save", "items": ["SaveToFile", "LoadFromFile", "---", "LoadState"]},
     ],
@@ -134,9 +133,8 @@ PROPS = [
     prop("Background opacity (%)", "Editbox Number", "0 = no background, 100 = solid."),
     group("Tiled properties", "Names in your Tiled project. Matched ignoring letter case; blank switches the feature off. The actions of the same name in the Tiled properties submenu change them while the game runs."),
     prop("Collision layers", "Editbox String", "Tile layer names, separated by commas: their non-empty tiles are walls that never change."),
-    prop("Solid object property", "Editbox String", "Object property (bool): objects where it is true are walls. Use objects for walls that can change, like doors ('Set Tiled object solid'); static walls can stay in the collision layers."),
+    prop("Solid object property", "Editbox String", "Object property (bool): objects where it is true are walls. Use objects for walls that can change, like doors ('Set Tiled object solid', in the Tiled properties submenu); static walls can stay in the collision layers."),
     prop("Section property", "Editbox String", "Map property (string) grouping maps, for 'Reveal section' and its condition."),
     prop("Fill colour property", "Editbox String", "Map property (colour): that map's fill colour on the minimap."),
     prop("Outline colour property", "Editbox String", "Map property (colour): that map's outline colour on the minimap."),
-    prop("State property", "Editbox String", "Object property (string): the object's starting state (e.g. open), which picks its marker picture. Only affects markers, not walls or sight."),
 ]

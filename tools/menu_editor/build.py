@@ -22,8 +22,11 @@ KINDS = {"Editbox String": "text", "Combo Box": "list", "Checkbox": "checkbox", 
 
 
 
+LABELS = getattr(g, "LABELS", {})   # menu names given by the table, else made from the event text
+
+
 def entry(fn, title, params, menu, **extra):
-    return {"fn": fn, "label": label(title), "title": title, "params": [list(p) for p in params], "group": menu, **extra}
+    return {"fn": fn, "label": LABELS.get(fn) or label(title), "title": title, "params": [list(p) for p in params], "group": menu, **extra}
 
 
 def spec(table):   # the editor's menu format: function names, "---", "(heading)" and {"sub": name, "items": [...]}
@@ -51,7 +54,7 @@ data = {
     "actions": [entry(fn, t, ps, m) for m, fn, t, ps in g.ACT],
     "conditions": [entry(fn, t, ps, m, trigger=trig) for m, fn, t, ps, trig in g.CON],
     "expressions": [entry(fn, t, ps, m, ret=r) for m, fn, t, r, ps in g.EXP],
-    "menus": {"actions": spec(g.ACT), "conditions": spec(g.CON), "expressions": spec(g.EXP)},
+    "menus": getattr(g, "MENUS", None) or {"actions": spec(g.ACT), "conditions": spec(g.CON), "expressions": spec(g.EXP)},
     "hidden": {"actions": []},
     "props": props,
 }

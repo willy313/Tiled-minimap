@@ -39,13 +39,11 @@ act("Reveal", "ResetMap", "Reset discovered map", "Reset discovered map")
 act("Reveal", "SetDoorOpen", "Set door open", "Set door %0 in map %2 open: %1", (I, "Tiled object ID of the door (an object with the door property)"),
     (I, "1 = open (sight passes, sight mode), 0 = closed"), (T, "Map name (blank = the current map)"))
 
-act("Style", "SetColors", "Set colours", "Set colours for %0 places: fill %1, outline %2", (I, "0 = visited (seen by the player), 1 = known (revealed by an action)"), (I, "Fill colour"), (I, "Outline colour"))
-act("Style", "SetColorsFromProperty", "Use map property for colour", "Use map property %0 as the %1 colour", (T, "Map property name in Tiled (a colour, e.g. area_color; blank = stop using it)"),
-    (I, "0 = fill, 1 = outline"))
-act("Style", "SetSectionColors", "Set section colours", "Set colours of section %0: fill %1, outline %2", (T, "Section name"), (I, "Fill colour"), (I, "Outline colour"))
-act("Style", "SetMapColors", "Set map colours", "Set colours of map %0: fill %1, outline %2", MAP, (I, "Fill colour"), (I, "Outline colour"))
-act("Style", "SetMapShape", "Set map shape", "Set map shape to %0, detail %1", (I, "0 = simple cells, 1 = collision shape"), (I, "Collision shape: tiles per dot, each way (1 = full detail)"))
-act("Style", "SetFill", "Set fill and outline", "Set filled %0, outline width %1", (I, "1 = filled, 0 = outlines only"), (I, "Outline width in screen pixels (0 = no outline)"))
+act("Style", "SetColors", "Set colours", "Set colours of %0 %1: fill %2, outline %3", (I, "Where: 0 = everywhere, 1 = section, 2 = map"),
+    (T, "Section or map name (ignored for everywhere)"), (I, "Fill colour (-1 = no fill)"), (I, "Outline colour (-1 = no outline)"))
+act("Style", "SetWallsAndBlocks", "Set walls and blocks", "Set show walls %0, block size %1 tiles", (I, "1 = draw walls (from the collision layers and solid objects), 0 = don't"),
+    (I, "Block size in tiles, each way (1 = full detail, 0 = the Fusion window size)"))
+act("Style", "SetOutlineWidth", "Set outline width", "Set outline width to %0", (I, "Outline width in screen pixels"))
 act("Style", "SetBackground", "Set background", "Set background colour to %0, opacity %1", (I, "Colour"), (I, "Opacity 0 to 100 (0 = no background)"))
 
 act("View", "SetZoom", "Set zoom", "Set zoom to %0", (F, "Minimap pixels per world pixel (e.g. 0.1)"))
@@ -90,9 +88,7 @@ MENUS = {
             "(Tiled objects)", "ShowTiledObjects", "SetTiledObjectState", "---",
             "(Fusion objects)", "SetPlayerObject", "ShowMarkerAtObject", "RemoveMarkerAtObject"]},
         {"sub": "Reveal", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetMap", "---", "SetDoorOpen"]},
-        {"sub": "Style", "items": [
-            "(Colours)", "SetColors", "SetColorsFromProperty", "SetSectionColors", "SetMapColors", "---",
-            "(Shape)", "SetMapShape", "SetFill", "---", "SetBackground"]},
+        {"sub": "Style", "items": ["SetColors", "SetWallsAndBlocks", "SetOutlineWidth", "SetBackground"]},
         {"sub": "View", "items": ["SetZoom", "ZoomBy", "PanBy", "---", "CenterOn", "FollowPlayer", "FitWorld", "---", "SetMinimapSize"]},
         {"sub": "Save", "items": ["SaveToFile", "LoadFromFile", "---", "LoadState"]},
     ],
@@ -114,23 +110,21 @@ PROPS = [
     prop("Current map", "Combo Box", "Frame name: the Tiled map with the same name as the Fusion frame (frame \"map1\" = map1.tmx). Set by action: use 'Set current map'. Not used with world coordinates."),
     prop("Keep between frames", "Checkbox", "On (default): the world, marker pictures, discovered map and object states stay in memory when the frame changes, as long as the next frame's minimap uses the same world file. Off: every frame starts fresh."),
     prop("Reveal mode", "Combo Box", "As visited: everything inside the Fusion window appears. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything."),
-    group("Look", "Start values; the Style actions change them while the game runs. Colours: a map's own colour (Set map colours, or its map property) wins over its section's, which wins over these. Known places use a dimmed version."),
-    prop("Map shape", "Combo Box", "Simple cells: each map is drawn as blocks of the cell size. Collision shape: maps are drawn from their walls."),
-    prop("Shape detail (tiles per dot)", "Editbox Number", "Collision shape only: how many tiles, each way, make one dot of the minimap (1 = full detail)."),
-    prop("Cell width", "Editbox Number", "Simple cells only: cell width in pixels (0 = Fusion window width)."),
-    prop("Cell height", "Editbox Number", "Simple cells only: cell height in pixels (0 = Fusion window height)."),
-    prop("Filled", "Checkbox", "Fill the discovered areas; otherwise only their outlines are drawn."),
+    group("Look", "Start values; the Style actions change them while the game runs."),
+    prop("Show walls", "Checkbox", "On: walls (collision layers and solid objects) are drawn, so rooms show their shape. Off: discovered areas are drawn as plain blocks."),
+    prop("Block size (tiles)", "Editbox Number", "Size of one block of the minimap, in tiles each way. 1 = full detail; 0 = the Fusion window size (screen-sized blocks)."),
+    prop("Fill colour", "Color", "Fill of discovered places, unless a section or map has its own (Set colours, or the fill colour property)."),
+    prop("Outline colour", "Color", "Outline of discovered places, unless a section or map has its own."),
     prop("Outline width", "Editbox Number", "Outline width in screen pixels (0 = no outline)."),
-    prop("Visited fill colour", "Color", "Fill of places the player has seen."),
-    prop("Visited outline colour", "Color", "Outline of places the player has seen."),
-    prop("Known fill colour", "Color", "Fill of places revealed by an action but not seen yet."),
-    prop("Known outline colour", "Color", "Outline of places revealed by an action but not seen yet."),
+    prop("Known opacity (%)", "Editbox Number", "Places revealed by an action but not seen yet use the same colours at this opacity (100 = no difference)."),
     prop("Background colour", "Color", "Drawn behind the minimap."),
     prop("Background opacity (%)", "Editbox Number", "0 = no background, 100 = solid."),
     group("Tiled names", "Names in your Tiled project. Matched ignoring letter case; blank switches the feature off."),
     prop("Collision layers", "Editbox String", "Tile layer names, separated by commas: their non-empty tiles are walls."),
     prop("Solid object property", "Editbox String", "Bool object property: objects where it is true are walls."),
     prop("Section property", "Editbox String", "Map property (string) grouping maps, for 'Reveal section' and its condition."),
+    prop("Fill colour property", "Editbox String", "Map property (colour): that map's fill colour on the minimap."),
+    prop("Outline colour property", "Editbox String", "Map property (colour): that map's outline colour on the minimap."),
     prop("Secret map property", "Editbox String", "Map property (bool): the map is not drawn until revealed by an action."),
     prop("State property", "Editbox String", "Object property (string): the object's starting state (e.g. open), which picks its marker picture. Only affects markers, not sight."),
     prop("Door property", "Editbox String", "Object property (bool): the object stops sight in sight mode while closed; open it with 'Set door open'. Only affects sight, not markers."),

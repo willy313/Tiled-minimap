@@ -109,5 +109,6 @@ small DarkEdif mock (`tests/mock/`), checks every C++ signature against `DarkExt
 ## Menu editor
 
 `tools/menu_editor/Menu_editor.html` shows the extension's action, condition and expression menus and its properties as Fusion
-draws them. Move and rename entries, write notes, then copy the list of changes. Rebuild it after changing the tables in
-`extension/gen_ext_json.py` with `python3 tools/menu_editor/build.py`.
+draws them. Move and rename entries, write notes, then copy the list of changes. It currently shows the proposed simpler layout in
+`tools/menu_editor/proposal.py` (not built into the extension yet): `python3 tools/menu_editor/build.py` rebuilds it, and
+`python3 tools/menu_editor/build.py current` builds it from the extension's own tables in `extension/gen_ext_json.py` instead.

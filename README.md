@@ -104,7 +104,7 @@ groups are found. Tilesets and their images are only read for the *Show Tiled la
 - **Map background**: discovered places are filled with the **Fill colour** at the **Fill opacity**. With **Show Tiled layers
   as map background** checked, the map's own tile and image layers are drawn over the fill, one dot per tile position in the
   average colour of what Tiled draws there (see-through pixels count less, so a tile that is half empty is half see-through,
-  and shows the fill), walls included. Fill opacity 0 shows the tiles only. **Map background layers** names the layers to use
+  and shows the fill), walls included. The fill itself stays inside the walls. Fill opacity 0 shows the tiles only. **Map background layers** names the layers to use
   (comma-separated, drawn in the map's order); blank uses every visible tile and image layer. *Set map background* changes
   both while the game runs, *Set opacity* the fill and outline opacity.
   - Tiles from a tileset image or a collection of images (including a part of an image) work. A tile bigger than the map's

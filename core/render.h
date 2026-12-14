@@ -72,7 +72,7 @@ public:
 	void clear() { cache_.clear(); }
 
 private:
-	enum Side : uint8_t { Fill, Top, Bottom, Left, Right };
+	enum Side : uint8_t { Fill, Tiles, Top, Bottom, Left, Right };   // Fill: the fill colour; Tiles: the tiles' colours
 	struct Piece {
 		int x0, y0, x1, y1;           // block units; edges are lines (x0 == x1 or y0 == y1)
 		Side side;

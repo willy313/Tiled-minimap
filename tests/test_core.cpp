@@ -526,6 +526,14 @@ static void testTileColors() {
 	renderer.build(w, style, view, rects);
 	r = top(rects, 4, 4);   // tile (0,0): now a wall
 	CHECK(r && r->room == 0 && tileColorAt(w.rooms[0], *r, view.zoom, 4, 4) == 0xFFFF0000u);
+	// ...but the fill colour stays inside: no fill rectangle on the wall, one on the open tile (1,1)
+	bool fillOnWall = false, fillOnOpen = false;
+	for (const DrawRect& d : rects) {
+		if (d.room >= 0 || d.color != (uint32_t)style.everywhere.fill) { continue; }
+		fillOnWall |= d.x <= 4 && d.y <= 4 && d.x + d.w > 4 && d.y + d.h > 4;
+		fillOnOpen |= d.x <= 12 && d.y <= 12 && d.x + d.w > 12 && d.y + d.h > 12;
+	}
+	CHECK(!fillOnWall && fillOnOpen);
 	style.tileBackground = false;
 	renderer.build(w, style, view, rects);
 	r = top(rects, 4, 4);

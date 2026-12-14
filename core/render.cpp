@@ -36,7 +36,7 @@ void Renderer::buildShape(World& world, int room, const Style& style, bool tiles
 
 	// What each block shows: 0 = nothing, else its state (Known / Visited). With walls shown, "wall" blocks are mostly solid
 	// and are left out.
-	// `fill`: what each block is filled with: the same, but with tile colours walls are filled too (with their tiles).
+	// `fill`: where the tiles' colours are drawn: the same, but walls too (with their tiles). The fill colour stays inside.
 	std::vector<uint8_t> code((size_t)cols * rows, 0), wall((size_t)cols * rows, 0), fill((size_t)cols * rows, 0);
 	// Walls need blocks of tiles: a screen-sized block is almost never mostly wall, so a lone block or two became a "wall"
 	const bool walls = style.showWalls && style.blockTiles > 0;
@@ -63,10 +63,11 @@ void Renderer::buildShape(World& world, int room, const Style& style, bool tiles
 	}
 	const auto codeAt = [&](int x, int y) { return code[(size_t)y * cols + x]; };
 
-	// Fills: greedy merge of equal blocks into rectangles
-	{
-		const auto fillAt = [&](int x, int y) { return fill[(size_t)y * cols + x]; };
-		std::vector<uint8_t> used(code.size(), 0);
+	// Fills: greedy merge of equal blocks into rectangles. The fill colour covers the open blocks; the tiles' colours (drawn
+	// over it) also cover the walls.
+	const auto merge = [&](const std::vector<uint8_t>& grid, Side side) {
+		const auto fillAt = [&](int x, int y) { return grid[(size_t)y * cols + x]; };
+		std::vector<uint8_t> used(grid.size(), 0);
 		for (int y = 0; y < rows; ++y) {
 			for (int x = 0; x < cols; ++x) {
 				const uint8_t c = fillAt(x, y);
@@ -79,10 +80,12 @@ void Renderer::buildShape(World& world, int room, const Style& style, bool tiles
 					if (grow) { ++h; }
 				}
 				for (int j = 0; j < h; ++j) { std::fill_n(used.begin() + (size_t)(y + j) * cols + x, w, (uint8_t)1); }
-				shape.pieces.push_back({ x, y, x + w, y + h, Fill, c });
+				shape.pieces.push_back({ x, y, x + w, y + h, side, c });
 			}
 		}
-	}
+	};
+	merge(code, Fill);
+	if (tiles) { merge(fill, Tiles); }
 
 	// Outlines. Plain blocks: around what was discovered, map border included. Walls shown: where open space meets a wall.
 	const auto edgeTo = [&](int x, int y) {
@@ -169,9 +172,10 @@ void Renderer::build(World& world, const Style& style, const View& view, std::ve
 			const int lineOp = scaled(op, style.outlineOpacity);
 			switch (p.side) {
 			case Fill:
-				// The fill, then the tiles' colours over it (see-through tiles show the fill)
 				add(out, X(p.x0), Y(p.y0), X(p.x1), Y(p.y1), c.fill, scaled(op, style.fillOpacity));
-				if (tiles && add(out, X(p.x0), Y(p.y0), X(p.x1), Y(p.y1), 0, op)) {
+				break;
+			case Tiles:   // over the fill (pieces come after the fills): see-through tiles show it
+				if (add(out, X(p.x0), Y(p.y0), X(p.x1), Y(p.y1), 0, op)) {
 					out.back().room = (int)i;
 					out.back().mapX = view.toScreenX(r.x);
 					out.back().mapY = view.toScreenY(r.y);

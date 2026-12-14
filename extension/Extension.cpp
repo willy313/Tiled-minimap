@@ -1,6 +1,7 @@
 #include "Common.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <fstream>
 #include <sstream>
 
@@ -84,15 +85,15 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	// Style and reveal mode: this object's own
 	const std::string reveal = str(PropId::RevealMode);
 	explorer.mode = reveal == "Sight" ? minimap::RevealMode::Sight : reveal == "By action only" ? minimap::RevealMode::ActionOnly : minimap::RevealMode::AsVisited;
-	style.showWalls = props.IsPropChecked(PropId::ShowWalls);
-	blockTiles = std::max(0, num(PropId::BlockSizeTiles));
+	const std::string detail = str(PropId::MapDetail);
+	style.showWalls = detail != "Tiles without walls" && detail != "Screens";
+	blockTiles = detail == "Screens" ? 0 : 1;
 	style.everywhere = minimap::Colors{ rgb(num(PropId::FillColour)), rgb(num(PropId::OutlineColour)) };
 	style.outlineWidth = std::max(0, num(PropId::OutlineWidth));
 	style.knownOpacity = std::clamp(num(PropId::KnownOpacity), 0, 100);
 	background = (std::uint32_t)rgb(num(PropId::BackgroundColour));
 	backgroundOpacity = std::clamp(num(PropId::BackgroundOpacity), 0, 100);
-	const std::string mode = str(PropId::CurrentMap);
-	mapMode = mode == "Set by action" ? MapMode::ByAction : mode == "Whole world" ? MapMode::WholeWorld : MapMode::FrameName;
+	mapMode = MapMode::FrameName;   // until 'Set current map'
 	startNames.collisionLayers = str(PropId::SolidTiledLayers);
 	startNames.solidObject = str(PropId::SolidTiledObjectProperty);
 	startNames.section = str(PropId::SectionProperty);
@@ -189,6 +190,28 @@ void Extension::ReadMarkerProperties(const EDITDATA* edPtr)
 	}
 }
 
+#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
+// Drawn into Fusion's frame, a software surface is only transparent where its alpha channel says so: a transparent colour
+// is ignored (the magenta around pins was drawn), and so is the blend of a blit. So every surface drawn with see-through
+// parts gets an alpha channel; `alphaOf(x, y)` gives each pixel's alpha (0 = transparent, 255 = opaque).
+template <class AlphaOf>
+static void WriteAlpha(cSurface& s, AlphaOf alphaOf)
+{
+	const int w = s.GetWidth(), h = s.GetHeight();
+	std::vector<std::uint8_t> values((std::size_t)w * h);
+	for (int y = 0; y < h; ++y)
+		for (int x = 0; x < w; ++x)
+			values[(std::size_t)y * w + x] = alphaOf(x, y);
+	LPBYTE a = s.LockAlpha();
+	if (!a)
+		return;
+	const int pitch = s.GetAlphaPitch();   // negative when the rows are stored bottom-up
+	for (int y = 0; y < h; ++y)
+		std::memcpy(a + (std::ptrdiff_t)y * pitch, &values[(std::size_t)y * w], w);
+	s.UnlockAlpha();
+}
+#endif
+
 // Copies an image of Fusion's image bank as the marker's picture, as a GPU texture when the display mode has them.
 bool Extension::SetPicture(const std::string& marker, std::uint16_t imageId, int hotX, int hotY)
 {
@@ -203,11 +226,20 @@ bool Extension::SetPicture(const std::string& marker, std::uint16_t imageId, int
 	const bool alpha = locked.HasAlpha() != FALSE;
 	if (locked.GetWidth() > 0 && locked.GetHeight() > 0)
 	{
-		surf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, locked.GetWidth(), locked.GetHeight(), alpha);
-		if (!alpha)
-			surf->surf->SetTransparentColor(locked.GetTransparentColor());
+		// Always with an alpha channel (see WriteAlpha): images with a transparent colour get alpha 0 on that colour
+		surf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, locked.GetWidth(), locked.GetHeight(), true);
 		if (!locked.Blit(*surf->surf, 0, 0, BlitMode::BMODE_OPAQUE, BlitOp::BOP_COPY, 0, alpha ? (ULONG)WinSurf_BlitOptions::CopyAlpha : 0))
 			surf.reset();
+		else if (!alpha)
+		{
+			const COLORREF key = locked.GetTransparentColor() & 0xFFFFFF;
+			cSurface& s = *surf->surf;
+			WriteAlpha(s, [&](int x, int y) {
+				COLORREF c = 0;
+				s.GetPixel(x, y, c);
+				return (std::uint8_t)((c & 0xFFFFFF) == key ? 0 : 255);
+			});
+		}
 	}
 	UnlockImageSurface(locked);
 #else
@@ -238,22 +270,25 @@ const Extension::Session::Picture& Extension::DefaultPicture()
 	Session::Picture& pic = session->defaultPicture;
 	if (pic.surf)
 		return pic;
-	// No alpha channel: transparent pixels get the surface's transparent colour (magenta), skipped by transparent blits
+#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
+	// With an alpha channel, transparent around the pin (see WriteAlpha)
+	pic.surf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, MapPin::Size, MapPin::Size, true);
+	for (int y = 0; y < MapPin::Size; ++y)
+		for (int x = 0; x < MapPin::Size; ++x)
+		{
+			const std::uint32_t rgb = MapPin::Pixel(x, y);
+			pic.surf->surf->SetPixel(x, y, RGB(rgb >> 16, (rgb >> 8) & 255, rgb & 255));
+		}
+	WriteAlpha(*pic.surf->surf, [](int x, int y) { return (std::uint8_t)(MapPin::Pixel(x, y) == MapPin::Transparent ? 0 : 255); });
+#else
+	// The mock skips magenta in transparent copies
 	pic.surf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, MapPin::Size, MapPin::Size, false);
 	for (int y = 0; y < MapPin::Size; ++y)
 		for (int x = 0; x < MapPin::Size; ++x)
 		{
 			const std::uint32_t rgb = MapPin::Pixel(x, y);
-#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
-			// Plain COLORREFs straight into the bitmap: DarkEdif's SetPixel passes its 0xFF alpha byte on as part of the
-			// colour, and the magenta around the pin was then drawn instead of being transparent.
-			pic.surf->surf->SetPixel(x, y, RGB(rgb >> 16, (rgb >> 8) & 255, rgb & 255));
-#else
 			pic.surf->SetPixel(DarkEdif::Point(x, y), DarkEdif::ColorRGB(rgb >> 16, (rgb >> 8) & 255, rgb & 255), false);
-#endif
 		}
-#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
-	pic.surf->surf->SetTransparentColor(RGB(255, 0, 255));
 #endif
 	pic.hotX = MapPin::HotX;
 	pic.hotY = MapPin::HotY;
@@ -510,6 +545,20 @@ void Extension::FillRect(DarkEdif::Surface& frame, int x, int y, int w, int h, s
 	const int x1 = std::min(x + w, (int)frame.GetWidth()), y1 = std::min(y + h, (int)frame.GetHeight());
 	if (x1 <= x0 || y1 <= y0 || opacity <= 0)
 		return;
+	opacity = std::min(opacity, 100);
+#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
+	// A 1x1 pixel with the opacity in its alpha channel, stretched over the rectangle: Fusion ignores the blend of a blit
+	// into the frame (any opacity drew fully opaque), but it does mix by alpha (see WriteAlpha)
+	std::unique_ptr<DarkEdif::Surface>& s = colorSurfs[(rgb & 0xFFFFFF) | ((std::uint32_t)opacity << 24)];
+	if (!s)
+	{
+		s = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, (std::size_t)1, (std::size_t)1, true);
+		s->surf->SetPixel(0, 0, RGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF));
+		WriteAlpha(*s->surf, [&](int, int) { return (std::uint8_t)(opacity * 255 / 100); });
+	}
+	const bool ok = s->CopySection(DarkEdif::Rect(0, 0, 1, 1), frame, DarkEdif::Rect(x0, y0, x1, y1), opacity < 100,
+		DarkEdif::BlitOptions::None, BlitOperation::Copy, 0);
+#else
 	std::unique_ptr<DarkEdif::Surface>& s = colorSurfs[rgb];
 	if (!s)
 	{
@@ -521,6 +570,7 @@ void Extension::FillRect(DarkEdif::Surface& frame, int x, int y, int w, int h, s
 	const std::uint8_t coef = blend ? (std::uint8_t)((100 - opacity) * 128 / 100) : 0;
 	const bool ok = s->CopySection(DarkEdif::Rect(0, 0, 1, 1), frame, DarkEdif::Rect(x0, y0, x1, y1), false,
 		DarkEdif::BlitOptions::None, blend ? BlitOperation::Blend : BlitOperation::Copy, coef);
+#endif
 	ok ? ++blits : ++failedBlits;
 }
 

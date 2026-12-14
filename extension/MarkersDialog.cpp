@@ -130,17 +130,66 @@ Picture ReadImage(mv* mV, std::uint16_t id)
 	return p;
 }
 
+// A copy made from a bitmap, the way the map pin is added (DibToImageEx): partly transparent pixels become fully transparent
+// or opaque. Used when the PNG copy below fails.
+std::uint16_t CopyImageAsBitmap(mv* mV, std::uint16_t id)
+{
+	Img info = {};
+	if (!mV->mvIdAppli || !GetImageInfos(mV->mvIdAppli, id, &info))
+		return 0;
+	const Picture p = ReadImage(mV, id);
+	if (!p.ok())
+		return 0;
+	// Transparent colour: magenta, or a colour the picture does not use
+	std::uint32_t key = 0xFF00FF;
+	for (bool used = true; used; )
+	{
+		used = false;
+		for (std::uint32_t c : p.px)
+			if ((c >> 24) >= 128 && (c & 0xFFFFFF) == key)
+			{
+				used = true;
+				key = (key + 0x010203) & 0xFFFFFF;
+				break;
+			}
+	}
+	const int stride = (p.w * 3 + 3) & ~3;
+	std::vector<std::uint8_t> dib(sizeof(BITMAPINFOHEADER) + (std::size_t)stride * p.h);
+	BITMAPINFOHEADER& h = *(BITMAPINFOHEADER*)dib.data();
+	h.biSize = sizeof(BITMAPINFOHEADER);
+	h.biWidth = p.w;
+	h.biHeight = p.h;   // bottom-up rows
+	h.biPlanes = 1;
+	h.biBitCount = 24;
+	h.biCompression = BI_RGB;
+	h.biSizeImage = (DWORD)stride * p.h;
+	for (int y = 0; y < p.h; ++y)
+		for (int x = 0; x < p.w; ++x)
+		{
+			const std::uint32_t c = p.px[(std::size_t)y * p.w + x], rgb = (c >> 24) >= 128 ? c & 0xFFFFFF : key;
+			std::uint8_t* d = dib.data() + sizeof(BITMAPINFOHEADER) + (std::size_t)(p.h - 1 - y) * stride + x * 3;
+			d[0] = rgb & 255; d[1] = (rgb >> 8) & 255; d[2] = (rgb >> 16) & 255;   // BGR
+		}
+	Img img = {};
+	img.imgXSpot = info.imgXSpot;
+	img.imgYSpot = info.imgYSpot;
+	img.imgXAction = info.imgXAction;
+	img.mgYAction = info.mgYAction;
+	const DWORD out = DibToImageEx((Appli*)mV->mvIdAppli, &img, &h, RGB(key >> 16, (key >> 8) & 255, key & 255), 0);
+	return out > 0 && out < 0xFFFF ? (std::uint16_t)out : 0;
+}
+
 // A copy of a bank image under a new ID, with its hot spot and action point; 0 if it failed. Fusion's picture editor frees
 // the image it replaces, so markers never share an image (Duplicate copies it), and the editor gets a copy, never an image
 // of the saved list (which must stay intact if the window is cancelled). Saved through a PNG file, the way Fusion's own
 // objects add images from files.
 std::uint16_t CopyImage(mv* mV, std::uint16_t id)
 {
-	if (id == 0 || !mV->mvIdAppli || !mV->mvImgFilterMgr)
+	if (id == 0 || !mV->mvIdAppli)
 		return 0;
 	Img info = {};
-	if (!GetImageInfos(mV->mvIdAppli, id, &info))
-		return 0;
+	if (!mV->mvImgFilterMgr || !GetImageInfos(mV->mvIdAppli, id, &info))
+		return CopyImageAsBitmap(mV, id);
 	CImageFilterMgr* const mgr = mV->mvImgFilterMgr;
 	DWORD png = 0;
 	bool found = false;
@@ -148,7 +197,7 @@ std::uint16_t CopyImage(mv* mV, std::uint16_t id)
 	{
 		const char** exts = mgr->GetFilterExtsA(i);
 		for (int j = 0; exts && exts[j]; ++j)
-			if (_stricmp(exts[j], "png") == 0)
+			if (_stricmp(exts[j] + strspn(exts[j], "*."), "png") == 0)   // "png", ".png" or "*.png"
 			{
 				png = mgr->GetFilterID(i);
 				found = true;
@@ -156,13 +205,13 @@ std::uint16_t CopyImage(mv* mV, std::uint16_t id)
 			}
 	}
 	if (!found)
-		return 0;
+		return CopyImageAsBitmap(mV, id);
 
 	static unsigned serial = 0;
 	wchar_t dir[MAX_PATH];
 	const DWORD n = GetTempPathW(MAX_PATH, dir);
 	if (n == 0 || n >= MAX_PATH)
-		return 0;
+		return CopyImageAsBitmap(mV, id);
 	const std::wstring path = std::wstring(dir) + L"TiledMinimap-" + std::to_wstring(GetCurrentProcessId()) + L"-" +
 		std::to_wstring(GetTickCount()) + L"-" + std::to_wstring(++serial) + L".png";
 
@@ -170,7 +219,7 @@ std::uint16_t CopyImage(mv* mV, std::uint16_t id)
 	COLORREF transparent = RGB(255, 0, 255);
 	cSurface locked;
 	if (!LockImageSurface(mV->mvIdAppli, id, locked, (int)LockImageSurfaceMode::ReadBlitOnly))
-		return 0;
+		return CopyImageAsBitmap(mV, id);
 	const int w = locked.GetWidth(), h = locked.GetHeight();
 	const bool alpha = locked.HasAlpha() != FALSE;
 	if (!alpha)
@@ -215,7 +264,7 @@ std::uint16_t CopyImage(mv* mV, std::uint16_t id)
 			out = newId;
 	}
 	DeleteFileW(path.c_str());
-	return out;
+	return out != 0 ? out : CopyImageAsBitmap(mV, id);
 }
 
 std::uint32_t Mix(std::uint32_t under, std::uint32_t over, unsigned a)   // a: 0..255 of `over`

@@ -37,6 +37,8 @@ void Renderer::buildShape(World& world, int room, const Style& style, RoomShape&
 	// What each block shows: 0 = nothing, else its state (Known / Visited). With walls shown, "wall" blocks are mostly solid
 	// and are left out.
 	std::vector<uint8_t> code((size_t)cols * rows, 0), wall((size_t)cols * rows, 0);
+	// Walls need blocks of tiles: a screen-sized block is almost never mostly wall, so a lone block or two became a "wall"
+	const bool walls = style.showWalls && style.blockTiles > 0;
 	for (int by = 0; by < rows; ++by) {
 		for (int bx = 0; bx < cols; ++bx) {
 			const int px1 = std::min((bx + 1) * shape.blockW, r.width), py1 = std::min((by + 1) * shape.blockH, r.height);
@@ -52,7 +54,7 @@ void Renderer::buildShape(World& world, int room, const Style& style, RoomShape&
 				}
 			}
 			const size_t i = (size_t)by * cols + bx;
-			const bool isOpen = !style.showWalls || open * 2 >= total;
+			const bool isOpen = !walls || open * 2 >= total;
 			code[i] = isOpen ? best : (uint8_t)Hidden;
 			wall[i] = isOpen ? 0 : 1;
 		}
@@ -82,7 +84,7 @@ void Renderer::buildShape(World& world, int room, const Style& style, RoomShape&
 	// Outlines. Plain blocks: around what was discovered, map border included. Walls shown: where open space meets a wall.
 	const auto edgeTo = [&](int x, int y) {
 		const bool inside = x >= 0 && y >= 0 && x < cols && y < rows;
-		if (!style.showWalls) { return !inside || codeAt(x, y) == Hidden; }
+		if (!walls) { return !inside || codeAt(x, y) == Hidden; }
 		return inside && wall[(size_t)y * cols + x] != 0;
 	};
 	// Horizontal edges, merged along each row

@@ -454,13 +454,13 @@ static void testWholeWorld() {
 	newApp("Level");
 	EDITDATA ed = newObject(200, 100);
 	ed.Props.values["World file"] = "data/test.world";
-	ed.Props.values["Current map"] = "Whole world";
 	RunObject obj, player;
 	player.fixed = 7;
 	Edif::Runtime::Objects()[7] = &player;
 	Extension ext(&obj, &ed, nullptr);
+	ext.SetCurrentMap(_T(""));   // the whole world
 	ext.Handle();
-	CHECK(std::string(ext.CurrentMap()).empty() && countErrors(ext) == 0);
+	CHECK(std::string(ext.CurrentMap()).empty());   // (an error said no map is named like the frame, "Level")
 	player.ho.x = 170; player.ho.y = 50;
 	ext.SetPlayerObject(&player, _T(""));
 	ext.Handle();   // as visited: everything in the Fusion window (640 x 480 at 0,0)
@@ -485,14 +485,13 @@ static void testWholeWorld() {
 	ext.Handle();
 	CHECK(std::string(ext.Error()).find("'nowhere'") != std::string::npos);
 
-	// "Set by action" with no map set yet: nothing is revealed
+	// A frame named like no map, before 'Set current map': nothing is revealed
 	newApp("Level");
-	ed.Props.values["Current map"] = "Set by action";
 	Edif::Runtime::Objects()[7] = &player;
 	Extension ext2(&obj, &ed, nullptr);
 	ext2.SetPlayerObject(&player, _T(""));
 	ext2.Handle();
-	CHECK(!ext2.IsMapVisited(_T("b")) && countErrors(ext2) == 0);
+	CHECK(!ext2.IsMapVisited(_T("b")) && !ext2.IsMapVisited(_T("a")));
 	ext2.SetCurrentMap(_T("a"));
 	player.ho.x = 44; player.ho.y = 44;
 	ext2.Handle();

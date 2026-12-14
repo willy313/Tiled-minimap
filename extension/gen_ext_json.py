@@ -24,7 +24,7 @@ def exp(menu, fn, title, returns, *params): EXP.append((menu, fn, title, returns
 
 # ---------------------------------------------------------------- actions (ids = order in these lists)
 act("World", "LoadWorld", "Load world file", "Load world file %0", (T, "Path to the Tiled .world file (map files are found next to it)"))
-act("World", "SetCurrentMap", "Set current map", "Set current map to %0", (T, "Map name, or blank = this frame holds the whole world (overrides the 'Current map' property)"))
+act("World", "SetCurrentMap", "Set current map", "Set current map to %0", (T, "Map name, or blank = this frame holds the whole world. Without this action, the map named like the frame is shown"))
 
 act("Markers", "SetMarkerImage", "Set marker image", "Set marker %0 image from %1",
     (T, "Marker name (e.g. chest)"), (OBJ, "Active object: its current image and hot spot are copied (replaces the picture from the Markers window)"))
@@ -44,8 +44,8 @@ act("Reveal", "RevealAll", "Reveal whole world", "Reveal whole world")
 act("Reveal", "ResetMap", "Reset discovered map", "Reset discovered map")
 act("Reveal", "SetRevealMode", "Set reveal mode", "Set reveal mode to %0", (I, "0 = as visited, 1 = sight, 2 = by action only (overrides the property)"))
 
-act("Style", "SetShowWalls", "Set show walls", "Set show walls to %0", (I, "1 = draw walls (collision layers and solid objects), 0 = plain blocks (overrides the property)"))
-act("Style", "SetBlockSize", "Set block size", "Set block size to %0 tiles", (I, "Block size in tiles, each way (1 = full detail, 0 = the Fusion window size) (overrides the property)"))
+act("Style", "SetShowWalls", "Set show walls", "Set show walls to %0", (I, "1 = draw walls (collision layers and solid objects), 0 = plain blocks; screen-sized blocks have no walls (overrides Map detail)"))
+act("Style", "SetBlockSize", "Set block size", "Set block size to %0 tiles", (I, "Block size in tiles, each way (1 = full detail, 0 = the Fusion window size) (overrides Map detail)"))
 act("Style", "SetColors", "Set colours", "Set colours of %0 %1: fill %2, outline %3", (I, "Where: 0 = everywhere (overrides the Fill and Outline colour properties), 1 = section, 2 = map"),
     (T, "Section or map name (ignored for everywhere)"), (I, "Fill colour (-1 = no fill)"), (I, "Outline colour (-1 = no outline)"))
 act("Style", "SetOutlineWidth", "Set outline width", "Set outline width to %0", (I, "Outline width in screen pixels (overrides the property)"))
@@ -123,12 +123,10 @@ def bgr(rgb): return ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >> 16)   # Fus
 PROPS = [
     group("World", "Everything here can also be changed while the game runs, with the action of the same name in the World submenu (it overrides the property)."),
     prop("World file", "Editbox String", "Tiled .world file to load when the object is created. Leave blank to load it later with the 'Load world file' action, or to keep the world of the previous frame.", ""),
-    prop("Current map", "Combo Box", "Which Tiled map this Fusion frame shows. Frame name: the map with the same name as the frame (frame \"map1\" = map1.tmx); positions are inside that map. Set by action: use 'Set current map'. Whole world: the frame holds every map at its .world position; positions are world positions.", "Frame name", Items=["Frame name", "Set by action", "Whole world"]),
     group("Reveal", "Change while the game runs with 'Set reveal mode'."),
     prop("Reveal mode", "Combo Box", "As visited: everything inside the Fusion window appears. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything.", "As visited", Items=["As visited", "Sight", "By action only"]),
     group("Style", "Start values; the actions of the same name in the Style submenu change them while the game runs."),
-    prop("Show walls", "Checkbox", "On: walls (collision layers and solid objects) are drawn, so maps show their shape. Off: discovered areas are drawn as plain blocks.", True),
-    prop("Block size (tiles)", "Editbox Number", "Size of one block of the minimap, in tiles each way. 1 = full detail; 0 = the Fusion window size (screen-sized blocks).", 1),
+    prop("Map detail", "Combo Box", "How maps are drawn. Tiles with walls: every tile, with the walls (solid Tiled layers and objects) left out and outlined, so rooms show their shape. Tiles without walls: every tile of the discovered area as one plain shape. Screens: one block per Fusion window-sized part of a map, the classic room grid. 'Set show walls' and 'Set block size' change it while the game runs.", "Tiles with walls", Items=["Tiles with walls", "Tiles without walls", "Screens"]),
     prop("Fill colour", "Color", "Fill of discovered places, unless a section or map has its own (Set colours, or the fill colour property).", bgr(0x4070B0)),
     prop("Outline colour", "Color", "Outline of discovered places, unless a section or map has its own.", bgr(0xE0E8FF)),
     prop("Outline width", "Editbox Number", "Outline width in screen pixels (0 = no outline).", 1),

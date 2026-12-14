@@ -18,8 +18,8 @@ The map is drawn straight into the frame (manual display). Direct3D 9 or 11 disp
 1. Place a **Tiled Minimap** object and resize it: its rectangle is the minimap. Put it on a layer that does not scroll (a HUD layer
    with X/Y coefficient 0) to keep it on screen.
 2. In its properties, set **World file** to your `.world` file (the maps are found next to it), or use *Load world file*.
-3. Choose how your frames match the Tiled maps with **Current map**: *Frame name* (frame `map1` shows `map1.tmx`, the usual setup
-   with one map per frame), *Whole world* (one frame holds every map at its `.world` position) or *Set by action*.
+3. Name each frame like its Tiled map (frame `map1` shows `map1.tmx`, the usual setup with one map per frame). Otherwise use
+   *World > Set current map* with a map name, or a blank name when one frame holds every map at its `.world` position.
 4. At the start of each frame: *Markers > Set player object* with your player's Active object and a marker name such as `player`.
    Its position reveals the map every frame.
 5. Set up markers in the **Markers window** (double-click the object, see below), or with *Markers > Set marker image* and an
@@ -89,8 +89,9 @@ groups are found. Tilesets and images are never read.
 - **Reveal mode**: *As visited* reveals everything inside the Fusion window (it works without a player object). *Sight* reveals what the player can see: a flood fill
   from the player's tile through tiles that are not solid, inside the Fusion window; it crosses into neighbouring maps and also
   reveals the walls it touches. *By action only* leaves it to *Reveal map / section / whole world*, which work in every mode.
-- **Show walls** on: walls are left out and outlined, so maps show their shape. Off: discovered areas are plain blocks.
-- **Block size**: tiles per block each way (1 = full detail), or 0 for blocks the size of the Fusion window.
+- **Map detail**: *Tiles with walls* draws every tile and leaves walls out (outlined), so rooms show their shape; *Tiles without
+  walls* draws the discovered area as plain shapes; *Screens* draws one block per Fusion-window-sized part of a map, the classic
+  room grid (no walls). *Set show walls* and *Set block size* (tiles per block, 0 = screen-sized) change it while the game runs.
 - **Colours**: each part (fill, outline) comes from, in order of precedence, *Set colours* for the map, the map's Tiled colour
   properties, *Set colours* for its section, then everywhere (the Fill and Outline colour properties). -1 = none.
 - **Marker visibility**: always, when its map is discovered, when its spot is discovered (the default), always and kept at the edge

@@ -332,7 +332,7 @@
 				"Parameters": [
 					[
 						"Text",
-						"Map name, or blank = this frame holds the whole world (overrides the 'Current map' property)"
+						"Map name, or blank = this frame holds the whole world. Without this action, the map named like the frame is shown"
 					]
 				]
 			},
@@ -469,7 +469,7 @@
 				"Parameters": [
 					[
 						"Integer",
-						"1 = draw walls (collision layers and solid objects), 0 = plain blocks (overrides the property)"
+						"1 = draw walls (collision layers and solid objects), 0 = plain blocks; screen-sized blocks have no walls (overrides Map detail)"
 					]
 				]
 			},
@@ -478,7 +478,7 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Block size in tiles, each way (1 = full detail, 0 = the Fusion window size) (overrides the property)"
+						"Block size in tiles, each way (1 = full detail, 0 = the Fusion window size) (overrides Map detail)"
 					]
 				]
 			},
@@ -854,17 +854,6 @@
 				"DefaultState": ""
 			},
 			{
-				"Title": "Current map",
-				"Type": "Combo Box",
-				"Info": "Which Tiled map this Fusion frame shows. Frame name: the map with the same name as the frame (frame \"map1\" = map1.tmx); positions are inside that map. Set by action: use 'Set current map'. Whole world: the frame holds every map at its .world position; positions are world positions.",
-				"DefaultState": "Frame name",
-				"Items": [
-					"Frame name",
-					"Set by action",
-					"Whole world"
-				]
-			},
-			{
 				"Title": "Reveal",
 				"Type": "Group",
 				"Info": "Change while the game runs with 'Set reveal mode'."
@@ -886,16 +875,15 @@
 				"Info": "Start values; the actions of the same name in the Style submenu change them while the game runs."
 			},
 			{
-				"Title": "Show walls",
-				"Type": "Checkbox",
-				"Info": "On: walls (collision layers and solid objects) are drawn, so maps show their shape. Off: discovered areas are drawn as plain blocks.",
-				"DefaultState": true
-			},
-			{
-				"Title": "Block size (tiles)",
-				"Type": "Editbox Number",
-				"Info": "Size of one block of the minimap, in tiles each way. 1 = full detail; 0 = the Fusion window size (screen-sized blocks).",
-				"DefaultState": 1
+				"Title": "Map detail",
+				"Type": "Combo Box",
+				"Info": "How maps are drawn. Tiles with walls: every tile, with the walls (solid Tiled layers and objects) left out and outlined, so rooms show their shape. Tiles without walls: every tile of the discovered area as one plain shape. Screens: one block per Fusion window-sized part of a map, the classic room grid. 'Set show walls' and 'Set block size' change it while the game runs.",
+				"DefaultState": "Tiles with walls",
+				"Items": [
+					"Tiles with walls",
+					"Tiles without walls",
+					"Screens"
+				]
 			},
 			{
 				"Title": "Fill colour",

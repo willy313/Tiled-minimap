@@ -334,23 +334,23 @@ static void testFrameMap() {
 	ext.SetColors(5, _T(""), 0, 0);
 	ext.style.maps.clear();
 	// Plain blocks: the wall corner is filled too
-	ext.SetMapDetail(1);   // tiles without walls
+	ext.SetMinimapDetail(1);   // tiles without walls
 	clearFrame();
 	ext.Display();
 	CHECK(!ext.style.showWalls && ext.blockTiles == 1);
 	CHECK(at(ext.MinimapXOf(4), ext.MinimapYOf(4)) == fusion(0x00FF00) || at(ext.MinimapXOf(4), ext.MinimapYOf(4)) == fusion(0xFFFFFF));
-	ext.SetMapDetail(2);   // screens
+	ext.SetMinimapDetail(2);   // screens
 	ext.Handle();
 	CHECK(!ext.style.showWalls && ext.style.blockTiles == 0 && ext.style.blockW == 640);
-	ext.SetMapDetail(0);   // tiles with walls
+	ext.SetMinimapDetail(0);   // tiles with walls
 	CHECK(ext.style.showWalls && ext.blockTiles == 1);
-	ext.SetMapDetail(3);
+	ext.SetMinimapDetail(3);
 	ext.Handle();
-	CHECK(std::string(ext.Error()).find("Set map detail") != std::string::npos);
+	CHECK(std::string(ext.Error()).find("Set minimap detail") != std::string::npos);
 	ext.SetShowWalls(0);   // the older actions (no longer in the menu) still work
 	ext.SetBlockSize(0);
 	CHECK(!ext.style.showWalls && ext.blockTiles == 0);
-	ext.SetMapDetail(0);
+	ext.SetMinimapDetail(0);
 
 	// Save and load, as text and as a file
 	const std::string saved = ext.ExplorationText();

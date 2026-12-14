@@ -199,11 +199,11 @@ void Extension::SetRoomBackground(int mode, const TCHAR* layers)
 	}
 }
 
-// Map detail: the property's three choices, as show walls and block size
-void Extension::SetMapDetail(int detail)
+// Minimap detail: the property's three choices, as show walls and block size
+void Extension::SetMinimapDetail(int detail)
 {
 	if (detail < 0 || detail > 2)
-		return SetError("Set map detail: give 0 (tiles with walls), 1 (tiles without walls) or 2 (screens).");
+		return SetError("Set minimap detail: give 0 (tiles with walls), 1 (tiles without walls) or 2 (screens).");
 	style.showWalls = detail == 0;
 	blockTiles = detail == 2 ? 0 : 1;
 	style.blockTiles = blockTiles;

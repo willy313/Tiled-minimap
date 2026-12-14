@@ -98,7 +98,7 @@
 				"Style",
 				[
 					38,
-					"Set map detail"
+					"Set minimap detail"
 				],
 				[
 					36,
@@ -474,7 +474,7 @@
 				"Parameters": [
 					[
 						"Integer",
-						"1 = draw walls (collision layers and solid objects), 0 = plain blocks; screen-sized blocks have no walls (overrides Map detail)"
+						"1 = draw walls (collision layers and solid objects), 0 = plain blocks; screen-sized blocks have no walls (overrides Minimap detail)"
 					]
 				]
 			},
@@ -483,7 +483,7 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Block size in tiles, each way (1 = full detail, 0 = the Fusion window size) (overrides Map detail)"
+						"Block size in tiles, each way (1 = full detail, 0 = the Fusion window size) (overrides Minimap detail)"
 					]
 				]
 			},
@@ -724,7 +724,7 @@
 				]
 			},
 			{
-				"Title": "Set map detail to %0",
+				"Title": "Set minimap detail to %0",
 				"Parameters": [
 					[
 						"Integer",
@@ -885,7 +885,7 @@
 			{
 				"Title": "General",
 				"Type": "Group",
-				"Info": "World, reveal and map detail. The actions of the same name change them while the game runs (they override the property)."
+				"Info": "World, reveal and minimap detail. The actions of the same name change them while the game runs (they override the property)."
 			},
 			{
 				"Title": "World file",
@@ -911,9 +911,9 @@
 				"DefaultState": 50
 			},
 			{
-				"Title": "Map detail",
+				"Title": "Minimap detail",
 				"Type": "Combo Box",
-				"Info": "How maps are drawn. Tiles with walls: every tile, with the walls (solid Tiled layers and objects) left out and outlined, so rooms show their shape. Tiles without walls: every tile of the discovered area as one plain shape. Screens: one block per Fusion window-sized part of a map, the classic room grid. 'Set map detail' changes it while the game runs.",
+				"Info": "How maps are drawn on the minimap. Tiles with walls: every tile, with the walls (solid Tiled layers and objects) left out and outlined, so rooms show their shape. Tiles without walls: every tile of the discovered area as one plain shape. Screens: one block per Fusion window-sized part of a map, the classic room grid. 'Set minimap detail' changes it while the game runs.",
 				"DefaultState": "Tiles with walls",
 				"Items": [
 					"Tiles with walls",

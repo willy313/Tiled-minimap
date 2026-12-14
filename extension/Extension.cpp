@@ -60,7 +60,7 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	LinkAction(35, LoadExplorationText);
 	LinkAction(36, SetRoomBackground);
 	LinkAction(37, SetOpacity);
-	LinkAction(38, SetMapDetail);
+	LinkAction(38, SetMinimapDetail);
 	LinkCondition(0, OnError);
 	LinkCondition(1, IsMapVisited);
 	LinkCondition(2, IsSectionRevealed);
@@ -88,8 +88,8 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	// Style and reveal mode: this object's own
 	const std::string reveal = str(PropId::RevealMode);
 	explorer.mode = reveal == "Sight" ? minimap::RevealMode::Sight : reveal == "By action only" ? minimap::RevealMode::ActionOnly : minimap::RevealMode::AsVisited;
-	const std::string detail = str(PropId::MapDetail);
-	SetMapDetail(detail == "Screens" ? 2 : detail == "Tiles without walls" ? 1 : 0);
+	const std::string detail = str(PropId::MinimapDetail);
+	SetMinimapDetail(detail == "Screens" ? 2 : detail == "Tiles without walls" ? 1 : 0);
 	style.tileBackground = props.IsPropChecked(PropId::ShowTiledLayersAsRoomBackground);
 	style.fillOpacity = std::clamp(num(PropId::FillOpacity), 0, 100);
 	style.outlineOpacity = std::clamp(num(PropId::OutlineOpacity), 0, 100);

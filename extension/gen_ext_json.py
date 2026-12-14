@@ -45,8 +45,8 @@ act("Reveal", "RevealAll", "Reveal whole world", "Reveal whole world")
 act("Reveal", "ResetExploration", "Reset exploration", "Reset exploration (forget everything discovered)")
 act("Reveal", "SetRevealMode", "Set reveal mode", "Set reveal mode to %0", (I, "0 = as visited, 1 = sight, 2 = by action only (overrides the property)"))
 
-act("Style", "SetShowWalls", "Set show walls", "Set show walls to %0", (I, "1 = draw walls (collision layers and solid objects), 0 = plain blocks; screen-sized blocks have no walls (overrides Map detail)"))
-act("Style", "SetBlockSize", "Set block size", "Set block size to %0 tiles", (I, "Block size in tiles, each way (1 = full detail, 0 = the Fusion window size) (overrides Map detail)"))
+act("Style", "SetShowWalls", "Set show walls", "Set show walls to %0", (I, "1 = draw walls (collision layers and solid objects), 0 = plain blocks; screen-sized blocks have no walls (overrides Minimap detail)"))
+act("Style", "SetBlockSize", "Set block size", "Set block size to %0 tiles", (I, "Block size in tiles, each way (1 = full detail, 0 = the Fusion window size) (overrides Minimap detail)"))
 act("Style", "SetColors", "Set colours", "Set colours of %0 %1: fill %2, outline %3", (I, "Where: 0 = everywhere (overrides the Fill and Outline colour properties), 1 = section, 2 = map"),
     (T, "Section or map name (ignored for everywhere)"), (I, "Fill colour (-1 = no fill)"), (I, "Outline colour (-1 = no outline)"))
 act("Style", "SetOutlineWidth", "Set outline width", "Set outline width to %0", (I, "Outline width in screen pixels (overrides the property)"))
@@ -78,7 +78,7 @@ act("Style", "SetRoomBackground", "Set room background", "Show Tiled layers as r
     (T, "Tile and image layer names, separated by commas, for 1 (blank = every visible tile and image layer)"))
 act("Style", "SetOpacity", "Set opacity", "Set fill opacity to %0, outline opacity to %1",
     (I, "Fill opacity 0 to 100 (0 = no fill) (overrides the property)"), (I, "Outline opacity 0 to 100 (0 = no outline) (overrides the property)"))
-act("Style", "SetMapDetail", "Set map detail", "Set map detail to %0",
+act("Style", "SetMinimapDetail", "Set minimap detail", "Set minimap detail to %0",
     (I, "0 = tiles with walls, 1 = tiles without walls, 2 = screens (overrides the property)"))
 
 # ---------------------------------------------------------------- conditions
@@ -114,8 +114,8 @@ MENUS = {
             "(Markers on Tiled objects)", "ShowTiledObjects", "SetTiledObjectMarker", "---",
             "(Markers on Fusion objects)", "SetPlayerObject", "ShowMarkerAtObject", "RemoveMarkerAtObject"]},
         {"sub": "Reveal", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetExploration", "---", "SetRevealMode"]},
-        # SetShowWalls and SetBlockSize are left out (Set map detail does both, like the property); kept for old events
-        {"sub": "Style", "items": ["SetMapDetail", "SetRoomBackground", "---", "SetColors", "SetOpacity", "SetOutlineWidth", "SetKnownOpacity", "---", "SetMinimapBackground"]},
+        # SetShowWalls and SetBlockSize are left out (Set minimap detail does both, like the property); kept for old events
+        {"sub": "Style", "items": ["SetMinimapDetail", "SetRoomBackground", "---", "SetColors", "SetOpacity", "SetOutlineWidth", "SetKnownOpacity", "---", "SetMinimapBackground"]},
         {"sub": "Tiled properties", "items": ["(Solids are the collisions/walls)", "SetCollisionLayers", "SetSolidObjectProperty", "SetTiledObjectSolid", "---", "(Assign Tiled properties)", "SetSectionProperty", "SetFillColourProperty", "SetOutlineColourProperty"]},
         {"sub": "View", "items": ["SetZoom", "ZoomBy", "PanBy", "---", "CenterOn", "FollowPlayer", "FitWorld", "---", "SetMinimapSize"]},
         {"sub": "Save", "items": ["SaveExploration", "LoadExploration", "---", "LoadExplorationText"]},
@@ -135,11 +135,11 @@ def prop(title, kind, info, default, **extra): return {"Title": title, "Type": k
 def bgr(rgb): return ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >> 16)   # Fusion colours are 0x00BBGGRR
 
 PROPS = [
-    group("General", "World, reveal and map detail. The actions of the same name change them while the game runs (they override the property)."),
+    group("General", "World, reveal and minimap detail. The actions of the same name change them while the game runs (they override the property)."),
     prop("World file", "Editbox String", "Tiled .world file to load when the object is created. Leave blank to load it later with the 'Load world file' action, or to keep the world of the previous frame.", ""),
     prop("Reveal mode", "Combo Box", "As visited: everything inside the Fusion window appears. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything.", "As visited", Items=["As visited", "Sight", "By action only"]),
     prop("Known opacity (%)", "Editbox Number", "Places revealed by an action but not seen yet are drawn at this opacity: their fill, tiles and outline (100 = no difference).", 50),
-    prop("Map detail", "Combo Box", "How maps are drawn. Tiles with walls: every tile, with the walls (solid Tiled layers and objects) left out and outlined, so rooms show their shape. Tiles without walls: every tile of the discovered area as one plain shape. Screens: one block per Fusion window-sized part of a map, the classic room grid. 'Set map detail' changes it while the game runs.", "Tiles with walls", Items=["Tiles with walls", "Tiles without walls", "Screens"]),
+    prop("Minimap detail", "Combo Box", "How maps are drawn on the minimap. Tiles with walls: every tile, with the walls (solid Tiled layers and objects) left out and outlined, so rooms show their shape. Tiles without walls: every tile of the discovered area as one plain shape. Screens: one block per Fusion window-sized part of a map, the classic room grid. 'Set minimap detail' changes it while the game runs.", "Tiles with walls", Items=["Tiles with walls", "Tiles without walls", "Screens"]),
     group("Style", "Start values; the actions of the same name in the Style submenu change them while the game runs."),
     {"Title": "Room background", "Type": "Folder", "Info": "Inside the walls: what discovered places are filled with."},
     prop("Show Tiled layers as room background", "Checkbox", "Draws the map's own tile and image layers over the fill: each tile as one dot of the average colour of its picture, walls included. See-through tiles show the fill. The tileset images must be shipped with the game, next to the maps as in Tiled.", False),

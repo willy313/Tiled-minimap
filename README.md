@@ -102,11 +102,11 @@ groups are found. Tilesets and their images are only read for *Show Tiled layers
 - **Reveal mode**: *As visited* reveals everything inside the Fusion window (it works without a player object). *Sight* reveals what the player can see: a flood fill
   from the player's tile through tiles that are not solid, inside the Fusion window; it crosses into neighbouring maps and also
   reveals the walls it touches. *By action only* leaves it to *Reveal map / section / whole world*, which work in every mode.
-- **Map detail**: *Tiles with walls* draws every tile and leaves walls out (outlined), so rooms show their shape; *Tiles without
+- **Minimap detail**: *Tiles with walls* draws every tile and leaves walls out (outlined), so rooms show their shape; *Tiles without
   walls* draws the discovered area as plain shapes; *Screens* draws one block per Fusion-window-sized part of a map, the classic
-  room grid (no walls). *Set map detail* changes it while the game runs. (*Set show walls* and *Set block size* did this before;
+  room grid (no walls). *Set minimap detail* changes it while the game runs. (*Set show walls* and *Set block size* did this before;
   they are no longer in the menu, but events that use them still work.)
-- **Properties panel**: *General* holds the world file, reveal mode, known opacity and map detail. *Style* has three folders:
+- **Properties panel**: *General* holds the world file, reveal mode, known opacity and minimap detail. *Style* has three folders:
   *Room background* (Tiled layers, fill colour and opacity), *Outline* (width, colour, opacity) and *Minimap background* (the
   colour and opacity of the whole minimap rectangle, behind the maps; *Set minimap background* changes it while the game runs).
 - **Known opacity** fades places revealed by an action but not seen yet: their fill, tiles and outline.

@@ -174,7 +174,7 @@ public:
 	void LoadExplorationText(const TCHAR* text);
 	void SetRoomBackground(int mode, const TCHAR* layers);
 	void SetOpacity(int fill, int outline);
-	void SetMapDetail(int detail);
+	void SetMinimapDetail(int detail);
 
 	// ======================================
 	// Conditions

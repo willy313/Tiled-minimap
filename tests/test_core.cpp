@@ -453,8 +453,8 @@ static void testTileColors() {
 	CHECK(px(t1, 1, 0) == 0x8000FF00u);   // green on half the tile: half see-through
 	CHECK(px(t1, 2, 0) == 0xFF0000FFu);   // blue (margin and spacing skipped)
 	CHECK(px(t1, 3, 0) == 0);             // a transparent tile
-	CHECK(px(t1, 0, 1) == 0xFF808080u);   // external image collection: black and white make grey
-	CHECK(px(t1, 1, 1) == 0xFFFFFFFFu);   // its tile 3 uses only the white pixel
+	CHECK(px(t1, 0, 1) == 0xFF000000u);   // a collection of images: an 8 x 4 picture covers two cells, black...
+	CHECK(px(t1, 1, 1) == 0xFFFFFFFFu);   // ...and white
 	CHECK(px(t1, 2, 1) == 0xFFFF0000u);   // flipped red is still red
 	CHECK(px(t1, 3, 1) == 0x80FF0000u);   // red in a group at opacity 0.5
 	// The hidden layer is left out unless named; layer names ignore letter case
@@ -471,7 +471,32 @@ static void testTileColors() {
 	w.forgetPictures();
 	// JSON map and tileset
 	CHECK(w.ensurePicture(1));
-	CHECK(px(w.rooms[1], 0, 0) == 0xFF0000FFu && px(w.rooms[1], 1, 0) == 0xFFFFFFFFu);
+	CHECK(px(w.rooms[1], 0, 0) == 0xFF0000FFu && px(w.rooms[1], 1, 0) == 0xFFFFFFFFu);   // ext.tsj tile 4: animated, first frame white
+	w.names.backgroundLayers = "top";   // the hidden image layer, repeated across
+	w.forgetPictures();
+	CHECK(w.ensurePicture(1) && px(w.rooms[1], 0, 0) == 0xFF00FF00u && px(w.rooms[1], 1, 0) == 0xFF00FF00u);
+	w.names.backgroundLayers.clear();
+	w.forgetPictures();
+	// Image layers, and tiles bigger than a cell, animated, flipped and grid-sized
+	CHECK(w.ensurePicture(3));
+	const Room& t4 = w.rooms[3];
+	const uint32_t K = 0xFF000000u, Wt = 0xFFFFFFFFu, Gr = 0xFF00FF00u, Bl = 0xFF0000FFu;
+	const uint32_t want[3][6] = {
+		{ 0x80FF0000u, 0, 0, 0, Wt, Bl },     // half a cell of red (Overlay); animated: first frame; grid-sized: one cell
+		{ Gr, Bl, Bl, Gr, Gr, Gr },           // Sky repeated across the row, under the big blue tile
+		{ Wt, Bl, Bl, 0, Wt, K },             // the big tile from its bottom-left cell; a two-cell picture flipped left-right
+	};
+	for (int y = 0; y < 3; ++y) {
+		for (int x = 0; x < 6; ++x) {
+			if (px(t4, x, y) != want[y][x]) { std::printf("  t4 (%d,%d): %08X, expected %08X\n", x, y, px(t4, x, y), want[y][x]); }
+			CHECK(px(t4, x, y) == want[y][x]);
+		}
+	}
+	w.names.backgroundLayers = "Things";   // without the image layers
+	w.forgetPictures();
+	CHECK(w.ensurePicture(3) && px(w.rooms[3], 0, 0) == 0 && px(w.rooms[3], 0, 1) == 0 && px(w.rooms[3], 4, 0) == Wt);
+	w.names.backgroundLayers.clear();
+	w.forgetPictures();
 	// A missing image: an error naming it, no picture
 	CHECK(!w.ensurePicture(2) && w.rooms[2].pictureError.find("missing.png") != std::string::npos);
 	CHECK(w.rooms[2].loaded);   // the map itself is fine
@@ -500,7 +525,7 @@ static void testTileColors() {
 	renderer.build(w, style, view, rects);
 	r = top(rects, 4, 4);
 	CHECK(!r || r->room < 0);
-	CHECK(!top(rects, 12, 12) || top(rects, 12, 12)->color != (uint32_t)style.everywhere.fill);   // tile (1,1), a wall: not filled
+	CHECK(!top(rects, 4, 12) || top(rects, 4, 12)->color != (uint32_t)style.everywhere.fill);   // tile (0,1), a wall: not filled
 }
 
 int main() {

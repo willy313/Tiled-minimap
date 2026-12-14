@@ -1,5 +1,5 @@
 // Reads the parts of a Tiled map that the minimap needs: map size, custom properties, tile layers, objects, and where the
-// tilesets' images are (for the "Tiled layers" map background). Animations are ignored. Plain C++17, no Fusion dependencies.
+// tilesets' and image layers' images are (for the "Tiled layers" map background). Animations are ignored. Plain C++17, no Fusion dependencies.
 #pragma once
 #include <cstdint>
 #include <map>
@@ -37,8 +37,20 @@ struct TileLayer {
 	int width = 0, height = 0;
 	bool visible = true;             // false if the layer or a group it is in is hidden in Tiled
 	double opacity = 1;              // the layer's opacity times that of the groups it is in
+	int order = 0;                   // position among all tile and image layers, bottom first
 	std::vector<uint32_t> gids;      // width * height; 0 = empty
 	uint32_t at(int x, int y) const { return (x < 0 || y < 0 || x >= width || y >= height) ? 0 : gids[(size_t)y * width + x]; }
+};
+
+// An image layer: one picture placed on the map (Tiled's parallax factors are ignored)
+struct ImageLayer {
+	std::string name;
+	bool visible = true;
+	double opacity = 1;
+	int order = 0;                   // see TileLayer::order
+	std::string image;               // resolved path; empty = no image
+	double x = 0, y = 0;             // map pixels: the layer's offset plus its groups'
+	bool repeatX = false, repeatY = false;
 };
 
 // A tileset as far as its tiles' colours need it. Paths are resolved (joined to the folder of the file that names them).
@@ -47,13 +59,16 @@ struct Tileset {
 	std::string source;              // the external tileset file (.tsx / .tsj); empty when the tileset is inside the map
 	std::string name;
 	int tileWidth = 0, tileHeight = 0, spacing = 0, margin = 0, tileCount = 0;
-	std::string image;               // the image all tiles are cut from; empty for an image collection
+	int offsetX = 0, offsetY = 0;    // the tileset's drawing offset (<tileoffset>)
+	bool gridSize = false;           // tile render size "grid": tiles are scaled to the map's tile size (else drawn at their own size)
+	std::string image;               // the image all tiles are cut from; empty for a collection of images
 	struct TileImage {
 		int id = 0;
-		std::string image;           // the tile's own image (image collections)
-		int x = 0, y = 0, width = 0, height = 0;   // the part of it used (width 0 = all of it)
+		std::string image;           // the tile's own image (collection of images); empty = cut from the tileset image
+		int x = 0, y = 0, width = 0, height = 0;   // the part of its image used (width 0 = all of it)
+		int firstFrame = -1;         // animated: the tile ID of its first frame (the minimap does not animate)
 	};
-	std::vector<TileImage> tileImages;
+	std::vector<TileImage> tileImages;   // tiles with their own image or an animation
 };
 
 struct MapFile {
@@ -61,6 +76,7 @@ struct MapFile {
 	int tileWidth = 0, tileHeight = 0;
 	PropertyMap properties;
 	std::vector<TileLayer> tileLayers;   // every tile layer, also those inside group layers
+	std::vector<ImageLayer> imageLayers; // every image layer, also those inside group layers
 	std::vector<MapObject> objects;      // every object of every object layer
 	std::vector<Tileset> tilesets;       // by firstGid; external ones only have firstGid and source (see parseTileset)
 };

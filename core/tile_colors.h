@@ -33,22 +33,33 @@ bool decodeImage(const std::string& bytes, int& width, int& height, std::vector<
 // part's average alpha. 0 (transparent) for an empty part.
 uint32_t averageColor(const std::vector<uint32_t>& pixels, int imageWidth, int imageHeight, int x, int y, int w, int h);
 
-// Tile colours of a world's tilesets, read once each and kept (the images themselves are dropped once their colours are known).
+// Colours of a world's tilesets and image layers on the map grid, read once each and kept (images are dropped once their
+// colours are known).
+//
+// A map becomes one colour per cell (tile position). A tile drawn bigger than a cell (a tile from a collection of images, or
+// a tileset with bigger tiles than the map's) colours every cell it covers, as Tiled draws it: from the bottom-left corner of
+// its cell, moved by the tileset's offset. A cell covered only in part gets that much alpha.
 class TileColors {
 public:
-	// Colours of the map's tile layers named in `layerNames` (comma-separated, any letter case; blank = every visible tile
-	// layer), bottom layer first, into `out` (one pixel per tile, map.width * map.height). False and `error` if a tileset or
-	// its image cannot be read.
+	// Colours of the map's tile and image layers named in `layerNames` (comma-separated, any letter case; blank = every
+	// visible tile and image layer), bottom layer first, into `out` (map.width * map.height). False and `error` if a tileset or
+	// an image cannot be read.
 	bool mapPicture(const MapFile& map, const std::string& mapPath, const std::string& layerNames, const FileReader& reader,
 	                std::vector<uint32_t>& out, std::string& error);
 	void clear() { tilesets_.clear(); }
 
-private:
-	struct Colors { std::vector<uint32_t> tiles; std::string error; };   // by local tile ID
-	std::map<std::string, Colors> tilesets_;   // by tileset file, or "map path#firstgid" for tilesets inside a map
+	// A tile's colours on the map grid: w x h cells, the first one at (x, y) cells from the cell the tile is placed in
+	struct TileCells {
+		int x = 0, y = 0, w = 0, h = 0;
+		std::vector<uint32_t> px;   // empty: the tile has no picture
+	};
 
-	const Colors& tilesetColors(const Tileset& ts, const std::string& mapPath, const FileReader& reader);
-	static void readColors(const Tileset& ts, const FileReader& reader, Colors& out);
+private:
+	struct Colors { std::vector<TileCells> tiles; std::string error; };   // by local tile ID
+	std::map<std::string, Colors> tilesets_;   // by tileset (file, or "map path#firstgid" inside a map) and map tile size
+
+	const Colors& tilesetColors(const Tileset& ts, const std::string& mapPath, int cellW, int cellH, const FileReader& reader);
+	static void readColors(const Tileset& ts, int cellW, int cellH, const FileReader& reader, Colors& out);
 };
 
 }  // namespace minimap

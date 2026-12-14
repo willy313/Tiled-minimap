@@ -116,14 +116,16 @@ def png(w, h, pixels):
 
 
 def tiles_world():
-    """Tile colours (the "Tiled layers" map background), in tests/data/tiles/:
+    """Tile colours (the "Tiled layers" map background), in tests/data/tiles/. Map tiles are 4 px.
     tiles.png: 2 x 2 tiles of 4 px, margin 1, spacing 1: 0 red, 1 green on its left half only, 2 blue, 3 transparent.
-    ext.tsx: image collection: tile 0 = dots.png (2 x 1: black, white), tile 3 = the white pixel of dots.png only.
-    t1.tmx (4 x 2, tiles 4 px): embedded tileset (firstgid 1) + ext.tsx (firstgid 5); layers Ground, Top (opacity 0.5),
-    Hidden (not visible). t2.tmj: the same tileset as JSON (firstgid 1, embedded) and ext.tsj (firstgid 10)."""
+    ext.tsx / ext.tsj, a collection of images: tile 0 = dots.png (8 x 4: black left half, white right half, so two cells);
+    tile 3 = the white half of dots.png; tile 4 = dots.png, animated, first frame tile 3; tile 5 = big.png (8 x 8 blue).
+    t1.tmx (4 x 2): tiles.png inside the map (firstgid 1) + ext.tsx (firstgid 5); layers Ground, Top (in a group at opacity
+    0.5), Hidden (not visible). t2.tmj (2 x 1): tiles.png (firstgid 1) and ext.tsj (firstgid 10); a hidden image layer Top.
+    t3.tmx: a tileset whose image is missing. t4.tmx (6 x 3): image layers and big, animated and flipped tiles (see test_core)."""
     out = os.path.join(OUT, "tiles")
     os.makedirs(out, exist_ok=True)
-    R, G, B, N = (255, 0, 0, 255), (0, 255, 0, 255), (0, 0, 255, 255), (0, 0, 0, 0)
+    R, G, B, N, K, W = (255, 0, 0, 255), (0, 255, 0, 255), (0, 0, 255, 255), (0, 0, 0, 0), (0, 0, 0, 255), (255, 255, 255, 255)
     img = [[N] * 11 for _ in range(11)]
     for ty in range(2):
         for tx in range(2):
@@ -132,13 +134,19 @@ def tiles_world():
                     c = [R, G if x < 2 else N, B, N][ty * 2 + tx]
                     img[1 + ty * 5 + y][1 + tx * 5 + x] = c
     open(os.path.join(out, "tiles.png"), "wb").write(png(11, 11, img))
-    open(os.path.join(out, "dots.png"), "wb").write(png(2, 1, [[(0, 0, 0, 255), (255, 255, 255, 255)]]))
+    open(os.path.join(out, "dots.png"), "wb").write(png(8, 4, [[K] * 4 + [W] * 4 for _ in range(4)]))
+    open(os.path.join(out, "big.png"), "wb").write(png(8, 8, [[B] * 8 for _ in range(8)]))
+    open(os.path.join(out, "sky.png"), "wb").write(png(4, 4, [[G] * 4 for _ in range(4)]))
+    open(os.path.join(out, "half.png"), "wb").write(png(2, 4, [[R] * 2 for _ in range(4)]))
     open(os.path.join(out, "ext.tsx"), "w").write(
-        '<?xml version="1.0" encoding="UTF-8"?>\n<tileset version="1.10" name="ext" tilewidth="2" tileheight="1" tilecount="2" columns="0">\n'
-        ' <tile id="0"><image source="dots.png" width="2" height="1"/></tile>\n'
-        ' <tile id="3" x="1" y="0" width="1" height="1"><image source="dots.png" width="2" height="1"/></tile>\n</tileset>\n')
-    json.dump({"type": "tileset", "name": "ext", "tilewidth": 2, "tileheight": 1, "columns": 0, "tiles": [
-        {"id": 0, "image": "dots.png"}, {"id": 3, "image": "dots.png", "x": 1, "y": 0, "width": 1, "height": 1}]},
+        '<?xml version="1.0" encoding="UTF-8"?>\n<tileset version="1.10" name="ext" tilewidth="8" tileheight="8" tilecount="4" columns="0">\n'
+        ' <tile id="0"><image source="dots.png" width="8" height="4"/></tile>\n'
+        ' <tile id="3" x="4" y="0" width="4" height="4"><image source="dots.png" width="8" height="4"/></tile>\n'
+        ' <tile id="4"><image source="dots.png" width="8" height="4"/><animation><frame tileid="3" duration="100"/><frame tileid="0" duration="100"/></animation></tile>\n'
+        ' <tile id="5"><image source="big.png" width="8" height="8"/></tile>\n</tileset>\n')
+    json.dump({"type": "tileset", "name": "ext", "tilewidth": 8, "tileheight": 8, "columns": 0, "tiles": [
+        {"id": 0, "image": "dots.png"}, {"id": 3, "image": "dots.png", "x": 4, "y": 0, "width": 4, "height": 4},
+        {"id": 4, "image": "dots.png", "animation": [{"tileid": 3, "duration": 100}]}, {"id": 5, "image": "big.png"}]},
         open(os.path.join(out, "ext.tsj"), "w"))
     embedded = ('<tileset firstgid="1" name="tiles" tilewidth="4" tileheight="4" spacing="1" margin="1" tilecount="4" columns="2">'
                 '<image source="tiles.png" width="11" height="11"/></tileset>')
@@ -146,23 +154,41 @@ def tiles_world():
     open(os.path.join(out, "t1.tmx"), "w").write(
         '<?xml version="1.0" encoding="UTF-8"?>\n<map version="1.10" orientation="orthogonal" width="4" height="2" tilewidth="4" tileheight="4" infinite="0">\n'
         f' {embedded}\n <tileset firstgid="5" source="ext.tsx"/>\n'
-        f' <layer id="1" name="Ground" width="4" height="2"><data encoding="csv">1,2,3,4,\n5,8,{flipped},0</data></layer>\n'
+        f' <layer id="1" name="Ground" width="4" height="2"><data encoding="csv">1,2,3,4,\n5,0,{flipped},0</data></layer>\n'
         ' <group id="4" name="Group" opacity="0.5"><layer id="2" name="Top" width="4" height="2"><data encoding="csv">0,0,0,0,\n0,0,0,1</data></layer></group>\n'
         ' <layer id="3" name="Hidden" width="4" height="2" visible="0"><data encoding="csv">3,0,0,0,\n0,0,0,0</data></layer>\n</map>\n')
     json.dump({"type": "map", "width": 2, "height": 1, "tilewidth": 4, "tileheight": 4, "infinite": False,
                "tilesets": [{"firstgid": 1, "name": "tiles", "tilewidth": 4, "tileheight": 4, "spacing": 1, "margin": 1, "tilecount": 4,
                              "columns": 2, "image": "tiles.png", "imagewidth": 11, "imageheight": 11},
                             {"firstgid": 10, "source": "ext.tsj"}],
-               "layers": [{"type": "tilelayer", "name": "Ground", "width": 2, "height": 1, "data": [3, 13]}]},
+               "layers": [{"type": "tilelayer", "name": "Ground", "width": 2, "height": 1, "data": [3, 14]},
+                          {"type": "imagelayer", "name": "Top", "image": "sky.png", "repeatx": True, "visible": False}]},
               open(os.path.join(out, "t2.tmj"), "w"))
     # t3: uses a tileset whose image is missing
     open(os.path.join(out, "t3.tmx"), "w").write(
         '<?xml version="1.0" encoding="UTF-8"?>\n<map version="1.10" orientation="orthogonal" width="1" height="1" tilewidth="4" tileheight="4" infinite="0">\n'
         ' <tileset firstgid="1" name="gone" tilewidth="4" tileheight="4" tilecount="1" columns="1"><image source="missing.png" width="4" height="4"/></tileset>\n'
         ' <layer id="1" name="Ground" width="1" height="1"><data encoding="csv">1</data></layer>\n</map>\n')
+    # t4 (6 x 3): image layer Sky (green, repeated across row 1), tile layer Things, image layer Overlay (red on the right
+    # half of cell (0,0)). Things: (0,2) ext 3 (white); (1,2) ext 5 (8 x 8 blue: cells (1..2, 1..2)); (4,0) ext 4 (animated:
+    # white); (4,2) ext 0 flipped left-right (white, black); (5,0) a grid-sized 8 x 8 tile (blue, one cell).
+    things = [0] * 18
+    things[2 * 6 + 0] = 5 + 3
+    things[2 * 6 + 1] = 5 + 5
+    things[0 * 6 + 4] = 5 + 4
+    things[2 * 6 + 4] = 0x80000000 | 5
+    things[0 * 6 + 5] = 20
+    open(os.path.join(out, "t4.tmx"), "w").write(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<map version="1.10" orientation="orthogonal" width="6" height="3" tilewidth="4" tileheight="4" infinite="0">\n'
+        f' {embedded}\n <tileset firstgid="5" source="ext.tsx"/>\n'
+        ' <tileset firstgid="20" name="grid" tilewidth="8" tileheight="8" tilecount="1" columns="1" tilerendersize="grid"><image source="big.png" width="8" height="8"/></tileset>\n'
+        ' <imagelayer id="1" name="Sky" offsety="4" repeatx="1"><image source="sky.png" width="4" height="4"/></imagelayer>\n'
+        f' <layer id="2" name="Things" width="6" height="3"><data encoding="csv">{",".join(str(v) for v in things)}</data></layer>\n'
+        ' <imagelayer id="3" name="Overlay" offsetx="2"><image source="half.png" width="2" height="4"/></imagelayer>\n</map>\n')
     json.dump({"type": "world", "maps": [{"fileName": "t1.tmx", "x": 0, "y": 0, "width": 16, "height": 8},
                                          {"fileName": "t2.tmj", "x": 0, "y": 8, "width": 8, "height": 4},
-                                         {"fileName": "t3.tmx", "x": 16, "y": 0, "width": 4, "height": 4}]},
+                                         {"fileName": "t3.tmx", "x": 16, "y": 0, "width": 4, "height": 4},
+                                         {"fileName": "t4.tmx", "x": 100, "y": 0, "width": 24, "height": 12}]},
               open(os.path.join(out, "tiles.world"), "w"))
 
 

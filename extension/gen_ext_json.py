@@ -74,7 +74,7 @@ act("Save", "LoadState", "Load discovered map from text", "Load discovered map f
 # Added later: at the end, so the ids above stay
 act("Style", "SetMapBackground", "Set map background", "Set map background to %0, Tiled layers %1",
     (I, "0 = show the fill colour, 1 = show Tiled layers (each tile as the average colour of its picture) (overrides Map background)"),
-    (T, "Tile layer names, separated by commas, for 1 (blank = every visible tile layer)"))
+    (T, "Tile and image layer names, separated by commas, for 1 (blank = every visible tile and image layer)"))
 
 # ---------------------------------------------------------------- conditions
 con("", "OnError", "On error", "%o : On error", triggered=True)
@@ -135,8 +135,8 @@ PROPS = [
     prop("Reveal mode", "Combo Box", "As visited: everything inside the Fusion window appears. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything.", "As visited", Items=["As visited", "Sight", "By action only"]),
     group("Style", "Start values; the actions of the same name in the Style submenu change them while the game runs."),
     prop("Map detail", "Combo Box", "How maps are drawn. Tiles with walls: every tile, with the walls (solid Tiled layers and objects) left out and outlined, so rooms show their shape. Tiles without walls: every tile of the discovered area as one plain shape. Screens: one block per Fusion window-sized part of a map, the classic room grid. 'Set show walls' and 'Set block size' change it while the game runs.", "Tiles with walls", Items=["Tiles with walls", "Tiles without walls", "Screens"]),
-    prop("Map background", "Combo Box", "What discovered places are filled with. Show fill colour: the fill colour below. Show Tiled layers: the map's own tiles, each drawn as one dot of the average colour of its picture, walls included. The tileset images must be shipped with the game, next to the maps as in Tiled. 'Set map background' changes it while the game runs.", "Show fill colour", Items=["Show fill colour", "Show Tiled layers"]),
-    prop("Map background layers", "Editbox String", "For Show Tiled layers: tile layer names, separated by commas (drawn in the map's order, bottom layer first). Blank = every visible tile layer. Fewer layers load faster.", ""),
+    prop("Map background", "Combo Box", "What discovered places are filled with. Show fill colour: the fill colour below. Show Tiled layers: the map's own tile and image layers, each tile drawn as one dot of the average colour of its picture, walls included. The tileset images must be shipped with the game, next to the maps as in Tiled. 'Set map background' changes it while the game runs.", "Show fill colour", Items=["Show fill colour", "Show Tiled layers"]),
+    prop("Map background layers", "Editbox String", "For Show Tiled layers: tile and image layer names, separated by commas (drawn in the map's order, bottom layer first). Blank = every visible tile and image layer. Fewer layers load faster.", ""),
     prop("Fill colour", "Color", "Fill of discovered places, unless a section or map has its own (Set colours, or the fill colour property). With Show Tiled layers, used for maps whose tiles cannot be read.", bgr(0x4070B0)),
     prop("Outline colour", "Color", "Outline of discovered places, unless a section or map has its own.", bgr(0xE0E8FF)),
     prop("Outline width", "Editbox Number", "Outline width in screen pixels (0 = no outline).", 1),

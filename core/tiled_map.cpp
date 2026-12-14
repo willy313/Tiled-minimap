@@ -179,7 +179,9 @@ static void readXmlObject(const pugi::xml_node& o, double offX, double offY, Map
 	map.objects.push_back(std::move(obj));
 }
 
-static bool readXmlLayers(const pugi::xml_node& parent, double offX, double offY, bool shown, double opacity, MapFile& map, std::string& error) {
+static int nextLayerOrder(const MapFile& map) { return (int)(map.tileLayers.size() + map.imageLayers.size()); }
+
+static bool readXmlLayers(const pugi::xml_node& parent, const std::string& folder, double offX, double offY, bool shown, double opacity, MapFile& map, std::string& error) {
 	for (const auto& node : parent.children()) {
 		const std::string kind = node.name();
 		const double x = offX + node.attribute("offsetx").as_double(), y = offY + node.attribute("offsety").as_double();
@@ -190,6 +192,7 @@ static bool readXmlLayers(const pugi::xml_node& parent, double offX, double offY
 			layer.name = node.attribute("name").as_string();
 			layer.visible = visible;
 			layer.opacity = alpha;
+			layer.order = nextLayerOrder(map);
 			layer.width = node.attribute("width").as_int(map.width);
 			layer.height = node.attribute("height").as_int(map.height);
 			const auto data = node.child("data");
@@ -202,10 +205,23 @@ static bool readXmlLayers(const pugi::xml_node& parent, double offX, double offY
 				for (const auto& t : data.children("tile")) { if (i < layer.gids.size()) { layer.gids[i++] = t.attribute("gid").as_uint(); } }
 			}
 			map.tileLayers.push_back(std::move(layer));
+		} else if (kind == "imagelayer") {
+			ImageLayer layer;
+			layer.name = node.attribute("name").as_string();
+			layer.visible = visible;
+			layer.opacity = alpha;
+			layer.order = nextLayerOrder(map);
+			const std::string source = node.child("image").attribute("source").as_string();
+			if (!source.empty()) { layer.image = joinPath(folder, source); }
+			layer.x = x;
+			layer.y = y;
+			layer.repeatX = node.attribute("repeatx").as_int() != 0;
+			layer.repeatY = node.attribute("repeaty").as_int() != 0;
+			map.imageLayers.push_back(std::move(layer));
 		} else if (kind == "objectgroup") {
 			for (const auto& o : node.children("object")) { readXmlObject(o, x, y, map); }
 		} else if (kind == "group") {
-			if (!readXmlLayers(node, x, y, visible, alpha, map, error)) { return false; }
+			if (!readXmlLayers(node, folder, x, y, visible, alpha, map, error)) { return false; }
 		}
 	}
 	return true;
@@ -219,14 +235,19 @@ static void readXmlTileset(const pugi::xml_node& node, const std::string& folder
 	ts.spacing = node.attribute("spacing").as_int();
 	ts.margin = node.attribute("margin").as_int();
 	ts.tileCount = node.attribute("tilecount").as_int();
+	ts.offsetX = node.child("tileoffset").attribute("x").as_int();
+	ts.offsetY = node.child("tileoffset").attribute("y").as_int();
+	ts.gridSize = std::string(node.attribute("tilerendersize").as_string()) == "grid";
 	const auto image = node.child("image");
 	if (image) { ts.image = joinPath(folder, image.attribute("source").as_string()); }
 	for (const auto& tile : node.children("tile")) {
 		const auto own = tile.child("image");
-		if (!own) { continue; }
+		const auto frame = tile.child("animation").child("frame");
+		if (!own && !frame) { continue; }
 		Tileset::TileImage t;
 		t.id = tile.attribute("id").as_int();
-		t.image = joinPath(folder, own.attribute("source").as_string());
+		if (own) { t.image = joinPath(folder, own.attribute("source").as_string()); }
+		if (frame) { t.firstFrame = frame.attribute("tileid").as_int(); }
 		t.x = tile.attribute("x").as_int();   // Tiled 1.9+: the part of the image this tile uses
 		t.y = tile.attribute("y").as_int();
 		t.width = tile.attribute("width").as_int();
@@ -255,7 +276,7 @@ static bool parseTmx(const std::string& text, const std::string& path, MapFile& 
 		else { readXmlTileset(node, folder, ts); }
 		map.tilesets.push_back(std::move(ts));
 	}
-	return readXmlLayers(root, 0, 0, true, 1, map, error);
+	return readXmlLayers(root, folder, 0, 0, true, 1, map, error);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -314,7 +335,7 @@ static void readJsonObject(const json& o, double offX, double offY, MapFile& map
 	map.objects.push_back(std::move(obj));
 }
 
-static bool readJsonLayers(const json& parent, double offX, double offY, bool shown, double opacity, MapFile& map, std::string& error) {
+static bool readJsonLayers(const json& parent, const std::string& folder, double offX, double offY, bool shown, double opacity, MapFile& map, std::string& error) {
 	if (!parent.contains("layers") || !parent["layers"].is_array()) { return true; }
 	for (const auto& node : parent["layers"]) {
 		const std::string kind = str(node, "type");
@@ -326,6 +347,7 @@ static bool readJsonLayers(const json& parent, double offX, double offY, bool sh
 			layer.name = str(node, "name");
 			layer.visible = visible;
 			layer.opacity = alpha;
+			layer.order = nextLayerOrder(map);
 			layer.width = (int)num(node, "width", map.width);
 			layer.height = (int)num(node, "height", map.height);
 			if (node.contains("chunks")) { error = "Layer '" + layer.name + "' is from an infinite map, which is not supported."; return false; }
@@ -338,12 +360,24 @@ static bool readJsonLayers(const json& parent, double offX, double offY, bool sh
 				if (!decodeLayerData(data.get<std::string>(), str(node, "encoding"), str(node, "compression"), layer, error)) { return false; }
 			}
 			map.tileLayers.push_back(std::move(layer));
+		} else if (kind == "imagelayer") {
+			ImageLayer layer;
+			layer.name = str(node, "name");
+			layer.visible = visible;
+			layer.opacity = alpha;
+			layer.order = nextLayerOrder(map);
+			if (!str(node, "image").empty()) { layer.image = joinPath(folder, str(node, "image")); }
+			layer.x = x;
+			layer.y = y;
+			layer.repeatX = node.value("repeatx", false);
+			layer.repeatY = node.value("repeaty", false);
+			map.imageLayers.push_back(std::move(layer));
 		} else if (kind == "objectgroup") {
 			if (node.contains("objects") && node["objects"].is_array()) {
 				for (const auto& o : node["objects"]) { readJsonObject(o, x, y, map); }
 			}
 		} else if (kind == "group") {
-			if (!readJsonLayers(node, x, y, visible, alpha, map, error)) { return false; }
+			if (!readJsonLayers(node, folder, x, y, visible, alpha, map, error)) { return false; }
 		}
 	}
 	return true;
@@ -356,13 +390,21 @@ static void readJsonTileset(const json& node, const std::string& folder, Tileset
 	ts.spacing = (int)num(node, "spacing");
 	ts.margin = (int)num(node, "margin");
 	ts.tileCount = (int)num(node, "tilecount");
+	if (node.contains("tileoffset") && node["tileoffset"].is_object()) {
+		ts.offsetX = (int)num(node["tileoffset"], "x");
+		ts.offsetY = (int)num(node["tileoffset"], "y");
+	}
+	ts.gridSize = str(node, "tilerendersize") == "grid";
 	if (!str(node, "image").empty()) { ts.image = joinPath(folder, str(node, "image")); }
 	if (!node.contains("tiles") || !node["tiles"].is_array()) { return; }
 	for (const auto& tile : node["tiles"]) {
-		if (!tile.is_object() || str(tile, "image").empty()) { continue; }
+		if (!tile.is_object()) { continue; }
+		const bool animated = tile.contains("animation") && tile["animation"].is_array() && !tile["animation"].empty() && tile["animation"][0].is_object();
+		if (str(tile, "image").empty() && !animated) { continue; }
 		Tileset::TileImage t;
 		t.id = (int)num(tile, "id");
-		t.image = joinPath(folder, str(tile, "image"));
+		if (!str(tile, "image").empty()) { t.image = joinPath(folder, str(tile, "image")); }
+		if (animated) { t.firstFrame = (int)num(tile["animation"][0], "tileid"); }
 		t.x = (int)num(tile, "x");
 		t.y = (int)num(tile, "y");
 		t.width = (int)num(tile, "width");
@@ -380,8 +422,8 @@ static bool parseTmj(const std::string& text, const std::string& path, MapFile& 
 	map.tileWidth = (int)num(root, "tilewidth");
 	map.tileHeight = (int)num(root, "tileheight");
 	readJsonProperties(root, map.properties);
+	const std::string folder = folderOf(path);
 	if (root.contains("tilesets") && root["tilesets"].is_array()) {
-		const std::string folder = folderOf(path);
 		for (const auto& node : root["tilesets"]) {
 			if (!node.is_object()) { continue; }
 			Tileset ts;
@@ -391,7 +433,7 @@ static bool parseTmj(const std::string& text, const std::string& path, MapFile& 
 			map.tilesets.push_back(std::move(ts));
 		}
 	}
-	return readJsonLayers(root, 0, 0, true, 1, map, error);
+	return readJsonLayers(root, folder, 0, 0, true, 1, map, error);
 }
 
 bool parseMap(const std::string& text, const std::string& path, MapFile& out, std::string& error) {

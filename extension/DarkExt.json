@@ -706,7 +706,7 @@
 					],
 					[
 						"Text",
-						"Tile layer names, separated by commas, for 1 (blank = every visible tile layer)"
+						"Tile and image layer names, separated by commas, for 1 (blank = every visible tile and image layer)"
 					]
 				]
 			}
@@ -906,7 +906,7 @@
 			{
 				"Title": "Map background",
 				"Type": "Combo Box",
-				"Info": "What discovered places are filled with. Show fill colour: the fill colour below. Show Tiled layers: the map's own tiles, each drawn as one dot of the average colour of its picture, walls included. The tileset images must be shipped with the game, next to the maps as in Tiled. 'Set map background' changes it while the game runs.",
+				"Info": "What discovered places are filled with. Show fill colour: the fill colour below. Show Tiled layers: the map's own tile and image layers, each tile drawn as one dot of the average colour of its picture, walls included. The tileset images must be shipped with the game, next to the maps as in Tiled. 'Set map background' changes it while the game runs.",
 				"DefaultState": "Show fill colour",
 				"Items": [
 					"Show fill colour",
@@ -916,7 +916,7 @@
 			{
 				"Title": "Map background layers",
 				"Type": "Editbox String",
-				"Info": "For Show Tiled layers: tile layer names, separated by commas (drawn in the map's order, bottom layer first). Blank = every visible tile layer. Fewer layers load faster.",
+				"Info": "For Show Tiled layers: tile and image layer names, separated by commas (drawn in the map's order, bottom layer first). Blank = every visible tile and image layer. Fewer layers load faster.",
 				"DefaultState": ""
 			},
 			{

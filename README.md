@@ -98,11 +98,18 @@ groups are found. Tilesets and their images are only read for the *Show Tiled la
   walls* draws the discovered area as plain shapes; *Screens* draws one block per Fusion-window-sized part of a map, the classic
   room grid (no walls). *Set show walls* and *Set block size* (tiles per block, 0 = screen-sized) change it while the game runs.
 - **Map background**: *Show fill colour* fills discovered places with the fill colour. *Show Tiled layers* fills them with the
-  map's own tiles, each tile drawn as the average colour of its picture (see-through pixels count less, so a tile that is half
-  empty is half see-through), walls included. **Map background layers** names the tile layers to use (comma-separated, drawn in
-  the map's order); blank uses every visible tile layer. Layer opacity and group opacity are applied; flipped tiles keep their
-  colour; animations, tints and image layers are ignored. *Set map background* changes both while the game runs.
-  - Tilesets inside the map, `.tsx` and `.tsj` tileset files, image collections, and PNG, JPEG, BMP, GIF or TGA images all work.
+  map's own tile and image layers, one dot per tile position in the average colour of what Tiled draws there (see-through
+  pixels count less, so a tile that is half empty is half see-through), walls included. **Map background layers** names the
+  layers to use (comma-separated, drawn in the map's order); blank uses every visible tile and image layer. *Set map background*
+  changes both while the game runs.
+  - Tiles from a tileset image or a collection of images (including a part of an image) work. A tile bigger than the map's
+    tiles covers every position it reaches, from the bottom-left corner of its place and moved by the tileset's offset, as in
+    Tiled; with the tileset's render size set to *Map grid size* it fills one position. Bigger tiles that are flipped are
+    mirrored.
+  - Animated tiles show their first frame; the minimap does not animate.
+  - Image layers are placed at their offset and repeated if *Repeat X / Y* is on; parallax is ignored.
+  - Layer and group opacity are applied; tints are ignored. Tiles drawn on object layers (tile objects) are not drawn.
+  - Tilesets inside the map, `.tsx` and `.tsj` tileset files, and PNG, JPEG, BMP, GIF or TGA images all work.
     Paths are relative to the file that names them, as in Tiled, so ship the tilesets and their images with the game in the same
     places. Only tilesets that the chosen layers use are read.
   - Each map's colours are worked out the first time the map is drawn: a tileset is read once (its image is decoded, reduced to

@@ -34,14 +34,14 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	LinkAction(9, RevealMap);
 	LinkAction(10, RevealSection);
 	LinkAction(11, RevealAll);
-	LinkAction(12, ResetMap);
+	LinkAction(12, ResetExploration);
 	LinkAction(13, SetRevealMode);
 	LinkAction(14, SetShowWalls);
 	LinkAction(15, SetBlockSize);
 	LinkAction(16, SetColors);
 	LinkAction(17, SetOutlineWidth);
 	LinkAction(18, SetKnownOpacity);
-	LinkAction(19, SetBackground);
+	LinkAction(19, SetMinimapBackground);
 	LinkAction(20, SetCollisionLayers);
 	LinkAction(21, SetSolidObjectProperty);
 	LinkAction(22, SetTiledObjectSolid);
@@ -55,11 +55,12 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	LinkAction(30, FollowPlayer);
 	LinkAction(31, FitWorld);
 	LinkAction(32, SetMinimapSize);
-	LinkAction(33, SaveToFile);
-	LinkAction(34, LoadFromFile);
-	LinkAction(35, LoadState);
-	LinkAction(36, SetMapBackground);
+	LinkAction(33, SaveExploration);
+	LinkAction(34, LoadExploration);
+	LinkAction(35, LoadExplorationText);
+	LinkAction(36, SetRoomBackground);
 	LinkAction(37, SetOpacity);
+	LinkAction(38, SetMapDetail);
 	LinkCondition(0, OnError);
 	LinkCondition(1, IsMapVisited);
 	LinkCondition(2, IsSectionRevealed);
@@ -67,7 +68,7 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	LinkExpression(0, CurrentMap);
 	LinkExpression(1, ExploredPercent);
 	LinkExpression(2, Zoom);
-	LinkExpression(3, DiscoveredMapText);
+	LinkExpression(3, ExplorationText);
 	LinkExpression(4, TiledObjectAt);
 	LinkExpression(5, TiledObjectMarker);
 	LinkExpression(6, MinimapXOf);
@@ -88,9 +89,8 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	const std::string reveal = str(PropId::RevealMode);
 	explorer.mode = reveal == "Sight" ? minimap::RevealMode::Sight : reveal == "By action only" ? minimap::RevealMode::ActionOnly : minimap::RevealMode::AsVisited;
 	const std::string detail = str(PropId::MapDetail);
-	style.showWalls = detail != "Tiles without walls" && detail != "Screens";
-	blockTiles = detail == "Screens" ? 0 : 1;
-	style.tileBackground = props.IsPropChecked(PropId::ShowTiledLayersAsMapBackground);
+	SetMapDetail(detail == "Screens" ? 2 : detail == "Tiles without walls" ? 1 : 0);
+	style.tileBackground = props.IsPropChecked(PropId::ShowTiledLayersAsRoomBackground);
 	style.fillOpacity = std::clamp(num(PropId::FillOpacity), 0, 100);
 	style.outlineOpacity = std::clamp(num(PropId::OutlineOpacity), 0, 100);
 	style.everywhere = minimap::Colors{ rgb(num(PropId::FillColour)), rgb(num(PropId::OutlineColour)) };
@@ -104,7 +104,7 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	startNames.section = str(PropId::SectionProperty);
 	startNames.fillColor = str(PropId::FillColourProperty);
 	startNames.outlineColor = str(PropId::OutlineColourProperty);
-	startNames.backgroundLayers = str(PropId::MapBackgroundLayers);
+	startNames.backgroundLayers = str(PropId::RoomBackgroundLayers);
 
 	// The minimap is the object's size from the frame editor. With manual display nothing else gives the object a size, and
 	// Fusion does not call Display() for a 0x0 object.
@@ -523,7 +523,7 @@ REFLAG Extension::Handle()
 			if (!r.loadError.empty() && session->reportedMapErrors.insert((int)i).second)
 				SetError(r.loadError);
 			if (!r.pictureError.empty() && session->reportedPictureErrors.insert((int)i).second)
-				SetError("Map background: " + r.pictureError + " The map is filled with the fill colour.");
+				SetError("Room background: " + r.pictureError + " The map is filled with the fill colour only.");
 		}
 	}
 
@@ -562,7 +562,7 @@ void Extension::FillRect(int x, int y, int w, int h, std::uint32_t rgb, int opac
 	}
 }
 
-// A rectangle filled with a map's tile colours (the "Show Tiled layers" map background)
+// A rectangle filled with a map's tile colours ("Show Tiled layers as room background")
 void Extension::FillTiles(const minimap::DrawRect& r)
 {
 	const int x0 = std::max(r.x, 0), y0 = std::max(r.y, 0), x1 = std::min(r.x + r.w, viewW), y1 = std::min(r.y + r.h, viewH);

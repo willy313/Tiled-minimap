@@ -25,13 +25,21 @@ The map is drawn straight into the frame (manual display). Direct3D 9 or 11 disp
 5. Set up markers in the **Markers window** (double-click the object, see below).
 
 The world and everything discovered stay between frames as long as the frames use the same world file (or leave **World file**
-blank). A new game starts with *Reveal > Reset discovered map*.
+blank). A new game starts with *Reveal > Reset exploration*.
 
 ## Words
 
-- A **map** is one Tiled map of the world. The **current map** is the one this Fusion frame shows: game positions (of the player,
+The extension's names keep to four words:
+
+- A **map** is one Tiled map (`map1.tmx`). The **current map** is the one this Fusion frame shows: game positions (of the player,
   of *Center view on*, of the position expressions and conditions) are inside it, or world positions when it is the whole world.
-- The **minimap** is what this object draws.
+- The **world** is all the maps together, as placed by the `.world` file.
+- The **minimap** is what this object draws: its size, view and background.
+- **Exploration** is what the player has found so far: the discovered places, and what the save actions keep.
+
+Other words:
+
+- A **room** is the open space inside the walls; the *Room background* fills it.
 - A **marker** is a named picture (a map pin until it is given one). Markers show Tiled objects (*Show Tiled objects as marker* picks them by class or name, in every
   map), Fusion objects (*Show marker at Fusion object*, one marker per instance, following it) and the player.
 - *Set Tiled object marker* gives one Tiled object another marker: a chest shown as `chest closed` becomes `chest open`, and a blank
@@ -86,7 +94,7 @@ property `Minimap` of a class with the members `fill_color` and `outline_color` 
 class's default value into the map file, so set the value on the map (it then shows in bold), or give the class no default.
 
 Maps must be finite. Tile layers can be CSV or base64 (uncompressed, zlib or gzip); `.tmx` and `.tmj` both work, and layers inside
-groups are found. Tilesets and their images are only read for the *Show Tiled layers* map background (see below).
+groups are found. Tilesets and their images are only read for *Show Tiled layers as room background* (see below).
 
 ## Reveal and style
 
@@ -96,16 +104,17 @@ groups are found. Tilesets and their images are only read for the *Show Tiled la
   reveals the walls it touches. *By action only* leaves it to *Reveal map / section / whole world*, which work in every mode.
 - **Map detail**: *Tiles with walls* draws every tile and leaves walls out (outlined), so rooms show their shape; *Tiles without
   walls* draws the discovered area as plain shapes; *Screens* draws one block per Fusion-window-sized part of a map, the classic
-  room grid (no walls). *Set show walls* and *Set block size* (tiles per block, 0 = screen-sized) change it while the game runs.
+  room grid (no walls). *Set map detail* changes it while the game runs. (*Set show walls* and *Set block size* did this before;
+  they are no longer in the menu, but events that use them still work.)
 - **Properties panel**: *General* holds the world file, reveal mode, known opacity and map detail. *Style* has three folders:
-  *Map background* (Tiled layers, fill colour and opacity), *Outline* (width, colour, opacity) and *Minimap background* (the
-  colour and opacity of the whole minimap rectangle, behind the maps).
+  *Room background* (Tiled layers, fill colour and opacity), *Outline* (width, colour, opacity) and *Minimap background* (the
+  colour and opacity of the whole minimap rectangle, behind the maps; *Set minimap background* changes it while the game runs).
 - **Known opacity** fades places revealed by an action but not seen yet: their fill, tiles and outline.
-- **Map background**: discovered places are filled with the **Fill colour** at the **Fill opacity**. With **Show Tiled layers
-  as map background** checked, the map's own tile and image layers are drawn over the fill, one dot per tile position in the
+- **Room background**: discovered places are filled with the **Fill colour** at the **Fill opacity**. With **Show Tiled layers
+  as room background** checked, the map's own tile and image layers are drawn over the fill, one dot per tile position in the
   average colour of what Tiled draws there (see-through pixels count less, so a tile that is half empty is half see-through,
-  and shows the fill), walls included. The fill itself stays inside the walls. Fill opacity 0 shows the tiles only. **Map background layers** names the layers to use
-  (comma-separated, drawn in the map's order); blank uses every visible tile and image layer. *Set map background* changes
+  and shows the fill), walls included. The fill itself stays inside the walls. Fill opacity 0 shows the tiles only. **Room background layers** names the layers to use
+  (comma-separated, drawn in the map's order); blank uses every visible tile and image layer. *Set room background* changes
   both while the game runs, *Set opacity* the fill and outline opacity.
   - Tiles from a tileset image or a collection of images (including a part of an image) work. A tile bigger than the map's
     tiles covers every position it reaches, from the bottom-left corner of its place and moved by the tileset's offset, as in
@@ -132,8 +141,8 @@ groups are found. Tilesets and their images are only read for the *Show Tiled la
 
 ## Saving
 
-*Save discovered map* writes a file (folders are created); *Load discovered map* reads it. `DiscoveredMapText$(` gives the same
-contents as one line of text, for games with their own save system; *Load discovered map from text* puts it back. It holds the
+*Save exploration* writes a file (folders are created); *Load exploration* reads it. `ExplorationText$(` gives the same
+contents as one line of text, for games with their own save system; *Load exploration from text* puts it back. It holds the
 discovered tiles, which maps were entered or revealed, the solid objects switched on or off, the markers given to Tiled objects,
 which Tiled objects are shown as which marker and the marker visibilities. Maps are stored by name and objects by Tiled object ID, so a save
 still loads after you add maps. Markers of Fusion objects and the player are not saved: the frame's events set them.
@@ -172,7 +181,7 @@ small DarkEdif mock (`tests/mock/`), checks every C++ signature against `DarkExt
 | `core/reveal` | Reveal modes, sight flood fill, reveal actions |
 | `core/save_state` | Save / load as one line of text |
 | `core/render` | Map shapes cached as merged rectangles; colours; view (pan, zoom) |
-| `core/tile_colors` | One colour per tile for the *Show Tiled layers* map background (images decoded with `third_party/stb`) |
+| `core/tile_colors` | One colour per tile for *Show Tiled layers as room background* (images decoded with `third_party/stb`) |
 | `core/markers` | Markers of Tiled objects, Fusion objects and the player: what is visible, and where |
 | `extension/` | DarkEdif glue: actions, conditions, expressions, drawing; `MarkersDialog.cpp` is the Markers window, `MarkerSlots.hpp` its list |
 

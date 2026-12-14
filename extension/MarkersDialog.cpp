@@ -440,7 +440,7 @@ const Tip kTips[] = {
 		L"Letter case is ignored (Chest and chest are the same marker), so every marker needs a different name.\r\n\r\n"
 		L"If you rename a marker, change the events that use the old name too." },
 	{ IdPictureInfo, IdPictureLabel,
-		L"The picture drawn on the minimap at the marker's spot, at its own size (it is not scaled with the map).\r\n\r\n"
+		L"The picture drawn on the minimap at the marker's spot, at its own size (it is not scaled with the minimap).\r\n\r\n"
 		L"The hot spot (the blue cross) is the point placed on the spot: put it on the tip of a pin, or in the middle of "
 		L"an icon.\r\n\r\n"
 		L"Edit picture opens Fusion's picture editor, where you can draw or import an image and move its hot spot. "

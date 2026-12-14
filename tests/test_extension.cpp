@@ -66,8 +66,12 @@ static void testJsonMatchesCpp() {
 			}
 		};
 		walk(u[k.menu], false);
-		// Every entry is in the menu once, except action 2 (Set marker image): left out of the menu, kept for old events
-		for (size_t i = 0; i < list.size(); ++i) { CHECK(inMenu[(int)i] == (k.kind == 'A' && i == 2 ? 0 : 1)); }
+		// Every entry is in the menu once, except actions left out of the menu but kept for old events: 2 (Set marker
+		// image), 14 (Set show walls) and 15 (Set block size)
+		for (size_t i = 0; i < list.size(); ++i) {
+			const bool hidden = k.kind == 'A' && (i == 2 || i == 14 || i == 15);
+			CHECK(inMenu[(int)i] == (hidden ? 0 : 1));
+		}
 		if (k.kind == 'A') { CHECK(headings == 5); }
 	}
 	// No property sets (the markers are in the Markers window); its button is an Edit button
@@ -311,10 +315,10 @@ static void testFrameMap() {
 
 	// Background at 50 % over a white frame
 	clearFrame(fusion(0xFFFFFF));
-	ext.SetBackground(bgr(0x000000), 50);
+	ext.SetMinimapBackground(bgr(0x000000), 50);
 	ext.Display();
 	CHECK(at(209, 119) == fusion(0x7F7F7F) || at(209, 119) == fusion(0x808080));
-	ext.SetBackground(0, 0);
+	ext.SetMinimapBackground(0, 0);
 
 	// Colours: the map's own colours win; -1 = no fill
 	ext.SetColors(2, _T("a"), bgr(0x112233), -1);
@@ -330,33 +334,41 @@ static void testFrameMap() {
 	ext.SetColors(5, _T(""), 0, 0);
 	ext.style.maps.clear();
 	// Plain blocks: the wall corner is filled too
-	ext.SetShowWalls(0);
+	ext.SetMapDetail(1);   // tiles without walls
 	clearFrame();
 	ext.Display();
+	CHECK(!ext.style.showWalls && ext.blockTiles == 1);
 	CHECK(at(ext.MinimapXOf(4), ext.MinimapYOf(4)) == fusion(0x00FF00) || at(ext.MinimapXOf(4), ext.MinimapYOf(4)) == fusion(0xFFFFFF));
-	ext.SetShowWalls(1);
-	ext.SetBlockSize(0);
+	ext.SetMapDetail(2);   // screens
 	ext.Handle();
-	CHECK(ext.style.blockTiles == 0 && ext.style.blockW == 640);
-	ext.SetBlockSize(1);
+	CHECK(!ext.style.showWalls && ext.style.blockTiles == 0 && ext.style.blockW == 640);
+	ext.SetMapDetail(0);   // tiles with walls
+	CHECK(ext.style.showWalls && ext.blockTiles == 1);
+	ext.SetMapDetail(3);
+	ext.Handle();
+	CHECK(std::string(ext.Error()).find("Set map detail") != std::string::npos);
+	ext.SetShowWalls(0);   // the older actions (no longer in the menu) still work
+	ext.SetBlockSize(0);
+	CHECK(!ext.style.showWalls && ext.blockTiles == 0);
+	ext.SetMapDetail(0);
 
 	// Save and load, as text and as a file
-	const std::string saved = ext.DiscoveredMapText();
+	const std::string saved = ext.ExplorationText();
 	CHECK(saved.rfind("TMM2;R,a,", 0) == 0 && saved.find(";S,a,5,0") != std::string::npos && saved.find(";O,a,9,locked") != std::string::npos);
 	CHECK(saved.find(";T,0,chest,Chest") != std::string::npos && saved.find(";V,enemy,0") != std::string::npos);
-	ext.ResetMap();
+	ext.ResetExploration();
 	CHECK(ext.ExploredPercent() == 0 && !ext.IsMapVisited(_T("a")) && std::string(ext.TiledObjectMarker(9, _T(""))) == "Chest" && ext.world().rooms[0].isSolid(10, 5));
-	ext.LoadState(saved.c_str());
-	CHECK(std::string(ext.DiscoveredMapText()) == saved && ext.IsMapVisited(_T("a")));
+	ext.LoadExplorationText(saved.c_str());
+	CHECK(std::string(ext.ExplorationText()) == saved && ext.IsMapVisited(_T("a")));
 	const std::string file = std::string(std::getenv("TMPDIR") ? std::getenv("TMPDIR") : "/tmp") + "/minimap_test/saves/slot1.txt";
 	std::remove(file.c_str());
-	ext.SaveToFile(file.c_str());
-	ext.ResetMap();
-	ext.LoadFromFile(file.c_str());
-	CHECK(std::string(ext.DiscoveredMapText()) == saved);
+	ext.SaveExploration(file.c_str());
+	ext.ResetExploration();
+	ext.LoadExploration(file.c_str());
+	CHECK(std::string(ext.ExplorationText()) == saved);
 	ext.Runtime.events.clear();
-	ext.LoadFromFile(_T("data/no_such_save.txt"));
-	ext.LoadState(_T("rubbish"));
+	ext.LoadExploration(_T("data/no_such_save.txt"));
+	ext.LoadExplorationText(_T("rubbish"));
 	ext.Handle();
 	CHECK(countErrors(ext) == 2 && std::string(ext.Error()).find("not a saved") != std::string::npos);
 
@@ -502,13 +514,13 @@ static void testWholeWorld() {
 	CHECK(!ext2.IsMapVisited(_T("b")) && ext2.IsMapVisited(_T("a")));
 }
 
-// Map background "Show Tiled layers as map background": each tile drawn in the average colour of its picture, over the fill
+// "Show Tiled layers as room background": each tile drawn in the average colour of its picture, over the fill
 // (see tiles_world in gen_data.py)
 static void testMapBackground() {
 	newApp("x");
 	EDITDATA ed = newObject(40, 20);
 	ed.Props.values["World file"] = "data/tiles/tiles.world";
-	ed.Props.values["Show Tiled layers as map background"] = "1";
+	ed.Props.values["Show Tiled layers as room background"] = "1";
 	ed.Props.values["Fill opacity (%)"] = "0";   // tiles only
 	ed.Props.values["Reveal mode"] = "By action only";
 	RunObject obj;
@@ -530,13 +542,13 @@ static void testMapBackground() {
 	CHECK(at(28, 4) == fusion(0x4070B0) && at(4, 4) == fusion(0xFF0000));   // the fill shows through the transparent tile only
 	CHECK(at(34, 2) == fusion(0x4070B0));   // t3: its tileset image is missing, so the fill only...
 	ext.Handle();
-	CHECK(std::string(ext.Error()).find("Map background") != std::string::npos && std::string(ext.Error()).find("missing.png") != std::string::npos);   // ...and an error
+	CHECK(std::string(ext.Error()).find("Room background") != std::string::npos && std::string(ext.Error()).find("missing.png") != std::string::npos);   // ...and an error
 	const int errors = countErrors(ext);
 	ext.Handle();
 	CHECK(countErrors(ext) == errors);   // reported once
 
 	ext.SetOpacity(0, 100);
-	ext.SetMapBackground(1, _T("Hidden"));
+	ext.SetRoomBackground(1, _T("Hidden"));
 	clearFrame();
 	ext.Display();
 	CHECK(at(4, 4) == fusion(0x0000FF) && at(20, 4) == 0);
@@ -545,7 +557,7 @@ static void testMapBackground() {
 	clearFrame();
 	ext.Display();
 	CHECK(at(4, 4) == fusion(0x000080));   // half see-through, over the black frame
-	ext.SetMapBackground(0, _T(""));
+	ext.SetRoomBackground(0, _T(""));
 	ext.SetKnownOpacity(100);
 	clearFrame();
 	ext.Display();
@@ -554,9 +566,9 @@ static void testMapBackground() {
 	clearFrame();
 	ext.Display();
 	CHECK(at(4, 4) == fusion(0x203858) && at(20, 4) == fusion(0x203858));   // fill 0x4070B0 at half opacity over black
-	ext.SetMapBackground(2, _T(""));
+	ext.SetRoomBackground(2, _T(""));
 	ext.Handle();
-	CHECK(std::string(ext.Error()).find("Set map background") != std::string::npos);
+	CHECK(std::string(ext.Error()).find("Set room background") != std::string::npos);
 }
 
 // The Markers window's list model (MarkerSlots.hpp): the editing the window does, and what makes OK refuse a list
@@ -686,7 +698,7 @@ static void testUserEvents() {
 	CHECK(drawn > 1000 && std::string(ext.CurrentMap()) == "a" && ext.IsMapVisited(_T("a")));   // as visited needs no player
 	CHECK(std::string(ext.DebugInfo()).find("style: fill #4070B0 outline #E0E8FF width 1, walls on") != std::string::npos);
 	// Sight needs the player
-	ext.ResetMap();
+	ext.ResetExploration();
 	ext.SetRevealMode(1);
 	ext.Handle();
 	CHECK(ext.ExploredPercent() == 0);

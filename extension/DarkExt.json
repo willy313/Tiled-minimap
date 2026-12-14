@@ -39,7 +39,7 @@
 				"Separator",
 				[
 					4,
-					"Tiled objects",
+					"Markers on Tiled objects",
 					true
 				],
 				[
@@ -53,7 +53,7 @@
 				"Separator",
 				[
 					6,
-					"Fusion objects",
+					"Markers on Fusion objects",
 					true
 				],
 				[
@@ -86,7 +86,7 @@
 				"Separator",
 				[
 					12,
-					"Reset discovered map"
+					"Reset exploration"
 				],
 				"Separator",
 				[
@@ -97,16 +97,12 @@
 			[
 				"Style",
 				[
-					14,
-					"Set show walls"
-				],
-				[
-					15,
-					"Set block size"
+					38,
+					"Set map detail"
 				],
 				[
 					36,
-					"Set map background"
+					"Set room background"
 				],
 				"Separator",
 				[
@@ -128,7 +124,7 @@
 				"Separator",
 				[
 					19,
-					"Set background"
+					"Set minimap background"
 				]
 			],
 			[
@@ -206,16 +202,16 @@
 				"Save",
 				[
 					33,
-					"Save discovered map"
+					"Save exploration"
 				],
 				[
 					34,
-					"Load discovered map"
+					"Load exploration"
 				],
 				"Separator",
 				[
 					35,
-					"Load discovered map from text"
+					"Load exploration from text"
 				]
 			],
 			"Separator"
@@ -310,7 +306,7 @@
 				"Save",
 				[
 					3,
-					"DiscoveredMapText$"
+					"ExplorationText$"
 				]
 			],
 			[
@@ -397,7 +393,7 @@
 					],
 					[
 						"Text",
-						"Marker name (e.g. chest open; blank = no marker). Replaces the marker 'Show Tiled objects' gives it; saved with the discovered map"
+						"Marker name (e.g. chest open; blank = no marker). Replaces the marker 'Show Tiled objects' gives it; saved with the exploration"
 					],
 					[
 						"Text",
@@ -462,7 +458,7 @@
 				"Title": "Reveal whole world"
 			},
 			{
-				"Title": "Reset discovered map"
+				"Title": "Reset exploration (forget everything discovered)"
 			},
 			{
 				"Title": "Set reveal mode to %0",
@@ -531,11 +527,11 @@
 				]
 			},
 			{
-				"Title": "Set background colour to %0, opacity %1",
+				"Title": "Set minimap background colour to %0, opacity %1",
 				"Parameters": [
 					[
 						"Integer",
-						"Background colour (overrides the property)"
+						"Background colour, behind the maps (overrides the property)"
 					],
 					[
 						"Integer",
@@ -675,7 +671,7 @@
 				]
 			},
 			{
-				"Title": "Save discovered map to file %0",
+				"Title": "Save exploration to file %0",
 				"Parameters": [
 					[
 						"Text",
@@ -684,25 +680,25 @@
 				]
 			},
 			{
-				"Title": "Load discovered map from file %0",
+				"Title": "Load exploration from file %0",
 				"Parameters": [
 					[
 						"Text",
-						"File path written by 'Save discovered map'"
+						"File path written by 'Save exploration'"
 					]
 				]
 			},
 			{
-				"Title": "Load discovered map from text %0",
+				"Title": "Load exploration from text %0",
 				"Parameters": [
 					[
 						"Text",
-						"Text from the DiscoveredMapText$ expression (for games with their own save system); same contents as the file"
+						"Text from the ExplorationText$ expression (for games with their own save system); same contents as the file"
 					]
 				]
 			},
 			{
-				"Title": "Show Tiled layers as map background: %0, layers %1",
+				"Title": "Show Tiled layers as room background: %0, layers %1",
 				"Parameters": [
 					[
 						"Integer",
@@ -724,6 +720,15 @@
 					[
 						"Integer",
 						"Outline opacity 0 to 100 (0 = no outline) (overrides the property)"
+					]
+				]
+			},
+			{
+				"Title": "Set map detail to %0",
+				"Parameters": [
+					[
+						"Integer",
+						"0 = tiles with walls, 1 = tiles without walls, 2 = screens (overrides the property)"
 					]
 				]
 			}
@@ -782,7 +787,7 @@
 				"Returns": "Float"
 			},
 			{
-				"Title": "DiscoveredMapText$(",
+				"Title": "ExplorationText$(",
 				"Returns": "Text"
 			},
 			{
@@ -908,7 +913,7 @@
 			{
 				"Title": "Map detail",
 				"Type": "Combo Box",
-				"Info": "How maps are drawn. Tiles with walls: every tile, with the walls (solid Tiled layers and objects) left out and outlined, so rooms show their shape. Tiles without walls: every tile of the discovered area as one plain shape. Screens: one block per Fusion window-sized part of a map, the classic room grid. 'Set show walls' and 'Set block size' change it while the game runs.",
+				"Info": "How maps are drawn. Tiles with walls: every tile, with the walls (solid Tiled layers and objects) left out and outlined, so rooms show their shape. Tiles without walls: every tile of the discovered area as one plain shape. Screens: one block per Fusion window-sized part of a map, the classic room grid. 'Set map detail' changes it while the game runs.",
 				"DefaultState": "Tiles with walls",
 				"Items": [
 					"Tiles with walls",
@@ -922,18 +927,18 @@
 				"Info": "Start values; the actions of the same name in the Style submenu change them while the game runs."
 			},
 			{
-				"Title": "Map background",
+				"Title": "Room background",
 				"Type": "Folder",
-				"Info": "What discovered places are filled with."
+				"Info": "Inside the walls: what discovered places are filled with."
 			},
 			{
-				"Title": "Show Tiled layers as map background",
+				"Title": "Show Tiled layers as room background",
 				"Type": "Checkbox",
 				"Info": "Draws the map's own tile and image layers over the fill: each tile as one dot of the average colour of its picture, walls included. See-through tiles show the fill. The tileset images must be shipped with the game, next to the maps as in Tiled.",
 				"DefaultState": false
 			},
 			{
-				"Title": "Map background layers",
+				"Title": "Room background layers",
 				"Type": "Editbox String",
 				"Info": "Tile and image layer names, separated by commas (drawn in the map's order, bottom layer first). Blank = every visible tile and image layer. Fewer layers load faster.",
 				"DefaultState": ""

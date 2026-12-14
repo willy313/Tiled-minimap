@@ -1,4 +1,4 @@
-// Saving and loading the discovered map, as one line of text (also what 'Save discovered map' writes to a file).
+// Saving and loading the exploration, as one line of text (also what 'Save exploration' writes to a file).
 //
 // Format: "TMM2" followed by items separated by ';', fields separated by ','. Text is escaped (%25 %2C %3B).
 //   R,<map name>,<cols>x<rows>,<flags>,<tiles>   flags: 1 = entered, 2 = revealed by an action
@@ -18,7 +18,7 @@
 namespace minimap {
 
 std::string saveState(World& world, const Markers& markers);
-// Replaces the discovered map, the solid objects switched on or off and the markers the game gave Tiled objects. Marker rules and visibilities in
+// Replaces the exploration (discovered tiles), the solid objects switched on or off and the markers the game gave Tiled objects. Marker rules and visibilities in
 // the text are added to the current ones. False (and nothing changed) if the text is not a saved state.
 // `warning` lists maps that are no longer in the world or changed size.
 bool loadState(World& world, Markers& markers, const std::string& text, std::string& warning);

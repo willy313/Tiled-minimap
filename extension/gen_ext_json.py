@@ -3,7 +3,8 @@
 menus and C++ links stay in step. Run from anywhere:  python3 extension/gen_ext_json.py
 The menu editor (tools/menu_editor/build.py) shows the same tables.
 
-Words: a "map" is one Tiled map of the world; the "minimap" is what this object draws. A "marker" is a picture with a
+Words: a "map" is one Tiled map; the "world" is all the maps together; the "minimap" is what this object draws (its size,
+view and background); "exploration" is what the player has found so far. A "marker" is a picture with a
 name; its picture and settings come from the Markers window (double-click the object), or from actions. 'Show Tiled
 objects as marker' picks Tiled objects by class or name; 'Set Tiled object marker' gives one object another marker (e.g.
 "chest open"). Fusion (Active) objects can show markers too.
@@ -33,7 +34,7 @@ act("Markers", "SetMarkerVisibility", "Set marker visibility", "Set visibility o
 act("Markers", "ShowTiledObjects", "Show Tiled objects as marker", "Show Tiled objects whose %0 is %1 as marker %2",
     (I, "Match by: 0 = class, 1 = name"), (T, "Class or name to match (e.g. chest), in every map of the world"), (T, "Marker name (its picture comes from the Markers window)"))
 act("Markers", "SetTiledObjectMarker", "Set Tiled object marker", "Set Tiled object %0 in map %2 to marker %1", (I, "Tiled object ID (e.g. from an alterable value, or TiledObjectAt)"),
-    (T, "Marker name (e.g. chest open; blank = no marker). Replaces the marker 'Show Tiled objects' gives it; saved with the discovered map"), (T, "Map name (blank = the current map)"))
+    (T, "Marker name (e.g. chest open; blank = no marker). Replaces the marker 'Show Tiled objects' gives it; saved with the exploration"), (T, "Map name (blank = the current map)"))
 act("Markers", "SetPlayerObject", "Set player object", "Set player object to %0, marker %1", (OBJ, "Active object: its position drives the reveal, every frame"), (T, "Marker name for the player (e.g. player; blank = no marker)"))
 act("Markers", "ShowMarkerAtObject", "Show marker at Fusion object", "Show marker %0 at %1", (T, "Marker name"), (OBJ, "Active object: one marker per instance, following it"))
 act("Markers", "RemoveMarkerAtObject", "Remove marker at Fusion object", "Remove marker at %0", (OBJ, "Active object"))
@@ -41,7 +42,7 @@ act("Markers", "RemoveMarkerAtObject", "Remove marker at Fusion object", "Remove
 act("Reveal", "RevealMap", "Reveal map", "Reveal map %0", MAP)
 act("Reveal", "RevealSection", "Reveal section", "Reveal section %0", (T, "Section name (the map property set by 'section')"))
 act("Reveal", "RevealAll", "Reveal whole world", "Reveal whole world")
-act("Reveal", "ResetMap", "Reset discovered map", "Reset discovered map")
+act("Reveal", "ResetExploration", "Reset exploration", "Reset exploration (forget everything discovered)")
 act("Reveal", "SetRevealMode", "Set reveal mode", "Set reveal mode to %0", (I, "0 = as visited, 1 = sight, 2 = by action only (overrides the property)"))
 
 act("Style", "SetShowWalls", "Set show walls", "Set show walls to %0", (I, "1 = draw walls (collision layers and solid objects), 0 = plain blocks; screen-sized blocks have no walls (overrides Map detail)"))
@@ -50,7 +51,7 @@ act("Style", "SetColors", "Set colours", "Set colours of %0 %1: fill %2, outline
     (T, "Section or map name (ignored for everywhere)"), (I, "Fill colour (-1 = no fill)"), (I, "Outline colour (-1 = no outline)"))
 act("Style", "SetOutlineWidth", "Set outline width", "Set outline width to %0", (I, "Outline width in screen pixels (overrides the property)"))
 act("Style", "SetKnownOpacity", "Set known opacity", "Set known opacity to %0", (I, "Opacity 0 to 100 of places revealed by an action but not seen yet (overrides the property)"))
-act("Style", "SetBackground", "Set background", "Set background colour to %0, opacity %1", (I, "Background colour (overrides the property)"), (I, "Background opacity 0 to 100 (0 = no background)"))
+act("Style", "SetMinimapBackground", "Set minimap background", "Set minimap background colour to %0, opacity %1", (I, "Background colour, behind the maps (overrides the property)"), (I, "Background opacity 0 to 100 (0 = no background)"))
 
 act("Tiled properties", "SetCollisionLayers", "Set Tiled layers as solid", "Set solid Tiled layers to %0", (T, "Tile layer names, separated by commas (overrides the property)"))
 act("Tiled properties", "SetSolidObjectProperty", "Set Tiled objects as solid", "Set solid Tiled object property to %0", (T, "Object property name (bool) (overrides the property)"))
@@ -68,15 +69,17 @@ act("View", "FollowPlayer", "Keep view centred on player", "Keep view centred on
 act("View", "FitWorld", "Fit whole world in view", "Fit whole world in view")
 act("View", "SetMinimapSize", "Set minimap size", "Set minimap size to %0 x %1", (I, "Width in pixels"), (I, "Height in pixels"))
 
-act("Save", "SaveToFile", "Save discovered map", "Save discovered map to file %0", (T, "File path; saves discovered places, solid objects switched on or off, which Tiled objects are shown as which marker, Tiled object markers and marker visibility"))
-act("Save", "LoadFromFile", "Load discovered map", "Load discovered map from file %0", (T, "File path written by 'Save discovered map'"))
-act("Save", "LoadState", "Load discovered map from text", "Load discovered map from text %0", (T, "Text from the DiscoveredMapText$ expression (for games with their own save system); same contents as the file"))
+act("Save", "SaveExploration", "Save exploration", "Save exploration to file %0", (T, "File path; saves discovered places, solid objects switched on or off, which Tiled objects are shown as which marker, Tiled object markers and marker visibility"))
+act("Save", "LoadExploration", "Load exploration", "Load exploration from file %0", (T, "File path written by 'Save exploration'"))
+act("Save", "LoadExplorationText", "Load exploration from text", "Load exploration from text %0", (T, "Text from the ExplorationText$ expression (for games with their own save system); same contents as the file"))
 # Added later: at the end, so the ids above stay
-act("Style", "SetMapBackground", "Set map background", "Show Tiled layers as map background: %0, layers %1",
+act("Style", "SetRoomBackground", "Set room background", "Show Tiled layers as room background: %0, layers %1",
     (I, "1 = show Tiled layers over the fill (each tile as the average colour of its picture), 0 = the fill only (overrides the property)"),
     (T, "Tile and image layer names, separated by commas, for 1 (blank = every visible tile and image layer)"))
 act("Style", "SetOpacity", "Set opacity", "Set fill opacity to %0, outline opacity to %1",
     (I, "Fill opacity 0 to 100 (0 = no fill) (overrides the property)"), (I, "Outline opacity 0 to 100 (0 = no outline) (overrides the property)"))
+act("Style", "SetMapDetail", "Set map detail", "Set map detail to %0",
+    (I, "0 = tiles with walls, 1 = tiles without walls, 2 = screens (overrides the property)"))
 
 # ---------------------------------------------------------------- conditions
 con("", "OnError", "On error", "%o : On error", triggered=True)
@@ -88,7 +91,7 @@ con("", "IsDiscoveredAt", "Position is discovered", "%o : Position (%0, %1) is d
 exp("", "CurrentMap", "CurrentMap$(", T)
 exp("", "ExploredPercent", "ExploredPercent(", F)
 exp("", "Zoom", "Zoom(", F)
-exp("Save", "DiscoveredMapText", "DiscoveredMapText$(", T)
+exp("Save", "ExplorationText", "ExplorationText$(", T)
 exp("Markers", "TiledObjectAt", "TiledObjectAt(", I, (I, "X in the current map"), (I, "Y in the current map"))
 exp("Markers", "TiledObjectMarker", "TiledObjectMarker$(", T, (I, "Tiled object ID"), (T, "Map name (blank = the current map)"))
 exp("Positions", "MinimapXOf", "MinimapXOf(", I, (I, "Game X " + XY_INFO + ": gives the frame X where it appears on the minimap"))
@@ -108,20 +111,21 @@ MENUS = {
         # SetMarkerImage is left out (the Markers window sets pictures); it stays in the action list so old events still run
         {"sub": "Markers", "items": [
             "(Marker visibility)", "SetMarkerVisibility", "---",
-            "(Tiled objects)", "ShowTiledObjects", "SetTiledObjectMarker", "---",
-            "(Fusion objects)", "SetPlayerObject", "ShowMarkerAtObject", "RemoveMarkerAtObject"]},
-        {"sub": "Reveal", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetMap", "---", "SetRevealMode"]},
-        {"sub": "Style", "items": ["SetShowWalls", "SetBlockSize", "SetMapBackground", "---", "SetColors", "SetOpacity", "SetOutlineWidth", "SetKnownOpacity", "---", "SetBackground"]},
+            "(Markers on Tiled objects)", "ShowTiledObjects", "SetTiledObjectMarker", "---",
+            "(Markers on Fusion objects)", "SetPlayerObject", "ShowMarkerAtObject", "RemoveMarkerAtObject"]},
+        {"sub": "Reveal", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetExploration", "---", "SetRevealMode"]},
+        # SetShowWalls and SetBlockSize are left out (Set map detail does both, like the property); kept for old events
+        {"sub": "Style", "items": ["SetMapDetail", "SetRoomBackground", "---", "SetColors", "SetOpacity", "SetOutlineWidth", "SetKnownOpacity", "---", "SetMinimapBackground"]},
         {"sub": "Tiled properties", "items": ["(Solids are the collisions/walls)", "SetCollisionLayers", "SetSolidObjectProperty", "SetTiledObjectSolid", "---", "(Assign Tiled properties)", "SetSectionProperty", "SetFillColourProperty", "SetOutlineColourProperty"]},
         {"sub": "View", "items": ["SetZoom", "ZoomBy", "PanBy", "---", "CenterOn", "FollowPlayer", "FitWorld", "---", "SetMinimapSize"]},
-        {"sub": "Save", "items": ["SaveToFile", "LoadFromFile", "---", "LoadState"]},
+        {"sub": "Save", "items": ["SaveExploration", "LoadExploration", "---", "LoadExplorationText"]},
         "---",
     ],
     "conditions": ["---", "OnError", "---", "IsMapVisited", "IsSectionRevealed", "IsDiscoveredAt", "---"],
     "expressions": ["---", "CurrentMap", "ExploredPercent", "Zoom", "---",
                     {"sub": "Markers", "items": ["(Tiled objects)", "TiledObjectAt", "TiledObjectMarker"]},
                     {"sub": "Positions", "items": ["(Game position to minimap)", "MinimapXOf", "MinimapYOf", "---", "(Point on the minimap to game)", "GameXAt", "GameYAt", "MapAt"]},
-                    {"sub": "Save", "items": ["DiscoveredMapText"]},
+                    {"sub": "Save", "items": ["ExplorationText"]},
                     {"sub": "Debug", "items": ["Error", "DebugInfo"]}, "---"],
 }
 
@@ -135,11 +139,11 @@ PROPS = [
     prop("World file", "Editbox String", "Tiled .world file to load when the object is created. Leave blank to load it later with the 'Load world file' action, or to keep the world of the previous frame.", ""),
     prop("Reveal mode", "Combo Box", "As visited: everything inside the Fusion window appears. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything.", "As visited", Items=["As visited", "Sight", "By action only"]),
     prop("Known opacity (%)", "Editbox Number", "Places revealed by an action but not seen yet are drawn at this opacity: their fill, tiles and outline (100 = no difference).", 50),
-    prop("Map detail", "Combo Box", "How maps are drawn. Tiles with walls: every tile, with the walls (solid Tiled layers and objects) left out and outlined, so rooms show their shape. Tiles without walls: every tile of the discovered area as one plain shape. Screens: one block per Fusion window-sized part of a map, the classic room grid. 'Set show walls' and 'Set block size' change it while the game runs.", "Tiles with walls", Items=["Tiles with walls", "Tiles without walls", "Screens"]),
+    prop("Map detail", "Combo Box", "How maps are drawn. Tiles with walls: every tile, with the walls (solid Tiled layers and objects) left out and outlined, so rooms show their shape. Tiles without walls: every tile of the discovered area as one plain shape. Screens: one block per Fusion window-sized part of a map, the classic room grid. 'Set map detail' changes it while the game runs.", "Tiles with walls", Items=["Tiles with walls", "Tiles without walls", "Screens"]),
     group("Style", "Start values; the actions of the same name in the Style submenu change them while the game runs."),
-    {"Title": "Map background", "Type": "Folder", "Info": "What discovered places are filled with."},
-    prop("Show Tiled layers as map background", "Checkbox", "Draws the map's own tile and image layers over the fill: each tile as one dot of the average colour of its picture, walls included. See-through tiles show the fill. The tileset images must be shipped with the game, next to the maps as in Tiled.", False),
-    prop("Map background layers", "Editbox String", "Tile and image layer names, separated by commas (drawn in the map's order, bottom layer first). Blank = every visible tile and image layer. Fewer layers load faster.", ""),
+    {"Title": "Room background", "Type": "Folder", "Info": "Inside the walls: what discovered places are filled with."},
+    prop("Show Tiled layers as room background", "Checkbox", "Draws the map's own tile and image layers over the fill: each tile as one dot of the average colour of its picture, walls included. See-through tiles show the fill. The tileset images must be shipped with the game, next to the maps as in Tiled.", False),
+    prop("Room background layers", "Editbox String", "Tile and image layer names, separated by commas (drawn in the map's order, bottom layer first). Blank = every visible tile and image layer. Fewer layers load faster.", ""),
     prop("Fill colour", "Color", "Fill of discovered places, unless a section or map has its own (Set colours, or the fill colour property).", bgr(0x4070B0)),
     prop("Fill opacity (%)", "Editbox Number", "0 = no fill (with Tiled layers: only the tiles), 100 = solid.", 100),
     {"Type": "FolderEnd"},

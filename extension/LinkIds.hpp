@@ -11,8 +11,8 @@ namespace PropId {
 	constexpr int RevealMode = 2;
 	constexpr int KnownOpacity = 3;
 	constexpr int MapDetail = 4;
-	constexpr int ShowTiledLayersAsMapBackground = 7;
-	constexpr int MapBackgroundLayers = 8;
+	constexpr int ShowTiledLayersAsRoomBackground = 7;
+	constexpr int RoomBackgroundLayers = 8;
 	constexpr int FillColour = 9;
 	constexpr int FillOpacity = 10;
 	constexpr int OutlineWidth = 13;
@@ -26,5 +26,5 @@ namespace PropId {
 	constexpr int FillColourProperty = 25;
 	constexpr int OutlineColourProperty = 26;
 	constexpr int MarkerListButton = 28;
-	inline const char* const Titles[] = { "General", "World file", "Reveal mode", "Known opacity (%)", "Map detail", "Style", "Map background", "Show Tiled layers as map background", "Map background layers", "Fill colour", "Fill opacity (%)", "", "Outline", "Outline width", "Outline colour", "Outline opacity (%)", "", "Minimap background", "Background colour", "Background opacity (%)", "", "Tiled properties", "Solid Tiled layers", "Solid Tiled object property", "Section property", "Fill colour property", "Outline colour property", "Markers", "Marker list" };
+	inline const char* const Titles[] = { "General", "World file", "Reveal mode", "Known opacity (%)", "Map detail", "Style", "Room background", "Show Tiled layers as room background", "Room background layers", "Fill colour", "Fill opacity (%)", "", "Outline", "Outline width", "Outline colour", "Outline opacity (%)", "", "Minimap background", "Background colour", "Background opacity (%)", "", "Tiled properties", "Solid Tiled layers", "Solid Tiled object property", "Section property", "Fill colour property", "Outline colour property", "Markers", "Marker list" };
 }

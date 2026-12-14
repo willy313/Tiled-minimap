@@ -143,7 +143,7 @@ void Extension::RevealMap(const TCHAR* map)
 void Extension::RevealSection(const TCHAR* section) { minimap::revealSection(world(), U8(section)); }
 void Extension::RevealAll() { minimap::revealAll(world()); }
 
-void Extension::ResetMap()
+void Extension::ResetExploration()
 {
 	minimap::resetReveal(world());
 	explorer.invalidate();
@@ -185,10 +185,10 @@ void Extension::SetColors(int where, const TCHAR* name, int fill, int outline)
 void Extension::SetOutlineWidth(int width) { style.outlineWidth = std::max(0, width); }
 void Extension::SetKnownOpacity(int opacity) { style.knownOpacity = std::clamp(opacity, 0, 100); }
 
-void Extension::SetMapBackground(int mode, const TCHAR* layers)
+void Extension::SetRoomBackground(int mode, const TCHAR* layers)
 {
 	if (mode != 0 && mode != 1)
-		return SetError("Set map background: give 1 (show Tiled layers) or 0 (the fill only).");
+		return SetError("Set room background: give 1 (show Tiled layers) or 0 (the fill only).");
 	style.tileBackground = mode == 1;
 	const std::string names = U8(layers);
 	if (mode == 1 && names != world().names.backgroundLayers)
@@ -199,13 +199,23 @@ void Extension::SetMapBackground(int mode, const TCHAR* layers)
 	}
 }
 
+// Map detail: the property's three choices, as show walls and block size
+void Extension::SetMapDetail(int detail)
+{
+	if (detail < 0 || detail > 2)
+		return SetError("Set map detail: give 0 (tiles with walls), 1 (tiles without walls) or 2 (screens).");
+	style.showWalls = detail == 0;
+	blockTiles = detail == 2 ? 0 : 1;
+	style.blockTiles = blockTiles;
+}
+
 void Extension::SetOpacity(int fill, int outline)
 {
 	style.fillOpacity = std::clamp(fill, 0, 100);
 	style.outlineOpacity = std::clamp(outline, 0, 100);
 }
 
-void Extension::SetBackground(int color, int opacity)
+void Extension::SetMinimapBackground(int color, int opacity)
 {
 	background = (std::uint32_t)std::max(0, FromFusionColor(color));
 	backgroundOpacity = std::clamp(opacity, 0, 100);
@@ -290,11 +300,11 @@ void Extension::SetMinimapSize(int w, int h)
 /// SAVE
 ///
 
-void Extension::SaveToFile(const TCHAR* path)
+void Extension::SaveExploration(const TCHAR* path)
 {
 	const std::tstring p = path ? path : _T("");
 	if (p.empty())
-		return SetError("Save discovered map: give a file path.");
+		return SetError("Save exploration: give a file path.");
 	std::error_code ec;
 	const std::filesystem::path file(p);
 	if (file.has_parent_path())
@@ -303,23 +313,23 @@ void Extension::SaveToFile(const TCHAR* path)
 	if (f)
 		f << minimap::saveState(world(), session->markers);
 	if (!f)
-		SetError("Save discovered map: could not write the file " + U8(path) + ".");
+		SetError("Save exploration: could not write the file " + U8(path) + ".");
 }
 
-void Extension::LoadFromFile(const TCHAR* path)
+void Extension::LoadExploration(const TCHAR* path)
 {
 	std::string text;
 	if (!ReadFile(U8(path), text))
-		return SetError("Load discovered map: could not read the file " + U8(path) + ".");
-	LoadState(DarkEdif::UTF8ToTString(text).c_str());
+		return SetError("Load exploration: could not read the file " + U8(path) + ".");
+	LoadExplorationText(DarkEdif::UTF8ToTString(text).c_str());
 }
 
-void Extension::LoadState(const TCHAR* text)
+void Extension::LoadExplorationText(const TCHAR* text)
 {
 	std::string warning;
 	if (!minimap::loadState(world(), session->markers, U8(text), warning))
-		return SetError("Load discovered map: this is not a saved discovered map (from Save discovered map or DiscoveredMapText$).");
+		return SetError("Load exploration: this is not a saved exploration (from Save exploration or ExplorationText$).");
 	if (!warning.empty())
-		SetError("Load discovered map: " + warning);
+		SetError("Load exploration: " + warning);
 	explorer.invalidate();
 }

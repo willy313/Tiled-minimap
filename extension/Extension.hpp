@@ -148,14 +148,14 @@ public:
 	void RevealMap(const TCHAR* map);
 	void RevealSection(const TCHAR* section);
 	void RevealAll();
-	void ResetMap();
+	void ResetExploration();
 	void SetRevealMode(int mode);
 	void SetShowWalls(int show);
 	void SetBlockSize(int tiles);
 	void SetColors(int where, const TCHAR* name, int fill, int outline);
 	void SetOutlineWidth(int width);
 	void SetKnownOpacity(int opacity);
-	void SetBackground(int color, int opacity);
+	void SetMinimapBackground(int color, int opacity);
 	void SetCollisionLayers(const TCHAR* names);
 	void SetSolidObjectProperty(const TCHAR* name);
 	void SetTiledObjectSolid(int id, int solid, const TCHAR* map);
@@ -169,11 +169,12 @@ public:
 	void FollowPlayer(int follow);
 	void FitWorld();
 	void SetMinimapSize(int w, int h);
-	void SaveToFile(const TCHAR* path);
-	void LoadFromFile(const TCHAR* path);
-	void LoadState(const TCHAR* text);
-	void SetMapBackground(int mode, const TCHAR* layers);
+	void SaveExploration(const TCHAR* path);
+	void LoadExploration(const TCHAR* path);
+	void LoadExplorationText(const TCHAR* text);
+	void SetRoomBackground(int mode, const TCHAR* layers);
 	void SetOpacity(int fill, int outline);
+	void SetMapDetail(int detail);
 
 	// ======================================
 	// Conditions
@@ -189,7 +190,7 @@ public:
 	const TCHAR* CurrentMap();
 	float ExploredPercent();
 	float Zoom();
-	const TCHAR* DiscoveredMapText();
+	const TCHAR* ExplorationText();
 	int TiledObjectAt(int x, int y);
 	const TCHAR* TiledObjectMarker(int id, const TCHAR* map);
 	int MinimapXOf(int x);

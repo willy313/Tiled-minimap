@@ -20,7 +20,7 @@ float Extension::ExploredPercent()
 
 float Extension::Zoom() { return (float)view.zoom; }
 
-const TCHAR* Extension::DiscoveredMapText() { return Text(minimap::saveState(world(), session->markers)); }
+const TCHAR* Extension::ExplorationText() { return Text(minimap::saveState(world(), session->markers)); }
 
 ///
 /// TILED OBJECTS

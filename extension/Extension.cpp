@@ -190,77 +190,83 @@ void Extension::ReadMarkerProperties(const EDITDATA* edPtr)
 	}
 }
 
-#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
-// Drawn into Fusion's frame, a software surface is only transparent where its alpha channel says so: a transparent colour
-// is ignored (the magenta around pins was drawn), and so is the blend of a blit. So every surface drawn with see-through
-// parts gets an alpha channel; `alphaOf(x, y)` gives each pixel's alpha (0 = transparent, 255 = opaque).
-template <class AlphaOf>
-static void WriteAlpha(cSurface& s, AlphaOf alphaOf)
-{
-	const int w = s.GetWidth(), h = s.GetHeight();
-	std::vector<std::uint8_t> values((std::size_t)w * h);
-	for (int y = 0; y < h; ++y)
-		for (int x = 0; x < w; ++x)
-			values[(std::size_t)y * w + x] = alphaOf(x, y);
-	LPBYTE a = s.LockAlpha();
-	if (!a)
-		return;
-	const int pitch = s.GetAlphaPitch();   // negative when the rows are stored bottom-up
-	for (int y = 0; y < h; ++y)
-		std::memcpy(a + (std::ptrdiff_t)y * pitch, &values[(std::size_t)y * w], w);
-	s.UnlockAlpha();
-}
-#endif
 
-// Copies an image of Fusion's image bank as the marker's picture, as a GPU texture when the display mode has them.
+// Copies an image of Fusion's image bank as the marker's picture: its pixels, with straight alpha (see Session::Picture)
 bool Extension::SetPicture(const std::string& marker, std::uint16_t imageId, int hotX, int hotY)
 {
-	// A software bitmap: copying the image into a GPU texture sometimes left the texture with garbage in it
-	std::unique_ptr<DarkEdif::Surface> surf;
+	Session::Picture pic;
 #if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
-	// DarkEdif's CreateFromImageBankID copies the colours but not the alpha channel (transparent parts became black): copy
-	// both, and the transparent colour of images without alpha.
+	// A software copy with an alpha channel (DarkEdif's CreateFromImageBankID loses the alpha channel), then its pixels.
+	// Images without alpha get alpha 0 on their transparent colour.
 	cSurface locked;
 	if (!LockImageSurface(rhPtr->rhIdAppli, imageId, locked, (int)LockImageSurfaceMode::ReadBlitOnly))
 		return false;
 	const bool alpha = locked.HasAlpha() != FALSE;
-	if (locked.GetWidth() > 0 && locked.GetHeight() > 0)
+	const int w = locked.GetWidth(), h = locked.GetHeight();
+	if (w > 0 && h > 0)
 	{
-		// Always with an alpha channel (see WriteAlpha): images with a transparent colour get alpha 0 on that colour
-		surf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, locked.GetWidth(), locked.GetHeight(), true);
-		if (!locked.Blit(*surf->surf, 0, 0, BlitMode::BMODE_OPAQUE, BlitOp::BOP_COPY, 0, alpha ? (ULONG)WinSurf_BlitOptions::CopyAlpha : 0))
-			surf.reset();
-		else if (!alpha)
+		DarkEdif::Surface copy(rhPtr, true, false, w, h, true);
+		cSurface& s = *copy.surf;
+		if (locked.Blit(s, 0, 0, BlitMode::BMODE_OPAQUE, BlitOp::BOP_COPY, 0, alpha ? (ULONG)WinSurf_BlitOptions::CopyAlpha : 0))
 		{
 			const COLORREF key = locked.GetTransparentColor() & 0xFFFFFF;
-			cSurface& s = *surf->surf;
-			WriteAlpha(s, [&](int x, int y) {
-				COLORREF c = 0;
-				s.GetPixel(x, y, c);
-				return (std::uint8_t)((c & 0xFFFFFF) == key ? 0 : 255);
-			});
+			pic.w = w;
+			pic.h = h;
+			pic.px.resize((std::size_t)w * h);
+			for (int y = 0; y < h; ++y)
+				for (int x = 0; x < w; ++x)
+				{
+					COLORREF c = 0;
+					s.GetPixel(x, y, c);
+					c &= 0xFFFFFF;
+					pic.px[(std::size_t)y * w + x] = (!alpha && c == key ? 0u : 0xFF000000u) | ((std::uint32_t)GetRValue(c) << 16) | ((std::uint32_t)GetGValue(c) << 8) | GetBValue(c);
+				}
+			if (alpha)
+			{
+				LPBYTE a = s.LockAlpha();
+				if (a)
+				{
+					const int pitch = s.GetAlphaPitch();   // negative when the rows are stored bottom-up
+					for (int y = 0; y < h; ++y)
+						for (int x = 0; x < w; ++x)
+						{
+							std::uint32_t& p = pic.px[(std::size_t)y * w + x];
+							p = (p & 0xFFFFFF) | ((std::uint32_t)a[(std::ptrdiff_t)y * pitch + x] << 24);
+						}
+					s.UnlockAlpha();
+				}
+			}
 		}
 	}
 	UnlockImageSurface(locked);
 #else
-	surf = DarkEdif::Surface::CreateFromImageBankID(rhPtr, imageId, true, false);
+	// The mock's image bank: pixels as DarkEdif ColorRGB (0xFFBBGGRR); 0 and magenta are transparent
+	const auto surf = DarkEdif::Surface::CreateFromImageBankID(rhPtr, imageId, true, false);
+	if (surf)
+	{
+		pic.w = (int)surf->GetWidth();
+		pic.h = (int)surf->GetHeight();
+		for (std::uint32_t c : surf->px)
+		{
+			const std::uint32_t rgb = ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF);
+			pic.px.push_back(c == 0 || rgb == 0xFF00FF ? rgb : 0xFF000000u | rgb);
+		}
+	}
 #endif
-	if (!surf || surf->GetWidth() == 0)
+	if (pic.w <= 0 || pic.h <= 0)
 		return false;
-	const int w = (int)surf->GetWidth(), h = (int)surf->GetHeight();
 	if (hotX < 0)
 	{
-		hotX = w / 2, hotY = h / 2;
+		hotX = pic.w / 2, hotY = pic.h / 2;
 #if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
 		Img info = {};
-		if (GetImageInfos(rhPtr->rhIdAppli, imageId, &info) && info.imgWidth == w && info.imgHeight == h)
+		if (GetImageInfos(rhPtr->rhIdAppli, imageId, &info) && info.imgWidth == pic.w && info.imgHeight == pic.h)
 			hotX = info.imgXSpot, hotY = info.imgYSpot;
 #endif
 	}
-	Session::Picture& pic = session->pictures[marker];
-	pic.hotX = std::clamp(hotX, 0, w);
-	pic.hotY = std::clamp(hotY, 0, h);
-	pic.surf = std::move(surf);
+	pic.hotX = std::clamp(hotX, 0, pic.w);
+	pic.hotY = std::clamp(hotY, 0, pic.h);
+	session->pictures[marker] = std::move(pic);
 	return true;
 }
 
@@ -268,30 +274,18 @@ bool Extension::SetPicture(const std::string& marker, std::uint16_t imageId, int
 const Extension::Session::Picture& Extension::DefaultPicture()
 {
 	Session::Picture& pic = session->defaultPicture;
-	if (pic.surf)
+	if (pic.ok())
 		return pic;
-#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
-	// With an alpha channel, transparent around the pin (see WriteAlpha)
-	pic.surf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, MapPin::Size, MapPin::Size, true);
-	for (int y = 0; y < MapPin::Size; ++y)
-		for (int x = 0; x < MapPin::Size; ++x)
-		{
-			const std::uint32_t rgb = MapPin::Pixel(x, y);
-			pic.surf->surf->SetPixel(x, y, RGB(rgb >> 16, (rgb >> 8) & 255, rgb & 255));
-		}
-	WriteAlpha(*pic.surf->surf, [](int x, int y) { return (std::uint8_t)(MapPin::Pixel(x, y) == MapPin::Transparent ? 0 : 255); });
-#else
-	// The mock skips magenta in transparent copies
-	pic.surf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, MapPin::Size, MapPin::Size, false);
-	for (int y = 0; y < MapPin::Size; ++y)
-		for (int x = 0; x < MapPin::Size; ++x)
-		{
-			const std::uint32_t rgb = MapPin::Pixel(x, y);
-			pic.surf->SetPixel(DarkEdif::Point(x, y), DarkEdif::ColorRGB(rgb >> 16, (rgb >> 8) & 255, rgb & 255), false);
-		}
-#endif
+	pic.w = pic.h = MapPin::Size;
 	pic.hotX = MapPin::HotX;
 	pic.hotY = MapPin::HotY;
+	pic.px.resize((std::size_t)pic.w * pic.h);
+	for (int y = 0; y < pic.h; ++y)
+		for (int x = 0; x < pic.w; ++x)
+		{
+			const std::uint32_t rgb = MapPin::Pixel(x, y);
+			pic.px[(std::size_t)y * pic.w + x] = rgb == MapPin::Transparent ? 0 : 0xFF000000u | rgb;
+		}
 	return pic;
 }
 
@@ -537,72 +531,119 @@ REFLAG Extension::Handle()
 	return REFLAG::DISPLAY;
 }
 
-// Fills a rectangle of the frame surface by stretching a 1x1 surface of that colour (DarkEdif's DrawRectangle and
-// FillSectionWith throw "Not implemented").
-void Extension::FillRect(DarkEdif::Surface& frame, int x, int y, int w, int h, std::uint32_t rgb, int opacity)
+// The minimap is drawn into `canvas` (pixels 0xAARRGGBB, straight alpha), then put on the frame in one blit (Present).
+// Blitting each rectangle and marker into Fusion's frame did not work: their blend settings and transparent colours were
+// ignored, and marker pixels with alpha 0 drawn over the minimap's own rectangles showed their colour.
+
+// `src` (0xAARRGGBB) over `dst`, both straight alpha
+static inline std::uint32_t Over(std::uint32_t dst, std::uint32_t src)
 {
-	const int x0 = std::max(x, 0), y0 = std::max(y, 0);
-	const int x1 = std::min(x + w, (int)frame.GetWidth()), y1 = std::min(y + h, (int)frame.GetHeight());
-	if (x1 <= x0 || y1 <= y0 || opacity <= 0)
-		return;
-	opacity = std::min(opacity, 100);
-#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
-	// A 1x1 pixel with the opacity in its alpha channel, stretched over the rectangle: Fusion ignores the blend of a blit
-	// into the frame (any opacity drew fully opaque), but it does mix by alpha (see WriteAlpha)
-	std::unique_ptr<DarkEdif::Surface>& s = colorSurfs[(rgb & 0xFFFFFF) | ((std::uint32_t)opacity << 24)];
-	if (!s)
-	{
-		s = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, (std::size_t)1, (std::size_t)1, true);
-		s->surf->SetPixel(0, 0, RGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF));
-		WriteAlpha(*s->surf, [&](int, int) { return (std::uint8_t)(opacity * 255 / 100); });
-	}
-	const bool ok = s->CopySection(DarkEdif::Rect(0, 0, 1, 1), frame, DarkEdif::Rect(x0, y0, x1, y1), opacity < 100,
-		DarkEdif::BlitOptions::None, BlitOperation::Copy, 0);
-#else
-	std::unique_ptr<DarkEdif::Surface>& s = colorSurfs[rgb];
-	if (!s)
-	{
-		s = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, (std::size_t)1, (std::size_t)1, false);
-		s->SetPixel(DarkEdif::Point(0, 0), DarkEdif::ColorRGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF), false);
-	}
-	// Blend parameter: 0 = all source colour, 128 = all destination
-	const bool blend = opacity < 100;
-	const std::uint8_t coef = blend ? (std::uint8_t)((100 - opacity) * 128 / 100) : 0;
-	const bool ok = s->CopySection(DarkEdif::Rect(0, 0, 1, 1), frame, DarkEdif::Rect(x0, y0, x1, y1), false,
-		DarkEdif::BlitOptions::None, blend ? BlitOperation::Blend : BlitOperation::Copy, coef);
-#endif
-	ok ? ++blits : ++failedBlits;
+	const std::uint32_t sa = src >> 24;
+	if (sa == 255)
+		return src;
+	if (sa == 0)
+		return dst;
+	const std::uint32_t da = dst >> 24, keep = da * (255 - sa) / 255, oa = sa + keep;
+	std::uint32_t out = oa << 24;
+	for (int shift = 0; shift <= 16; shift += 8)
+		out |= ((((src >> shift) & 255) * sa + ((dst >> shift) & 255) * keep + oa / 2) / oa) << shift;
+	return out;
 }
 
-void Extension::DrawMarker(DarkEdif::Surface& frame, const minimap::MarkerToDraw& marker, int left, int top)
+void Extension::FillRect(int x, int y, int w, int h, std::uint32_t rgb, int opacity)
+{
+	const int x0 = std::max(x, 0), y0 = std::max(y, 0), x1 = std::min(x + w, viewW), y1 = std::min(y + h, viewH);
+	if (x1 <= x0 || y1 <= y0 || opacity <= 0)
+		return;
+	const std::uint32_t src = ((std::uint32_t)(std::min(opacity, 100) * 255 + 50) / 100 << 24) | (rgb & 0xFFFFFF);
+	for (int py = y0; py < y1; ++py)
+	{
+		std::uint32_t* row = &canvas[(std::size_t)py * viewW];
+		for (int px = x0; px < x1; ++px)
+			row[px] = Over(row[px], src);
+	}
+}
+
+void Extension::DrawMarker(const minimap::MarkerToDraw& marker)
 {
 	const auto it = session->pictures.find(marker.marker);
-	const Session::Picture& pic = it != session->pictures.end() && it->second.surf ? it->second : DefaultPicture();
-	if (!pic.surf)
-		return;
-	DarkEdif::Surface& img = *pic.surf;
-	const int w = (int)img.GetWidth(), h = (int)img.GetHeight();
+	const Session::Picture& pic = it != session->pictures.end() && it->second.ok() ? it->second : DefaultPicture();
+	const int w = pic.w, h = pic.h;
 	int cx = (int)std::floor(marker.x), cy = (int)std::floor(marker.y);
 	if (marker.keepAtEdge)
 	{
 		cx = std::max(pic.hotX, std::min(cx, viewW - (w - pic.hotX)));
 		cy = std::max(pic.hotY, std::min(cy, viewH - (h - pic.hotY)));
 	}
-	// Destination, clipped to the minimap and the frame; the source rectangle is clipped the same way (no scaling)
-	int dx0 = left + cx - pic.hotX, dy0 = top + cy - pic.hotY;
-	int sx0 = 0, sy0 = 0, cw = w, ch = h;
-	const int clipX0 = std::max(left, 0), clipY0 = std::max(top, 0);
-	const int clipX1 = std::min(left + viewW, (int)frame.GetWidth()), clipY1 = std::min(top + viewH, (int)frame.GetHeight());
-	if (dx0 < clipX0) { sx0 += clipX0 - dx0; cw -= clipX0 - dx0; dx0 = clipX0; }
-	if (dy0 < clipY0) { sy0 += clipY0 - dy0; ch -= clipY0 - dy0; dy0 = clipY0; }
-	cw = std::min(cw, clipX1 - dx0);
-	ch = std::min(ch, clipY1 - dy0);
-	if (cw <= 0 || ch <= 0)
+	const int dx = cx - pic.hotX, dy = cy - pic.hotY;
+	for (int y = std::max(0, -dy); y < h && dy + y < viewH; ++y)
+		for (int x = std::max(0, -dx); x < w && dx + x < viewW; ++x)
+		{
+			std::uint32_t& d = canvas[(std::size_t)(dy + y) * viewW + dx + x];
+			d = Over(d, pic.px[(std::size_t)y * w + x]);
+		}
+}
+
+// Puts the canvas on the frame at (left, top), clipped to the frame
+void Extension::Present(DarkEdif::Surface& frame, int left, int top)
+{
+	const int x0 = std::max(left, 0), y0 = std::max(top, 0);
+	const int x1 = std::min(left + viewW, (int)frame.GetWidth()), y1 = std::min(top + viewH, (int)frame.GetHeight());
+	if (x1 <= x0 || y1 <= y0)
 		return;
-	const DarkEdif::BlitOptions options = img.IsHWA() ? DarkEdif::BlitOptions::CopyAlpha : DarkEdif::BlitOptions::None;
-	const bool ok = img.CopySection(DarkEdif::Rect(sx0, sy0, sx0 + cw, sy0 + ch), frame, DarkEdif::Rect(dx0, dy0, dx0 + cw, dy0 + ch), true,
-		options, BlitOperation::Copy, 0);
+#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
+	// A software surface with an alpha channel, the one kind of blit into the frame that is drawn see-through correctly
+	if (!canvasSurf || (int)canvasSurf->GetWidth() != viewW || (int)canvasSurf->GetHeight() != viewH)
+		canvasSurf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, viewW, viewH, true);
+	cSurface& s = *canvasSurf->surf;
+	LPBYTE buf = s.LockBuffer();
+	if (!buf)
+		return void(++failedBlits);
+	const int pitch = s.GetPitch(), bytes = std::max(3, s.GetDepth() / 8);   // pitch < 0: rows stored bottom-up
+	for (int y = 0; y < viewH; ++y)
+	{
+		std::uint8_t* row = buf + (std::ptrdiff_t)y * pitch;
+		const std::uint32_t* src = &canvas[(std::size_t)y * viewW];
+		for (int x = 0; x < viewW; ++x)
+		{
+			std::uint8_t* p = row + x * bytes;
+			p[0] = src[x] & 255;           // B
+			p[1] = (src[x] >> 8) & 255;    // G
+			p[2] = (src[x] >> 16) & 255;   // R
+		}
+	}
+	s.UnlockBuffer(buf);
+	LPBYTE a = s.LockAlpha();
+	if (!a)
+		return void(++failedBlits);
+	const int alphaPitch = s.GetAlphaPitch();
+	for (int y = 0; y < viewH; ++y)
+	{
+		std::uint8_t* row = a + (std::ptrdiff_t)y * alphaPitch;
+		const std::uint32_t* src = &canvas[(std::size_t)y * viewW];
+		for (int x = 0; x < viewW; ++x)
+			row[x] = (std::uint8_t)(src[x] >> 24);
+	}
+	s.UnlockAlpha();
+	canvasSurf->WasAltered();
+	const bool ok = canvasSurf->CopySection(DarkEdif::Rect(x0 - left, y0 - top, x1 - left, y1 - top), frame,
+		DarkEdif::Rect(x0, y0, x1, y1), true, DarkEdif::BlitOptions::None, BlitOperation::Copy, 0);
 	ok ? ++blits : ++failedBlits;
+#else
+	// The test mock's frame: mixed by alpha straight into its pixels (DarkEdif ColorRGB, 0xFFBBGGRR)
+	for (int y = y0; y < y1; ++y)
+		for (int x = x0; x < x1; ++x)
+		{
+			const std::uint32_t c = canvas[(std::size_t)(y - top) * viewW + x - left], a = c >> 24;
+			if (a == 0)
+				continue;
+			std::uint32_t& t = frame.px[(std::size_t)y * frame.w + x];
+			const std::uint32_t under = ((t & 0xFF) << 16) | (t & 0xFF00) | ((t >> 16) & 0xFF);
+			const std::uint32_t mixed = Over(0xFF000000u | under, c);
+			t = DarkEdif::ColorRGB((mixed >> 16) & 255, (mixed >> 8) & 255, mixed & 255);
+		}
+	++blits;
+#endif
 }
 
 #if DARKEDIF_DISPLAY_TYPE == DARKEDIF_DISPLAY_MANUAL
@@ -618,16 +659,19 @@ void Extension::Display()
 	view.width = viewW;
 	view.height = viewH;
 
+	if (viewW <= 0 || viewH <= 0)
+		return;
+	canvas.assign((std::size_t)viewW * viewH, 0);
 	if (!world().isLoaded())
 	{
 		// Red square: Display() runs but no world is loaded (visible without any events)
-		FillRect(frame, left, top, std::min(16, viewW), std::min(16, viewH), 0xFF0000, 100);
-		return;
+		FillRect(0, 0, 16, 16, 0xFF0000, 100);
+		return Present(frame, left, top);
 	}
-	FillRect(frame, left, top, viewW, viewH, background, backgroundOpacity);
+	FillRect(0, 0, viewW, viewH, background, backgroundOpacity);
 	renderer.build(world(), style, view, rects);
 	for (const minimap::DrawRect& r : rects)
-		FillRect(frame, left + r.x, top + r.y, r.w, r.h, r.color, r.opacity);
+		FillRect(r.x, r.y, r.w, r.h, r.color, r.opacity);
 
 	// Markers: Tiled objects, Fusion objects, then the player on top
 	std::vector<minimap::PlacedMarker> placed;
@@ -637,7 +681,8 @@ void Extension::Display()
 		placed.push_back({ playerMarker, playerX, playerY });
 	session->markers.collect(world(), view, 64, placed, markersToDraw);
 	for (const minimap::MarkerToDraw& m : markersToDraw)
-		DrawMarker(frame, m, left, top);
+		DrawMarker(m);
+	Present(frame, left, top);
 }
 
 void Extension::GetZoneInfos() {}

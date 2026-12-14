@@ -55,7 +55,12 @@ public:
 		std::string worldPath;          // UTF-8
 		minimap::World world;           // maps, what they say, and the runtime state (discovered, doors, Tiled object markers)
 		minimap::Markers markers;       // which Tiled objects show which marker, marker visibilities
-		struct Picture { std::unique_ptr<DarkEdif::Surface> surf; int hotX = 0, hotY = 0; };
+		// A marker picture as pixels: 0xAARRGGBB, straight alpha (drawn into the canvas, see Extension.cpp)
+		struct Picture {
+			int w = 0, h = 0, hotX = 0, hotY = 0;
+			std::vector<std::uint32_t> px;
+			bool ok() const { return w > 0 && h > 0 && px.size() == (std::size_t)w * h; }
+		};
 		std::map<std::string, Picture> pictures;   // by lower-case marker name
 		Picture defaultPicture;                    // the map pin, for markers without a picture of their own
 		std::set<std::string> knownMarkers;        // set up from an object's Markers list already (lower case)
@@ -98,13 +103,15 @@ public:
 	int viewW = 200, viewH = 150;   // minimap size (the object's size)
 	std::uint32_t background = 0;   // 0xRRGGBB
 	int backgroundOpacity = 0;
-	std::map<std::uint32_t, std::unique_ptr<DarkEdif::Surface>> colorSurfs;   // 1x1 surface per colour, stretched to fill rectangles
+	std::vector<std::uint32_t> canvas;                // the minimap's pixels, 0xAARRGGBB, drawn into the frame in one blit
+	std::unique_ptr<DarkEdif::Surface> canvasSurf;    // its software surface (Windows)
 	std::vector<minimap::DrawRect> rects;
 	std::vector<minimap::MarkerToDraw> markersToDraw;
 	long long handleCalls = 0, displayCalls = 0, blits = 0, failedBlits = 0;
 
-	void FillRect(DarkEdif::Surface& frame, int x, int y, int w, int h, std::uint32_t rgb, int opacity);
-	void DrawMarker(DarkEdif::Surface& frame, const minimap::MarkerToDraw& marker, int left, int top);
+	void FillRect(int x, int y, int w, int h, std::uint32_t rgb, int opacity);   // into the canvas, minimap coordinates
+	void DrawMarker(const minimap::MarkerToDraw& marker);
+	void Present(DarkEdif::Surface& frame, int left, int top);
 	void GetWindowPosition(int& wx, int& wy);    // top-left of the window in the frame
 	void GetWindowSize(int& w, int& h);
 	std::string FrameName();

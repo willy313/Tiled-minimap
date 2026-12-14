@@ -243,6 +243,7 @@ static void testFrameMap() {
 	clearFrame();
 	ext.Display();
 	CHECK(at(cx, cy) == pin);   // "Open" has no picture: the map pin
+	const std::uint32_t pinCorner = at(cx - MapPin::HotX, cy - MapPin::HotY), pinSide = at(cx - MapPin::HotX, cy - 4);   // transparent pixels of the pin
 	ext.SetTiledObjectMarker(9, _T("Chest open"), _T("a"));
 	clearFrame();
 	ext.Display();
@@ -251,6 +252,8 @@ static void testFrameMap() {
 	clearFrame();
 	ext.Display();
 	CHECK(at(cx, cy) == fill && std::string(ext.TiledObjectMarker(9, _T(""))).empty());
+	// The pin's transparent pixels showed what is under them: the minimap (not a magenta box)
+	CHECK(pinCorner == at(cx - MapPin::HotX, cy - MapPin::HotY) && pinSide == at(cx - MapPin::HotX, cy - 4) && pinSide == fill);
 	ext.SetTiledObjectMarker(9, _T("chest"), _T("a"));
 	clearFrame();
 	ext.Display();

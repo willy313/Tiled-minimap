@@ -70,8 +70,8 @@ void Extension::SetMarkerImage(const TCHAR* name, RunObject* object)
 	if (!SetPicture(marker, (std::uint16_t)imageId, hotSpotFits ? hx : -1, hotSpotFits ? hy : -1))
 		return SetError("Set marker image '" + marker + "': could not copy image " + std::to_string(imageId) + " of the object.");
 	Session::Picture& pic = session->pictures[marker];
-	if (hotSpotFits && ((int)pic.surf->GetWidth() != w || (int)pic.surf->GetHeight() != h))
-		pic.hotX = (int)pic.surf->GetWidth() / 2, pic.hotY = (int)pic.surf->GetHeight() / 2;   // the object's size is not this image's
+	if (hotSpotFits && (pic.w != w || pic.h != h))
+		pic.hotX = pic.w / 2, pic.hotY = pic.h / 2;   // the object's size is not this image's
 }
 
 void Extension::SetMarkerVisibility(const TCHAR* name, int visibility)

@@ -244,8 +244,17 @@ const Extension::Session::Picture& Extension::DefaultPicture()
 		for (int x = 0; x < MapPin::Size; ++x)
 		{
 			const std::uint32_t rgb = MapPin::Pixel(x, y);
+#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
+			// Plain COLORREFs straight into the bitmap: DarkEdif's SetPixel passes its 0xFF alpha byte on as part of the
+			// colour, and the magenta around the pin was then drawn instead of being transparent.
+			pic.surf->surf->SetPixel(x, y, RGB(rgb >> 16, (rgb >> 8) & 255, rgb & 255));
+#else
 			pic.surf->SetPixel(DarkEdif::Point(x, y), DarkEdif::ColorRGB(rgb >> 16, (rgb >> 8) & 255, rgb & 255), false);
+#endif
 		}
+#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
+	pic.surf->surf->SetTransparentColor(RGB(255, 0, 255));
+#endif
 	pic.hotX = MapPin::HotX;
 	pic.hotY = MapPin::HotY;
 	return pic;

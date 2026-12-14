@@ -50,14 +50,15 @@ tip explains it, and a sentence under the fields says what the marker will do.
 | Field | Meaning |
 | --- | --- |
 | Name | The name used in the event editor (matched ignoring letter case, so every marker needs its own) |
-| Picture | Drawn unscaled with its hot spot (the blue cross) on the marker's position. *Edit picture...* opens Fusion's picture editor; *Use the map pin* goes back to the default red pin |
+| Picture | Drawn unscaled with its hot spot (the blue cross) on the marker's position. New markers start with a red map pin; *Edit picture...* opens Fusion's picture editor |
 | Visibility | Always, when its map is discovered, when its spot is discovered (the default), always and kept at the edge of the minimap, or hidden |
 | Match | *By Tiled class* or *By Tiled object name*: Tiled objects with the class or name below show this marker, in every map |
 | Class / Object name | The class or object name to match (letter case ignored) |
 
 OK refuses a list with a blank or repeated name, a match without text, or two markers matching the same class or name; the
 problem is shown in red at the bottom of the window. The list is saved with the object (in the MFA and the built game), and
-its pictures are kept in the application's image bank.
+its pictures are kept in the application's image bank. Each marker has its own copy of its picture (*Duplicate* copies it), so
+editing one never changes another.
 
 Each marker is set up by the first object created with it; minimap objects in later frames do not change a marker that is already
 known, so changes made by actions stay. The actions (*Set marker image*, *Set marker visibility*, *Show Tiled objects as marker*)

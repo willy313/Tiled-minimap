@@ -5,6 +5,7 @@
 
 #if EditorBuild && defined(_WIN32)
 #include <commctrl.h>
+#include "ImageFlt.hpp"
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -129,6 +130,94 @@ Picture ReadImage(mv* mV, std::uint16_t id)
 	return p;
 }
 
+// A copy of a bank image under a new ID, with its hot spot and action point; 0 if it failed. Fusion's picture editor frees
+// the image it replaces, so markers never share an image (Duplicate copies it), and the editor gets a copy, never an image
+// of the saved list (which must stay intact if the window is cancelled). Saved through a PNG file, the way Fusion's own
+// objects add images from files.
+std::uint16_t CopyImage(mv* mV, std::uint16_t id)
+{
+	if (id == 0 || !mV->mvIdAppli || !mV->mvImgFilterMgr)
+		return 0;
+	Img info = {};
+	if (!GetImageInfos(mV->mvIdAppli, id, &info))
+		return 0;
+	CImageFilterMgr* const mgr = mV->mvImgFilterMgr;
+	DWORD png = 0;
+	bool found = false;
+	for (int i = 0; i < mgr->GetFilterCount() && !found; ++i)
+	{
+		const char** exts = mgr->GetFilterExtsA(i);
+		for (int j = 0; exts && exts[j]; ++j)
+			if (_stricmp(exts[j], "png") == 0)
+			{
+				png = mgr->GetFilterID(i);
+				found = true;
+				break;
+			}
+	}
+	if (!found)
+		return 0;
+
+	static unsigned serial = 0;
+	wchar_t dir[MAX_PATH];
+	const DWORD n = GetTempPathW(MAX_PATH, dir);
+	if (n == 0 || n >= MAX_PATH)
+		return 0;
+	const std::wstring path = std::wstring(dir) + L"TiledMinimap-" + std::to_wstring(GetCurrentProcessId()) + L"-" +
+		std::to_wstring(GetTickCount()) + L"-" + std::to_wstring(++serial) + L".png";
+
+	int saved = -1;
+	COLORREF transparent = RGB(255, 0, 255);
+	cSurface locked;
+	if (!LockImageSurface(mV->mvIdAppli, id, locked, (int)LockImageSurfaceMode::ReadBlitOnly))
+		return 0;
+	const int w = locked.GetWidth(), h = locked.GetHeight();
+	const bool alpha = locked.HasAlpha() != FALSE;
+	if (!alpha)
+		transparent = locked.GetTransparentColor();
+	cSurface* proto = nullptr;
+	if (w > 0 && h > 0 && GetSurfacePrototype(&proto, alpha ? 32 : 24, (int)SurfaceType::Memory_DeviceContext, (int)SurfaceDriver::Bitmap) && proto)
+	{
+		cSurface copy;
+		copy.Create(w, h, proto);
+		if (alpha)
+			copy.CreateAlpha();
+		if (locked.Blit(copy, 0, 0, BlitMode::BMODE_OPAQUE, BlitOp::BOP_COPY, 0, alpha ? (ULONG)WinSurf_BlitOptions::CopyAlpha : 0))
+		{
+			CImageFilter filter(mgr);
+			filter.UseSpecificFilterID(png);
+			LPBYTE buf = copy.LockBuffer();
+			LPBYTE a = alpha ? copy.LockAlpha() : nullptr;
+			if (buf)   // as DarkEdif's Surface::SaveImageToFilePath does
+				saved = filter.Save((const UShortWCHAR*)path.c_str(), buf, w, h, alpha ? 32 : 24, copy.GetPitch(),
+					(LPLOGPALETTE)copy.GetPalette(), a, a ? copy.GetAlphaPitch() : 0);
+			if (a)
+				copy.UnlockAlpha();
+			if (buf)
+				copy.UnlockBuffer(buf);
+		}
+	}
+	UnlockImageSurface(locked);
+
+	std::uint16_t out = 0;
+	if (saved == IF_OK)
+	{
+		alignas(CreateImageFromFileInfo) unsigned char raw[sizeof(CreateImageFromFileInfo)] = {};
+		CreateImageFromFileInfo& ci = *(CreateImageFromFileInfo*)raw;
+		ci.nSize = sizeof(CreateImageFromFileInfo);
+		ci.xHS = info.imgXSpot;
+		ci.yHS = info.imgYSpot;
+		ci.xAP = info.imgXAction;
+		ci.yAP = info.mgYAction;
+		ci.trspColor = transparent;
+		WORD newId = 0;
+		if (mvCreateImageFromFileW(mV, &newId, path.c_str(), &ci) && newId != 0 && newId != 0xFFFF)
+			out = newId;
+	}
+	DeleteFileW(path.c_str());
+	return out;
+}
+
 std::uint32_t Mix(std::uint32_t under, std::uint32_t over, unsigned a)   // a: 0..255 of `over`
 {
 	std::uint32_t out = 0;
@@ -232,7 +321,7 @@ enum Id : int
 	IdTitle = 100, IdSubtitle, IdListLabel, IdListInfo, IdCount, IdList, IdAdd, IdDuplicate, IdDelete, IdUp, IdDown,
 	IdGroup, IdEmpty,
 	IdNameLabel, IdNameInfo, IdName,
-	IdPictureLabel, IdPictureInfo, IdPreview, IdEditPicture, IdUsePin, IdPictureCaption,
+	IdPictureLabel, IdPictureInfo, IdPreview, IdEditPicture, IdPictureCaption,
 	IdVisibilityLabel, IdVisibilityInfo, IdVisibility,
 	IdTiledHeader, IdTiledLine, IdMatchLabel, IdMatchInfo, IdMatch, IdValueLabel, IdValueInfo, IdValue,
 	IdHint, IdStatus,
@@ -266,8 +355,7 @@ const Layout kLayout[] = {
 	{ IdPictureInfo, L"STATIC", L"", SS_OWNERDRAW | SS_NOTIFY, 0, 234, 69, 9, 9 },
 	{ IdPreview, L"STATIC", L"", SS_OWNERDRAW | SS_NOTIFY, WS_EX_CLIENTEDGE, 246, 68, 52, 52 },
 	{ IdEditPicture, L"BUTTON", L"&Edit picture...", BS_PUSHBUTTON | WS_TABSTOP, 0, 304, 68, 78, 14 },
-	{ IdUsePin, L"BUTTON", L"Use the &map pin", BS_PUSHBUTTON | WS_TABSTOP, 0, 304, 85, 78, 14 },
-	{ IdPictureCaption, L"STATIC", L"", SS_LEFT | SS_NOPREFIX, 0, 305, 102, 78, 18 },
+	{ IdPictureCaption, L"STATIC", L"", SS_LEFT | SS_NOPREFIX, 0, 305, 86, 78, 18 },
 
 	{ IdVisibilityLabel, L"STATIC", L"&Visibility", SS_LEFT | SS_NOTIFY, 0, 180, 130, 50, 9 },
 	{ IdVisibilityInfo, L"STATIC", L"", SS_OWNERDRAW | SS_NOTIFY, 0, 234, 129, 9, 9 },
@@ -307,7 +395,7 @@ const Tip kTips[] = {
 		L"The hot spot (the blue cross) is the point placed on the spot: put it on the tip of a pin, or in the middle of "
 		L"an icon.\r\n\r\n"
 		L"Edit picture opens Fusion's picture editor, where you can draw or import an image and move its hot spot. "
-		L"Use the map pin goes back to the default red pin." },
+		L"New markers start with a red map pin." },
 	{ IdVisibilityInfo, IdVisibilityLabel,
 		L"When the marker is drawn:\r\n\r\n"
 		L"\x2022 Always: from the start, even on undiscovered parts of the map.\r\n"
@@ -429,7 +517,7 @@ void UpdateButtons(State& st)
 void UpdatePictureCaption(State& st, const MarkerSlot& m)
 {
 	const Picture& p = st.PictureOf(m.imageId);
-	std::wstring c = m.imageId == 0 ? L"Map pin (default)\n" : L"";
+	std::wstring c;
 	if (p.ok())
 		c += std::to_wstring(p.w) + L" \x00D7 " + std::to_wstring(p.h) + L" px, hot spot " + std::to_wstring(p.hotX) + L", " + std::to_wstring(p.hotY);
 	else
@@ -449,7 +537,7 @@ void UpdateValueField(State& st, const MarkerSlot& m)
 }
 
 const int kFieldIds[] = {
-	IdNameLabel, IdNameInfo, IdName, IdPictureLabel, IdPictureInfo, IdPreview, IdEditPicture, IdUsePin, IdPictureCaption,
+	IdNameLabel, IdNameInfo, IdName, IdPictureLabel, IdPictureInfo, IdPreview, IdEditPicture, IdPictureCaption,
 	IdVisibilityLabel, IdVisibilityInfo, IdVisibility, IdTiledHeader, IdTiledLine, IdMatchLabel, IdMatchInfo, IdMatch,
 	IdValueLabel, IdValueInfo, IdValue, IdHint,
 };
@@ -549,10 +637,25 @@ void EditPicture(State& st)
 	if (sel < 0)
 		return;
 	MarkerSlot& m = st.list.slots[sel];
-	std::uint16_t ids[2] = { m.imageId, 0 };
-	if (ids[0] == 0 && (ids[0] = DarkEdifExt_CreatePinImage(st.mV)) == 0)   // start from the pin
+	// The editor frees the image it replaces: give it a copy, so the saved list keeps its image if the window is cancelled
+	// and no other marker loses its picture
+	std::uint16_t ids[2] = { m.imageId == 0 ? DarkEdifExt_CreatePinImage(st.mV) : CopyImage(st.mV, m.imageId), 0 };
+	if (ids[0] == 0 && m.imageId != 0)
 	{
-		MessageBoxW(st.dlg, L"The map pin could not be added to the image bank.", L"Markers", MB_OK | MB_ICONWARNING);
+		bool shared = false;
+		for (int i = 0; i < st.list.Count(); ++i)
+			shared = shared || (i != sel && st.list.slots[i].imageId == m.imageId);
+		if (shared)
+		{
+			MessageBoxW(st.dlg, L"This marker shares its image with another marker, and the image could not be copied: editing it would break the other marker's picture.",
+				L"Markers", MB_OK | MB_ICONWARNING);
+			return;
+		}
+		ids[0] = m.imageId;   // no copy: edit the image itself
+	}
+	if (ids[0] == 0)
+	{
+		MessageBoxW(st.dlg, L"The picture could not be added to the image bank.", L"Markers", MB_OK | MB_ICONWARNING);
 		return;
 	}
 	const std::wstring title = L"Marker picture: " + Wide(MarkerSlots::GetText(m.name));
@@ -647,7 +750,7 @@ void InitDialog(State& st)
 		AddTip(st, st.Item(t.info), t.text);
 		AddTip(st, st.Item(t.label), t.text);
 	}
-	AddTip(st, st.Item(IdAdd), L"Adds a marker with the map pin as its picture.");
+	AddTip(st, st.Item(IdAdd), L"Adds a marker with a red map pin as its picture.");
 	AddTip(st, st.Item(IdDuplicate), L"Adds a copy of the selected marker.");
 	AddTip(st, st.Item(IdDelete), L"Removes the selected marker. Events that use its name will no longer find it.");
 	AddTip(st, st.Item(IdUp), L"Moves the selected marker up the list.");
@@ -754,7 +857,7 @@ INT_PTR CALLBACK DialogProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 			return TRUE;
 		case IdAdd:
 		{
-			const int i = st->list.Add("marker", 0);
+			const int i = st->list.Add("marker", DarkEdifExt_CreatePinImage(st->mV));
 			if (i >= 0)
 			{
 				RefreshList(*st, i);
@@ -767,7 +870,12 @@ INT_PTR CALLBACK DialogProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 		{
 			const int i = st->list.Duplicate(sel);
 			if (i >= 0)
+			{
+				// Its own image: sharing one, editing the picture of either would break the other's
+				if (const std::uint16_t copy = CopyImage(st->mV, st->list.slots[i].imageId))
+					st->list.slots[i].imageId = copy;
 				RefreshList(*st, i);
+			}
 			return TRUE;
 		}
 		case IdDelete:
@@ -826,14 +934,6 @@ INT_PTR CALLBACK DialogProc(HWND dlg, UINT msg, WPARAM wParam, LPARAM lParam)
 		case IdPreview:
 			if (code == STN_DBLCLK)
 				EditPicture(*st);
-			return TRUE;
-		case IdUsePin:
-			if (sel >= 0)
-			{
-				st->list.slots[sel].imageId = 0;
-				UpdatePictureCaption(*st, st->list.slots[sel]);
-				Changed(*st);
-			}
 			return TRUE;
 		case IDOK:
 		{
@@ -940,6 +1040,9 @@ bool ShowMarkersWindow(mv* mV, EDITDATA* edPtr, HWND parent)
 		st.list = edPtr->markers;
 	else
 		st.list.Reset();
+	for (int i = 0; i < st.list.Count(); ++i)   // markers saved without an image get the pin as an image, like new ones
+		if (st.list.slots[i].imageId == 0)
+			st.list.slots[i].imageId = DarkEdifExt_CreatePinImage(mV);
 	const std::vector<WORD> tpl = DialogTemplate();
 	HINSTANCE inst = nullptr;
 	GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)&DialogProc, &inst);

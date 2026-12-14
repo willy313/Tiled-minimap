@@ -384,6 +384,11 @@ static void testRenderer() {
 	CHECK(rects[0].x == 0 && rects[0].y == 0 && rects[0].w == 160 && rects[0].h == 80 && (int32_t)rects[0].color == def.fill);
 	CHECK(colorAt(rects, 0, 40, def.outline) && colorAt(rects, 80, 40, def.fill) && colorAt(rects, 159, 79, def.outline));
 	CHECK(!top(rects, 160, 40));
+	style.fillOpacity = 40;
+	style.outlineOpacity = 60;
+	renderer.build(w, style, view, rects);
+	CHECK(colorAt(rects, 80, 40, def.fill, 40) && colorAt(rects, 0, 40, def.outline, 60));
+	style.fillOpacity = style.outlineOpacity = 100;
 
 	// b known by action: its own fill colour (map property) at the known opacity
 	revealRoom(w, 1);

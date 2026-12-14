@@ -21,11 +21,12 @@ struct Colors {
 
 struct Style {
 	bool showWalls = true;            // walls (solid tiles) are left out and outlined; false = plain blocks
-	bool tileBackground = false;      // maps are filled with their tiles' colours (World::ensurePicture), walls included
+	bool tileBackground = false;      // their tiles' colours (World::ensurePicture) are drawn over the fill, walls included
 	int blockTiles = 1;               // block size in tiles each way; 0 = blockW x blockH pixels (the Fusion window size)
 	int blockW = 640, blockH = 480;   // used when blockTiles is 0
 	Colors everywhere{ 0x4070B0, 0xE0E8FF };
 	int outlineWidth = 1;             // screen pixels, 0 = no outline
+	int fillOpacity = 100, outlineOpacity = 100;   // 0..100
 	int knownOpacity = 50;            // places revealed by an action but not seen yet: same colours at this opacity (0..100)
 	std::map<std::string, Colors> sections, maps;   // set by the game, by lower-case name
 

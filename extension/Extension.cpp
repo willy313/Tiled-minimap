@@ -59,6 +59,7 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	LinkAction(34, LoadFromFile);
 	LinkAction(35, LoadState);
 	LinkAction(36, SetMapBackground);
+	LinkAction(37, SetOpacity);
 	LinkCondition(0, OnError);
 	LinkCondition(1, IsMapVisited);
 	LinkCondition(2, IsSectionRevealed);
@@ -89,7 +90,9 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	const std::string detail = str(PropId::MapDetail);
 	style.showWalls = detail != "Tiles without walls" && detail != "Screens";
 	blockTiles = detail == "Screens" ? 0 : 1;
-	style.tileBackground = str(PropId::MapBackground) == "Show Tiled layers";
+	style.tileBackground = props.IsPropChecked(PropId::ShowTiledLayersAsMapBackground);
+	style.fillOpacity = std::clamp(num(PropId::FillOpacity), 0, 100);
+	style.outlineOpacity = std::clamp(num(PropId::OutlineOpacity), 0, 100);
 	style.everywhere = minimap::Colors{ rgb(num(PropId::FillColour)), rgb(num(PropId::OutlineColour)) };
 	style.outlineWidth = std::max(0, num(PropId::OutlineWidth));
 	style.knownOpacity = std::clamp(num(PropId::KnownOpacity), 0, 100);

@@ -502,16 +502,18 @@ static void testWholeWorld() {
 	CHECK(!ext2.IsMapVisited(_T("b")) && ext2.IsMapVisited(_T("a")));
 }
 
-// Map background "Show Tiled layers": each tile drawn in the average colour of its picture (see tiles_world in gen_data.py)
+// Map background "Show Tiled layers as map background": each tile drawn in the average colour of its picture, over the fill
+// (see tiles_world in gen_data.py)
 static void testMapBackground() {
 	newApp("x");
 	EDITDATA ed = newObject(40, 20);
 	ed.Props.values["World file"] = "data/tiles/tiles.world";
-	ed.Props.values["Map background"] = "Show Tiled layers";
+	ed.Props.values["Show Tiled layers as map background"] = "1";
+	ed.Props.values["Fill opacity (%)"] = "0";   // tiles only
 	ed.Props.values["Reveal mode"] = "By action only";
 	RunObject obj;
 	Extension ext(&obj, &ed, nullptr);
-	CHECK(ext.style.tileBackground);
+	CHECK(ext.style.tileBackground && ext.style.fillOpacity == 0 && ext.style.outlineOpacity == 100);
 	ext.SetCurrentMap(_T(""));
 	ext.SetZoom(2);
 	ext.CenterOn(10, 5);   // world (0,0) at minimap (0,0): 8 pixels per tile
@@ -521,14 +523,19 @@ static void testMapBackground() {
 	clearFrame();
 	ext.Display();
 	CHECK(at(4, 4) == fusion(0xFF0000) && at(20, 4) == fusion(0x0000FF) && at(12, 12) == fusion(0xFFFFFF));
-	CHECK(at(28, 4) == 0);   // a transparent tile
-	CHECK(at(34, 2) == fusion(0x4070B0));   // t3: its tileset image is missing, so the fill colour...
+	CHECK(at(28, 4) == 0);   // a transparent tile, no fill
+	ext.SetOpacity(100, 100);
+	clearFrame();
+	ext.Display();
+	CHECK(at(28, 4) == fusion(0x4070B0) && at(4, 4) == fusion(0xFF0000));   // the fill shows through the transparent tile only
+	CHECK(at(34, 2) == fusion(0x4070B0));   // t3: its tileset image is missing, so the fill only...
 	ext.Handle();
 	CHECK(std::string(ext.Error()).find("Map background") != std::string::npos && std::string(ext.Error()).find("missing.png") != std::string::npos);   // ...and an error
 	const int errors = countErrors(ext);
 	ext.Handle();
 	CHECK(countErrors(ext) == errors);   // reported once
 
+	ext.SetOpacity(0, 100);
 	ext.SetMapBackground(1, _T("Hidden"));
 	clearFrame();
 	ext.Display();
@@ -542,7 +549,11 @@ static void testMapBackground() {
 	ext.SetKnownOpacity(100);
 	clearFrame();
 	ext.Display();
-	CHECK(at(4, 4) == fusion(0x4070B0) && at(20, 4) == fusion(0x4070B0));
+	CHECK(at(4, 4) == 0);   // fill only, at opacity 0
+	ext.SetOpacity(50, 0);
+	clearFrame();
+	ext.Display();
+	CHECK(at(4, 4) == fusion(0x203858) && at(20, 4) == fusion(0x203858));   // fill 0x4070B0 at half opacity over black
 	ext.SetMapBackground(2, _T(""));
 	ext.Handle();
 	CHECK(std::string(ext.Error()).find("Set map background") != std::string::npos);

@@ -114,6 +114,10 @@
 					"Set colours"
 				],
 				[
+					37,
+					"Set opacity"
+				],
+				[
 					17,
 					"Set outline width"
 				],
@@ -698,15 +702,28 @@
 				]
 			},
 			{
-				"Title": "Set map background to %0, Tiled layers %1",
+				"Title": "Show Tiled layers as map background: %0, layers %1",
 				"Parameters": [
 					[
 						"Integer",
-						"0 = show the fill colour, 1 = show Tiled layers (each tile as the average colour of its picture) (overrides Map background)"
+						"1 = show Tiled layers over the fill (each tile as the average colour of its picture), 0 = the fill only (overrides the property)"
 					],
 					[
 						"Text",
 						"Tile and image layer names, separated by commas, for 1 (blank = every visible tile and image layer)"
+					]
+				]
+			},
+			{
+				"Title": "Set fill opacity to %0, outline opacity to %1",
+				"Parameters": [
+					[
+						"Integer",
+						"Fill opacity 0 to 100 (0 = no fill) (overrides the property)"
+					],
+					[
+						"Integer",
+						"Outline opacity 0 to 100 (0 = no outline) (overrides the property)"
 					]
 				]
 			}
@@ -861,20 +878,15 @@
 		],
 		"Properties": [
 			{
-				"Title": "World",
+				"Title": "General",
 				"Type": "Group",
-				"Info": "Everything here can also be changed while the game runs, with the action of the same name in the World submenu (it overrides the property)."
+				"Info": "World, reveal and map detail. The actions of the same name change them while the game runs (they override the property)."
 			},
 			{
 				"Title": "World file",
 				"Type": "Editbox String",
 				"Info": "Tiled .world file to load when the object is created. Leave blank to load it later with the 'Load world file' action, or to keep the world of the previous frame.",
 				"DefaultState": ""
-			},
-			{
-				"Title": "Reveal",
-				"Type": "Group",
-				"Info": "Change while the game runs with 'Set reveal mode'."
 			},
 			{
 				"Title": "Reveal mode",
@@ -888,9 +900,10 @@
 				]
 			},
 			{
-				"Title": "Style",
-				"Type": "Group",
-				"Info": "Start values; the actions of the same name in the Style submenu change them while the game runs."
+				"Title": "Known opacity (%)",
+				"Type": "Editbox Number",
+				"Info": "Places revealed by an action but not seen yet are drawn at this opacity: their fill, tiles and outline (100 = no difference).",
+				"DefaultState": 50
 			},
 			{
 				"Title": "Map detail",
@@ -904,32 +917,46 @@
 				]
 			},
 			{
+				"Title": "Style",
+				"Type": "Group",
+				"Info": "Start values; the actions of the same name in the Style submenu change them while the game runs."
+			},
+			{
 				"Title": "Map background",
-				"Type": "Combo Box",
-				"Info": "What discovered places are filled with. Show fill colour: the fill colour below. Show Tiled layers: the map's own tile and image layers, each tile drawn as one dot of the average colour of its picture, walls included. The tileset images must be shipped with the game, next to the maps as in Tiled. 'Set map background' changes it while the game runs.",
-				"DefaultState": "Show fill colour",
-				"Items": [
-					"Show fill colour",
-					"Show Tiled layers"
-				]
+				"Type": "Folder",
+				"Info": "What discovered places are filled with."
+			},
+			{
+				"Title": "Show Tiled layers as map background",
+				"Type": "Checkbox",
+				"Info": "Draws the map's own tile and image layers over the fill: each tile as one dot of the average colour of its picture, walls included. See-through tiles show the fill. The tileset images must be shipped with the game, next to the maps as in Tiled.",
+				"DefaultState": false
 			},
 			{
 				"Title": "Map background layers",
 				"Type": "Editbox String",
-				"Info": "For Show Tiled layers: tile and image layer names, separated by commas (drawn in the map's order, bottom layer first). Blank = every visible tile and image layer. Fewer layers load faster.",
+				"Info": "Tile and image layer names, separated by commas (drawn in the map's order, bottom layer first). Blank = every visible tile and image layer. Fewer layers load faster.",
 				"DefaultState": ""
 			},
 			{
 				"Title": "Fill colour",
 				"Type": "Color",
-				"Info": "Fill of discovered places, unless a section or map has its own (Set colours, or the fill colour property). With Show Tiled layers, used for maps whose tiles cannot be read.",
+				"Info": "Fill of discovered places, unless a section or map has its own (Set colours, or the fill colour property).",
 				"DefaultState": 11563072
 			},
 			{
-				"Title": "Outline colour",
-				"Type": "Color",
-				"Info": "Outline of discovered places, unless a section or map has its own.",
-				"DefaultState": 16771296
+				"Title": "Fill opacity (%)",
+				"Type": "Editbox Number",
+				"Info": "0 = no fill (with Tiled layers: only the tiles), 100 = solid.",
+				"DefaultState": 100
+			},
+			{
+				"Type": "FolderEnd"
+			},
+			{
+				"Title": "Outline",
+				"Type": "Folder",
+				"Info": "Drawn where open space meets a wall, and around the discovered area."
 			},
 			{
 				"Title": "Outline width",
@@ -938,10 +965,24 @@
 				"DefaultState": 1
 			},
 			{
-				"Title": "Known opacity (%)",
+				"Title": "Outline colour",
+				"Type": "Color",
+				"Info": "Unless a section or map has its own (Set colours, or the outline colour property).",
+				"DefaultState": 16771296
+			},
+			{
+				"Title": "Outline opacity (%)",
 				"Type": "Editbox Number",
-				"Info": "Places revealed by an action but not seen yet use the same colours at this opacity (100 = no difference).",
-				"DefaultState": 50
+				"Info": "0 = no outline, 100 = solid.",
+				"DefaultState": 100
+			},
+			{
+				"Type": "FolderEnd"
+			},
+			{
+				"Title": "Minimap background",
+				"Type": "Folder",
+				"Info": "Fills the whole minimap rectangle behind the maps: it shows between maps and where nothing is discovered."
 			},
 			{
 				"Title": "Background colour",
@@ -954,6 +995,9 @@
 				"Type": "Editbox Number",
 				"Info": "0 = no background, 100 = solid.",
 				"DefaultState": 0
+			},
+			{
+				"Type": "FolderEnd"
 			},
 			{
 				"Title": "Tiled properties",

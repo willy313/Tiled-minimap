@@ -8,21 +8,23 @@ namespace CondId {
 }
 namespace PropId {
 	constexpr int WorldFile = 1;
-	constexpr int RevealMode = 3;
-	constexpr int MapDetail = 5;
-	constexpr int MapBackground = 6;
-	constexpr int MapBackgroundLayers = 7;
-	constexpr int FillColour = 8;
-	constexpr int OutlineColour = 9;
-	constexpr int OutlineWidth = 10;
-	constexpr int KnownOpacity = 11;
-	constexpr int BackgroundColour = 12;
-	constexpr int BackgroundOpacity = 13;
-	constexpr int SolidTiledLayers = 15;
-	constexpr int SolidTiledObjectProperty = 16;
-	constexpr int SectionProperty = 17;
-	constexpr int FillColourProperty = 18;
-	constexpr int OutlineColourProperty = 19;
-	constexpr int MarkerListButton = 21;
-	inline const char* const Titles[] = { "World", "World file", "Reveal", "Reveal mode", "Style", "Map detail", "Map background", "Map background layers", "Fill colour", "Outline colour", "Outline width", "Known opacity (%)", "Background colour", "Background opacity (%)", "Tiled properties", "Solid Tiled layers", "Solid Tiled object property", "Section property", "Fill colour property", "Outline colour property", "Markers", "Marker list" };
+	constexpr int RevealMode = 2;
+	constexpr int KnownOpacity = 3;
+	constexpr int MapDetail = 4;
+	constexpr int ShowTiledLayersAsMapBackground = 7;
+	constexpr int MapBackgroundLayers = 8;
+	constexpr int FillColour = 9;
+	constexpr int FillOpacity = 10;
+	constexpr int OutlineWidth = 13;
+	constexpr int OutlineColour = 14;
+	constexpr int OutlineOpacity = 15;
+	constexpr int BackgroundColour = 18;
+	constexpr int BackgroundOpacity = 19;
+	constexpr int SolidTiledLayers = 22;
+	constexpr int SolidTiledObjectProperty = 23;
+	constexpr int SectionProperty = 24;
+	constexpr int FillColourProperty = 25;
+	constexpr int OutlineColourProperty = 26;
+	constexpr int MarkerListButton = 28;
+	inline const char* const Titles[] = { "General", "World file", "Reveal mode", "Known opacity (%)", "Map detail", "Style", "Map background", "Show Tiled layers as map background", "Map background layers", "Fill colour", "Fill opacity (%)", "", "Outline", "Outline width", "Outline colour", "Outline opacity (%)", "", "Minimap background", "Background colour", "Background opacity (%)", "", "Tiled properties", "Solid Tiled layers", "Solid Tiled object property", "Section property", "Fill colour property", "Outline colour property", "Markers", "Marker list" };
 }

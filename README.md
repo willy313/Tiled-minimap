@@ -97,11 +97,16 @@ groups are found. Tilesets and their images are only read for the *Show Tiled la
 - **Map detail**: *Tiles with walls* draws every tile and leaves walls out (outlined), so rooms show their shape; *Tiles without
   walls* draws the discovered area as plain shapes; *Screens* draws one block per Fusion-window-sized part of a map, the classic
   room grid (no walls). *Set show walls* and *Set block size* (tiles per block, 0 = screen-sized) change it while the game runs.
-- **Map background**: *Show fill colour* fills discovered places with the fill colour. *Show Tiled layers* fills them with the
-  map's own tile and image layers, one dot per tile position in the average colour of what Tiled draws there (see-through
-  pixels count less, so a tile that is half empty is half see-through), walls included. **Map background layers** names the
-  layers to use (comma-separated, drawn in the map's order); blank uses every visible tile and image layer. *Set map background*
-  changes both while the game runs.
+- **Properties panel**: *General* holds the world file, reveal mode, known opacity and map detail. *Style* has three folders:
+  *Map background* (Tiled layers, fill colour and opacity), *Outline* (width, colour, opacity) and *Minimap background* (the
+  colour and opacity of the whole minimap rectangle, behind the maps).
+- **Known opacity** fades places revealed by an action but not seen yet: their fill, tiles and outline.
+- **Map background**: discovered places are filled with the **Fill colour** at the **Fill opacity**. With **Show Tiled layers
+  as map background** checked, the map's own tile and image layers are drawn over the fill, one dot per tile position in the
+  average colour of what Tiled draws there (see-through pixels count less, so a tile that is half empty is half see-through,
+  and shows the fill), walls included. Fill opacity 0 shows the tiles only. **Map background layers** names the layers to use
+  (comma-separated, drawn in the map's order); blank uses every visible tile and image layer. *Set map background* changes
+  both while the game runs, *Set opacity* the fill and outline opacity.
   - Tiles from a tileset image or a collection of images (including a part of an image) work. A tile bigger than the map's
     tiles covers every position it reaches, from the bottom-left corner of its place and moved by the tileset's offset, as in
     Tiled; with the tileset's render size set to *Map grid size* it fills one position. Bigger tiles that are flipped are

@@ -173,6 +173,7 @@ public:
 	void LoadFromFile(const TCHAR* path);
 	void LoadState(const TCHAR* text);
 	void SetMapBackground(int mode, const TCHAR* layers);
+	void SetOpacity(int fill, int outline);
 
 	// ======================================
 	// Conditions

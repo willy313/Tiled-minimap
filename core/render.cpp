@@ -163,24 +163,24 @@ void Renderer::build(World& world, const Style& style, const View& view, std::ve
 		const auto X = [&](int b) { return (int)std::floor(view.toScreenX(r.x + std::min(b * shape.blockW, r.width))); };
 		const auto Y = [&](int b) { return (int)std::floor(view.toScreenY(r.y + std::min(b * shape.blockH, r.height))); };
 
+		const auto scaled = [](int a, int b) { return (a * b + 50) / 100; };
 		for (const Piece& p : shape.pieces) {
 			const int op = p.state == Visited ? 100 : style.knownOpacity;
+			const int lineOp = scaled(op, style.outlineOpacity);
 			switch (p.side) {
 			case Fill:
-				if (tiles) {
-					if (add(out, X(p.x0), Y(p.y0), X(p.x1), Y(p.y1), 0, op)) {
-						out.back().room = (int)i;
-						out.back().mapX = view.toScreenX(r.x);
-						out.back().mapY = view.toScreenY(r.y);
-					}
-				} else {
-					add(out, X(p.x0), Y(p.y0), X(p.x1), Y(p.y1), c.fill, op);
+				// The fill, then the tiles' colours over it (see-through tiles show the fill)
+				add(out, X(p.x0), Y(p.y0), X(p.x1), Y(p.y1), c.fill, scaled(op, style.fillOpacity));
+				if (tiles && add(out, X(p.x0), Y(p.y0), X(p.x1), Y(p.y1), 0, op)) {
+					out.back().room = (int)i;
+					out.back().mapX = view.toScreenX(r.x);
+					out.back().mapY = view.toScreenY(r.y);
 				}
 				break;
-			case Top:    add(edges, X(p.x0), Y(p.y0), X(p.x1), Y(p.y0) + t, outline, op); break;
-			case Bottom: add(edges, X(p.x0), Y(p.y0) - t, X(p.x1), Y(p.y0), outline, op); break;
-			case Left:   add(edges, X(p.x0), Y(p.y0), X(p.x0) + t, Y(p.y1), outline, op); break;
-			case Right:  add(edges, X(p.x0) - t, Y(p.y0), X(p.x0), Y(p.y1), outline, op); break;
+			case Top:    add(edges, X(p.x0), Y(p.y0), X(p.x1), Y(p.y0) + t, outline, lineOp); break;
+			case Bottom: add(edges, X(p.x0), Y(p.y0) - t, X(p.x1), Y(p.y0), outline, lineOp); break;
+			case Left:   add(edges, X(p.x0), Y(p.y0), X(p.x0) + t, Y(p.y1), outline, lineOp); break;
+			case Right:  add(edges, X(p.x0) - t, Y(p.y0), X(p.x0), Y(p.y1), outline, lineOp); break;
 			}
 		}
 	}

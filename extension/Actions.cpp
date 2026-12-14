@@ -188,7 +188,7 @@ void Extension::SetKnownOpacity(int opacity) { style.knownOpacity = std::clamp(o
 void Extension::SetMapBackground(int mode, const TCHAR* layers)
 {
 	if (mode != 0 && mode != 1)
-		return SetError("Set map background: give 0 (fill colour) or 1 (Tiled layers).");
+		return SetError("Set map background: give 1 (show Tiled layers) or 0 (the fill only).");
 	style.tileBackground = mode == 1;
 	const std::string names = U8(layers);
 	if (mode == 1 && names != world().names.backgroundLayers)
@@ -197,6 +197,12 @@ void Extension::SetMapBackground(int mode, const TCHAR* layers)
 		world().forgetPictures();   // made again with the new layers when next drawn
 		session->reportedPictureErrors.clear();
 	}
+}
+
+void Extension::SetOpacity(int fill, int outline)
+{
+	style.fillOpacity = std::clamp(fill, 0, 100);
+	style.outlineOpacity = std::clamp(outline, 0, 100);
 }
 
 void Extension::SetBackground(int color, int opacity)

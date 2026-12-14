@@ -72,9 +72,11 @@ act("Save", "SaveToFile", "Save discovered map", "Save discovered map to file %0
 act("Save", "LoadFromFile", "Load discovered map", "Load discovered map from file %0", (T, "File path written by 'Save discovered map'"))
 act("Save", "LoadState", "Load discovered map from text", "Load discovered map from text %0", (T, "Text from the DiscoveredMapText$ expression (for games with their own save system); same contents as the file"))
 # Added later: at the end, so the ids above stay
-act("Style", "SetMapBackground", "Set map background", "Set map background to %0, Tiled layers %1",
-    (I, "0 = show the fill colour, 1 = show Tiled layers (each tile as the average colour of its picture) (overrides Map background)"),
+act("Style", "SetMapBackground", "Set map background", "Show Tiled layers as map background: %0, layers %1",
+    (I, "1 = show Tiled layers over the fill (each tile as the average colour of its picture), 0 = the fill only (overrides the property)"),
     (T, "Tile and image layer names, separated by commas, for 1 (blank = every visible tile and image layer)"))
+act("Style", "SetOpacity", "Set opacity", "Set fill opacity to %0, outline opacity to %1",
+    (I, "Fill opacity 0 to 100 (0 = no fill) (overrides the property)"), (I, "Outline opacity 0 to 100 (0 = no outline) (overrides the property)"))
 
 # ---------------------------------------------------------------- conditions
 con("", "OnError", "On error", "%o : On error", triggered=True)
@@ -109,7 +111,7 @@ MENUS = {
             "(Tiled objects)", "ShowTiledObjects", "SetTiledObjectMarker", "---",
             "(Fusion objects)", "SetPlayerObject", "ShowMarkerAtObject", "RemoveMarkerAtObject"]},
         {"sub": "Reveal", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetMap", "---", "SetRevealMode"]},
-        {"sub": "Style", "items": ["SetShowWalls", "SetBlockSize", "SetMapBackground", "---", "SetColors", "SetOutlineWidth", "SetKnownOpacity", "---", "SetBackground"]},
+        {"sub": "Style", "items": ["SetShowWalls", "SetBlockSize", "SetMapBackground", "---", "SetColors", "SetOpacity", "SetOutlineWidth", "SetKnownOpacity", "---", "SetBackground"]},
         {"sub": "Tiled properties", "items": ["(Solids are the collisions/walls)", "SetCollisionLayers", "SetSolidObjectProperty", "SetTiledObjectSolid", "---", "(Assign Tiled properties)", "SetSectionProperty", "SetFillColourProperty", "SetOutlineColourProperty"]},
         {"sub": "View", "items": ["SetZoom", "ZoomBy", "PanBy", "---", "CenterOn", "FollowPlayer", "FitWorld", "---", "SetMinimapSize"]},
         {"sub": "Save", "items": ["SaveToFile", "LoadFromFile", "---", "LoadState"]},
@@ -129,20 +131,27 @@ def prop(title, kind, info, default, **extra): return {"Title": title, "Type": k
 def bgr(rgb): return ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >> 16)   # Fusion colours are 0x00BBGGRR
 
 PROPS = [
-    group("World", "Everything here can also be changed while the game runs, with the action of the same name in the World submenu (it overrides the property)."),
+    group("General", "World, reveal and map detail. The actions of the same name change them while the game runs (they override the property)."),
     prop("World file", "Editbox String", "Tiled .world file to load when the object is created. Leave blank to load it later with the 'Load world file' action, or to keep the world of the previous frame.", ""),
-    group("Reveal", "Change while the game runs with 'Set reveal mode'."),
     prop("Reveal mode", "Combo Box", "As visited: everything inside the Fusion window appears. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything.", "As visited", Items=["As visited", "Sight", "By action only"]),
-    group("Style", "Start values; the actions of the same name in the Style submenu change them while the game runs."),
+    prop("Known opacity (%)", "Editbox Number", "Places revealed by an action but not seen yet are drawn at this opacity: their fill, tiles and outline (100 = no difference).", 50),
     prop("Map detail", "Combo Box", "How maps are drawn. Tiles with walls: every tile, with the walls (solid Tiled layers and objects) left out and outlined, so rooms show their shape. Tiles without walls: every tile of the discovered area as one plain shape. Screens: one block per Fusion window-sized part of a map, the classic room grid. 'Set show walls' and 'Set block size' change it while the game runs.", "Tiles with walls", Items=["Tiles with walls", "Tiles without walls", "Screens"]),
-    prop("Map background", "Combo Box", "What discovered places are filled with. Show fill colour: the fill colour below. Show Tiled layers: the map's own tile and image layers, each tile drawn as one dot of the average colour of its picture, walls included. The tileset images must be shipped with the game, next to the maps as in Tiled. 'Set map background' changes it while the game runs.", "Show fill colour", Items=["Show fill colour", "Show Tiled layers"]),
-    prop("Map background layers", "Editbox String", "For Show Tiled layers: tile and image layer names, separated by commas (drawn in the map's order, bottom layer first). Blank = every visible tile and image layer. Fewer layers load faster.", ""),
-    prop("Fill colour", "Color", "Fill of discovered places, unless a section or map has its own (Set colours, or the fill colour property). With Show Tiled layers, used for maps whose tiles cannot be read.", bgr(0x4070B0)),
-    prop("Outline colour", "Color", "Outline of discovered places, unless a section or map has its own.", bgr(0xE0E8FF)),
+    group("Style", "Start values; the actions of the same name in the Style submenu change them while the game runs."),
+    {"Title": "Map background", "Type": "Folder", "Info": "What discovered places are filled with."},
+    prop("Show Tiled layers as map background", "Checkbox", "Draws the map's own tile and image layers over the fill: each tile as one dot of the average colour of its picture, walls included. See-through tiles show the fill. The tileset images must be shipped with the game, next to the maps as in Tiled.", False),
+    prop("Map background layers", "Editbox String", "Tile and image layer names, separated by commas (drawn in the map's order, bottom layer first). Blank = every visible tile and image layer. Fewer layers load faster.", ""),
+    prop("Fill colour", "Color", "Fill of discovered places, unless a section or map has its own (Set colours, or the fill colour property).", bgr(0x4070B0)),
+    prop("Fill opacity (%)", "Editbox Number", "0 = no fill (with Tiled layers: only the tiles), 100 = solid.", 100),
+    {"Type": "FolderEnd"},
+    {"Title": "Outline", "Type": "Folder", "Info": "Drawn where open space meets a wall, and around the discovered area."},
     prop("Outline width", "Editbox Number", "Outline width in screen pixels (0 = no outline).", 1),
-    prop("Known opacity (%)", "Editbox Number", "Places revealed by an action but not seen yet use the same colours at this opacity (100 = no difference).", 50),
+    prop("Outline colour", "Color", "Unless a section or map has its own (Set colours, or the outline colour property).", bgr(0xE0E8FF)),
+    prop("Outline opacity (%)", "Editbox Number", "0 = no outline, 100 = solid.", 100),
+    {"Type": "FolderEnd"},
+    {"Title": "Minimap background", "Type": "Folder", "Info": "Fills the whole minimap rectangle behind the maps: it shows between maps and where nothing is discovered."},
     prop("Background colour", "Color", "Drawn behind the minimap.", 0),
     prop("Background opacity (%)", "Editbox Number", "0 = no background, 100 = solid.", 0),
+    {"Type": "FolderEnd"},
     group("Tiled properties", "Names in your Tiled project. Matched ignoring letter case; blank switches the feature off. A member of a class property is named class property.member, e.g. Minimap.fill_color. The actions of the same name in the Tiled properties submenu change them while the game runs. When the next frame keeps the same world, the values of the first frame stay."),
     prop("Solid Tiled layers", "Editbox String", "Tile layer names, separated by commas: their non-empty tiles are walls that never change.", "Collision"),
     prop("Solid Tiled object property", "Editbox String", "Object property (bool): objects where it is true are walls. Use objects for walls that can change, like doors ('Change Tiled object solid state'); static walls can stay in the collision layers.", "Collision"),

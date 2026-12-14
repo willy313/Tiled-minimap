@@ -58,6 +58,7 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	LinkAction(33, SaveToFile);
 	LinkAction(34, LoadFromFile);
 	LinkAction(35, LoadState);
+	LinkAction(36, SetMapBackground);
 	LinkCondition(0, OnError);
 	LinkCondition(1, IsMapVisited);
 	LinkCondition(2, IsSectionRevealed);
@@ -88,6 +89,7 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	const std::string detail = str(PropId::MapDetail);
 	style.showWalls = detail != "Tiles without walls" && detail != "Screens";
 	blockTiles = detail == "Screens" ? 0 : 1;
+	style.tileBackground = str(PropId::MapBackground) == "Show Tiled layers";
 	style.everywhere = minimap::Colors{ rgb(num(PropId::FillColour)), rgb(num(PropId::OutlineColour)) };
 	style.outlineWidth = std::max(0, num(PropId::OutlineWidth));
 	style.knownOpacity = std::clamp(num(PropId::KnownOpacity), 0, 100);
@@ -99,6 +101,7 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	startNames.section = str(PropId::SectionProperty);
 	startNames.fillColor = str(PropId::FillColourProperty);
 	startNames.outlineColor = str(PropId::OutlineColourProperty);
+	startNames.backgroundLayers = str(PropId::MapBackgroundLayers);
 
 	// The minimap is the object's size from the frame editor. With manual display nothing else gives the object a size, and
 	// Fusion does not call Display() for a 0x0 object.
@@ -510,10 +513,15 @@ REFLAG Extension::Handle()
 			explorer.update(world(), playerX, playerY, VisibleArea());
 		else if (!playerFixed && currentMap != -2)
 			explorer.updateWithoutPlayer(world(), VisibleArea(), currentMap);   // as visited: the Fusion window, even without a player
-		// Maps are read lazily (also while drawing): report the ones that failed, once
+		// Maps (and their tile colours) are read lazily, also while drawing: report the ones that failed, once
 		for (std::size_t i = 0; i < world().rooms.size(); ++i)
-			if (!world().rooms[i].loadError.empty() && session->reportedMapErrors.insert((int)i).second)
-				SetError(world().rooms[i].loadError);
+		{
+			const minimap::Room& r = world().rooms[i];
+			if (!r.loadError.empty() && session->reportedMapErrors.insert((int)i).second)
+				SetError(r.loadError);
+			if (!r.pictureError.empty() && session->reportedPictureErrors.insert((int)i).second)
+				SetError("Map background: " + r.pictureError + " The map is filled with the fill colour.");
+		}
 	}
 
 	if (!pendingErrors.empty())
@@ -535,20 +543,7 @@ REFLAG Extension::Handle()
 // Blitting each rectangle and marker into Fusion's frame did not work: their blend settings and transparent colours were
 // ignored, and marker pixels with alpha 0 drawn over the minimap's own rectangles showed their colour.
 
-// `src` (0xAARRGGBB) over `dst`, both straight alpha
-static inline std::uint32_t Over(std::uint32_t dst, std::uint32_t src)
-{
-	const std::uint32_t sa = src >> 24;
-	if (sa == 255)
-		return src;
-	if (sa == 0)
-		return dst;
-	const std::uint32_t da = dst >> 24, keep = da * (255 - sa) / 255, oa = sa + keep;
-	std::uint32_t out = oa << 24;
-	for (int shift = 0; shift <= 16; shift += 8)
-		out |= ((((src >> shift) & 255) * sa + ((dst >> shift) & 255) * keep + oa / 2) / oa) << shift;
-	return out;
-}
+using minimap::over;   // `src` (0xAARRGGBB) over `dst`, both straight alpha
 
 void Extension::FillRect(int x, int y, int w, int h, std::uint32_t rgb, int opacity)
 {
@@ -560,7 +555,28 @@ void Extension::FillRect(int x, int y, int w, int h, std::uint32_t rgb, int opac
 	{
 		std::uint32_t* row = &canvas[(std::size_t)py * viewW];
 		for (int px = x0; px < x1; ++px)
-			row[px] = Over(row[px], src);
+			row[px] = over(row[px], src);
+	}
+}
+
+// A rectangle filled with a map's tile colours (the "Show Tiled layers" map background)
+void Extension::FillTiles(const minimap::DrawRect& r)
+{
+	const int x0 = std::max(r.x, 0), y0 = std::max(r.y, 0), x1 = std::min(r.x + r.w, viewW), y1 = std::min(r.y + r.h, viewH);
+	if (x1 <= x0 || y1 <= y0 || r.opacity <= 0 || r.room < 0 || r.room >= (int)world().rooms.size())
+		return;
+	const minimap::Room& room = world().rooms[r.room];
+	const std::uint32_t scale = (std::uint32_t)(std::min(r.opacity, 100) * 255 + 50) / 100;
+	for (int py = y0; py < y1; ++py)
+	{
+		std::uint32_t* row = &canvas[(std::size_t)py * viewW];
+		for (int px = x0; px < x1; ++px)
+		{
+			std::uint32_t c = minimap::tileColorAt(room, r, view.zoom, px, py);
+			if (scale < 255)
+				c = (c & 0xFFFFFF) | ((((c >> 24) * scale + 127) / 255) << 24);
+			row[px] = over(row[px], c);
+		}
 	}
 }
 
@@ -580,7 +596,7 @@ void Extension::DrawMarker(const minimap::MarkerToDraw& marker)
 		for (int x = std::max(0, -dx); x < w && dx + x < viewW; ++x)
 		{
 			std::uint32_t& d = canvas[(std::size_t)(dy + y) * viewW + dx + x];
-			d = Over(d, pic.px[(std::size_t)y * w + x]);
+			d = over(d, pic.px[(std::size_t)y * w + x]);
 		}
 }
 
@@ -639,7 +655,7 @@ void Extension::Present(DarkEdif::Surface& frame, int left, int top)
 				continue;
 			std::uint32_t& t = frame.px[(std::size_t)y * frame.w + x];
 			const std::uint32_t under = ((t & 0xFF) << 16) | (t & 0xFF00) | ((t >> 16) & 0xFF);
-			const std::uint32_t mixed = Over(0xFF000000u | under, c);
+			const std::uint32_t mixed = over(0xFF000000u | under, c);
 			t = DarkEdif::ColorRGB((mixed >> 16) & 255, (mixed >> 8) & 255, mixed & 255);
 		}
 	++blits;
@@ -671,7 +687,7 @@ void Extension::Display()
 	FillRect(0, 0, viewW, viewH, background, backgroundOpacity);
 	renderer.build(world(), style, view, rects);
 	for (const minimap::DrawRect& r : rects)
-		FillRect(r.x, r.y, r.w, r.h, r.color, r.opacity);
+		r.room >= 0 ? FillTiles(r) : FillRect(r.x, r.y, r.w, r.h, r.color, r.opacity);
 
 	// Markers: Tiled objects, Fusion objects, then the player on top
 	std::vector<minimap::PlacedMarker> placed;

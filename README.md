@@ -22,8 +22,7 @@ The map is drawn straight into the frame (manual display). Direct3D 9 or 11 disp
    *World > Set current map* with a map name, or a blank name when one frame holds every map at its `.world` position.
 4. At the start of each frame: *Markers > Set player object* with your player's Active object and a marker name such as `player`.
    Its position reveals the map every frame.
-5. Set up markers in the **Markers window** (double-click the object, see below), or with *Markers > Set marker image* and an
-   Active object (its current image and hot spot are copied).
+5. Set up markers in the **Markers window** (double-click the object, see below).
 
 The world and everything discovered stay between frames as long as the frames use the same world file (or leave **World file**
 blank). A new game starts with *Reveal > Reset discovered map*.
@@ -61,8 +60,9 @@ its pictures are kept in the application's image bank. Each marker has its own c
 editing one never changes another.
 
 Each marker is set up by the first object created with it; minimap objects in later frames do not change a marker that is already
-known, so changes made by actions stay. The actions (*Set marker image*, *Set marker visibility*, *Show Tiled objects as marker*)
-change markers while the game runs, including ones that are not in the list.
+known, so changes made by actions stay. The actions (*Set marker visibility*, *Show Tiled objects as marker*) change markers while
+the game runs, including ones that are not in the list. (*Set marker image* is no longer in the menu, since the Markers window sets
+pictures; events that already use it still work.)
 
 Objects saved before the Markers window existed (when the markers were a list in the Properties panel) open with an empty list:
 add their markers again in the window.
@@ -86,7 +86,7 @@ property `Minimap` of a class with the members `fill_color` and `outline_color` 
 class's default value into the map file, so set the value on the map (it then shows in bold), or give the class no default.
 
 Maps must be finite. Tile layers can be CSV or base64 (uncompressed, zlib or gzip); `.tmx` and `.tmj` both work, and layers inside
-groups are found. Tilesets and images are never read.
+groups are found. Tilesets and their images are only read for the *Show Tiled layers* map background (see below).
 
 ## Reveal and style
 
@@ -97,6 +97,19 @@ groups are found. Tilesets and images are never read.
 - **Map detail**: *Tiles with walls* draws every tile and leaves walls out (outlined), so rooms show their shape; *Tiles without
   walls* draws the discovered area as plain shapes; *Screens* draws one block per Fusion-window-sized part of a map, the classic
   room grid (no walls). *Set show walls* and *Set block size* (tiles per block, 0 = screen-sized) change it while the game runs.
+- **Map background**: *Show fill colour* fills discovered places with the fill colour. *Show Tiled layers* fills them with the
+  map's own tiles, each tile drawn as the average colour of its picture (see-through pixels count less, so a tile that is half
+  empty is half see-through), walls included. **Map background layers** names the tile layers to use (comma-separated, drawn in
+  the map's order); blank uses every visible tile layer. Layer opacity and group opacity are applied; flipped tiles keep their
+  colour; animations, tints and image layers are ignored. *Set map background* changes both while the game runs.
+  - Tilesets inside the map, `.tsx` and `.tsj` tileset files, image collections, and PNG, JPEG, BMP, GIF or TGA images all work.
+    Paths are relative to the file that names them, as in Tiled, so ship the tilesets and their images with the game in the same
+    places. Only tilesets that the chosen layers use are read.
+  - Each map's colours are worked out the first time the map is drawn: a tileset is read once (its image is decoded, reduced to
+    one colour per tile and dropped), then each map costs one pixel per tile. A 1024 x 1024 tileset image takes about 15 to 30 ms
+    to decode; drawing costs about the same as the fill colour.
+  - A map whose tileset or image cannot be read fires **On error** once (`Error$(` names the file) and is drawn with the fill
+    colour.
 - **Colours**: each part (fill, outline) comes from, in order of precedence, *Set colours* for the map, the map's Tiled colour
   properties, *Set colours* for its section, then everywhere (the Fill and Outline colour properties). -1 = none.
 - **Marker visibility**: always, when its map is discovered, when its spot is discovered (the default), always and kept at the edge
@@ -147,6 +160,7 @@ small DarkEdif mock (`tests/mock/`), checks every C++ signature against `DarkExt
 | `core/reveal` | Reveal modes, sight flood fill, reveal actions |
 | `core/save_state` | Save / load as one line of text |
 | `core/render` | Map shapes cached as merged rectangles; colours; view (pan, zoom) |
+| `core/tile_colors` | One colour per tile for the *Show Tiled layers* map background (images decoded with `third_party/stb`) |
 | `core/markers` | Markers of Tiled objects, Fusion objects and the player: what is visible, and where |
 | `extension/` | DarkEdif glue: actions, conditions, expressions, drawing; `MarkersDialog.cpp` is the Markers window, `MarkerSlots.hpp` its list |
 

@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "tile_colors.h"
 #include "tiled_map.h"
 
 namespace minimap {
@@ -23,6 +24,7 @@ struct PropertyNames {
 	std::string section = "section";            // map property (string): groups maps into a section
 	std::string fillColor = "fill_color";       // map property (color): fill colour of this map
 	std::string outlineColor = "outline_color"; // map property (color): outline colour of this map
+	std::string backgroundLayers;               // tile layers of the "Tiled layers" map background (comma-separated); blank = every visible one
 };
 
 // A Tiled object of a map, as far as the minimap needs it.
@@ -51,6 +53,11 @@ struct Room {
 	bool hasFillColor = false, hasOutlineColor = false;
 	uint32_t fillColor = 0, outlineColor = 0;   // 0xRRGGBB
 	std::vector<TiledObject> objects;
+
+	// The "Tiled layers" map background: one colour per tile, 0xAARRGGBB (see World::ensurePicture)
+	bool pictureRead = false;
+	std::string pictureError;
+	std::vector<uint32_t> picture;        // cols * rows, empty if it could not be made
 
 	bool contains(double wx, double wy) const { return wx >= x && wy >= y && wx < x + width && wy < y + height; }
 	bool isSolid(int tx, int ty) const { return tx >= 0 && ty >= 0 && tx < cols && ty < rows && solid[(size_t)ty * cols + tx] != 0; }
@@ -91,6 +98,11 @@ public:
 	// Reads the map if that has not happened yet. False if the map could not be read (see Room::loadError).
 	bool ensureLoaded(int room);
 	void ensureAllLoaded();
+	// Makes the map's tile colour picture (Room::picture) from the layers in names.backgroundLayers, if that has not happened
+	// yet. Reads the map file and its tilesets again. False if it could not be made (see Room::pictureError).
+	bool ensurePicture(int room);
+	// After names.backgroundLayers changed: pictures are made again when next needed
+	void forgetPictures();
 	// After the property names changed: maps are read again when next needed. The runtime state is kept.
 	void forgetMaps();
 
@@ -113,6 +125,7 @@ public:
 
 private:
 	FileReader reader_;
+	TileColors tileColors_;
 };
 
 }  // namespace minimap

@@ -25,7 +25,7 @@ void View::fit(double x, double y, double w, double h) {
 // ------------------------------------------------------------------------------------------------
 // Map shape on the block grid
 // ------------------------------------------------------------------------------------------------
-void Renderer::buildShape(World& world, int room, const Style& style, RoomShape& shape) {
+void Renderer::buildShape(World& world, int room, const Style& style, bool tiles, RoomShape& shape) {
 	const Room& r = world.rooms[room];
 	const RoomState& st = world.states[room];
 	shape.pieces.clear();
@@ -36,7 +36,8 @@ void Renderer::buildShape(World& world, int room, const Style& style, RoomShape&
 
 	// What each block shows: 0 = nothing, else its state (Known / Visited). With walls shown, "wall" blocks are mostly solid
 	// and are left out.
-	std::vector<uint8_t> code((size_t)cols * rows, 0), wall((size_t)cols * rows, 0);
+	// `fill`: what each block is filled with: the same, but with tile colours walls are filled too (with their tiles).
+	std::vector<uint8_t> code((size_t)cols * rows, 0), wall((size_t)cols * rows, 0), fill((size_t)cols * rows, 0);
 	// Walls need blocks of tiles: a screen-sized block is almost never mostly wall, so a lone block or two became a "wall"
 	const bool walls = style.showWalls && style.blockTiles > 0;
 	for (int by = 0; by < rows; ++by) {
@@ -57,22 +58,24 @@ void Renderer::buildShape(World& world, int room, const Style& style, RoomShape&
 			const bool isOpen = !walls || open * 2 >= total;
 			code[i] = isOpen ? best : (uint8_t)Hidden;
 			wall[i] = isOpen ? 0 : 1;
+			fill[i] = isOpen || tiles ? best : (uint8_t)Hidden;
 		}
 	}
 	const auto codeAt = [&](int x, int y) { return code[(size_t)y * cols + x]; };
 
 	// Fills: greedy merge of equal blocks into rectangles
 	{
+		const auto fillAt = [&](int x, int y) { return fill[(size_t)y * cols + x]; };
 		std::vector<uint8_t> used(code.size(), 0);
 		for (int y = 0; y < rows; ++y) {
 			for (int x = 0; x < cols; ++x) {
-				const uint8_t c = codeAt(x, y);
+				const uint8_t c = fillAt(x, y);
 				if (!c || used[(size_t)y * cols + x]) { continue; }
 				int w = 1;
-				while (x + w < cols && codeAt(x + w, y) == c && !used[(size_t)y * cols + x + w]) { ++w; }
+				while (x + w < cols && fillAt(x + w, y) == c && !used[(size_t)y * cols + x + w]) { ++w; }
 				int h = 1;
 				for (bool grow = true; grow && y + h < rows; ) {
-					for (int i = 0; i < w && grow; ++i) { grow = codeAt(x + i, y + h) == c && !used[(size_t)(y + h) * cols + x + i]; }
+					for (int i = 0; i < w && grow; ++i) { grow = fillAt(x + i, y + h) == c && !used[(size_t)(y + h) * cols + x + i]; }
 					if (grow) { ++h; }
 				}
 				for (int j = 0; j < h; ++j) { std::fill_n(used.begin() + (size_t)(y + j) * cols + x, w, (uint8_t)1); }
@@ -130,7 +133,9 @@ void Renderer::build(World& world, const Style& style, const View& view, std::ve
 	const auto add = [&](std::vector<DrawRect>& list, int x0, int y0, int x1, int y1, int32_t color, int opacity) {
 		x0 = std::max(x0, 0); y0 = std::max(y0, 0);
 		x1 = std::min(x1, view.width); y1 = std::min(y1, view.height);
-		if (color >= 0 && opacity > 0 && x1 > x0 && y1 > y0) { list.push_back({ x0, y0, x1 - x0, y1 - y0, (uint32_t)color, opacity }); }
+		if (color < 0 || opacity <= 0 || x1 <= x0 || y1 <= y0) { return false; }
+		list.push_back({ x0, y0, x1 - x0, y1 - y0, (uint32_t)color, opacity });
+		return true;
 	};
 
 	for (size_t i = 0; i < world.rooms.size(); ++i) {
@@ -139,14 +144,18 @@ void Renderer::build(World& world, const Style& style, const View& view, std::ve
 		if (view.toScreenX(r.x + r.width) < 0 || view.toScreenY(r.y + r.height) < 0 || view.toScreenX(r.x) >= view.width || view.toScreenY(r.y) >= view.height) { continue; }
 		if (!world.ensureLoaded((int)i)) { continue; }
 
+		// Tile colours, or the fill colour if the map's picture cannot be made (its error is reported by the extension)
+		const bool tiles = style.tileBackground && world.ensurePicture((int)i);
 		RoomShape& shape = cache_[i];
 		const int blockW = style.blockTiles > 0 ? style.blockTiles * r.tileW : std::max(1, style.blockW);
 		const int blockH = style.blockTiles > 0 ? style.blockTiles * r.tileH : std::max(1, style.blockH);
-		if (shape.roomVersion != world.states[i].version || shape.showWalls != style.showWalls || shape.blockW != blockW || shape.blockH != blockH) {
+		if (shape.roomVersion != world.states[i].version || shape.showWalls != style.showWalls || shape.tileBackground != tiles
+		    || shape.blockW != blockW || shape.blockH != blockH) {
 			shape.blockW = blockW;
 			shape.blockH = blockH;
 			shape.showWalls = style.showWalls;
-			buildShape(world, (int)i, style, shape);
+			shape.tileBackground = tiles;
+			buildShape(world, (int)i, style, tiles, shape);
 			shape.roomVersion = world.states[i].version;
 		}
 		const Colors c = style.colorsFor(r);
@@ -157,7 +166,17 @@ void Renderer::build(World& world, const Style& style, const View& view, std::ve
 		for (const Piece& p : shape.pieces) {
 			const int op = p.state == Visited ? 100 : style.knownOpacity;
 			switch (p.side) {
-			case Fill:   add(out, X(p.x0), Y(p.y0), X(p.x1), Y(p.y1), c.fill, op); break;
+			case Fill:
+				if (tiles) {
+					if (add(out, X(p.x0), Y(p.y0), X(p.x1), Y(p.y1), 0, op)) {
+						out.back().room = (int)i;
+						out.back().mapX = view.toScreenX(r.x);
+						out.back().mapY = view.toScreenY(r.y);
+					}
+				} else {
+					add(out, X(p.x0), Y(p.y0), X(p.x1), Y(p.y1), c.fill, op);
+				}
+				break;
 			case Top:    add(edges, X(p.x0), Y(p.y0), X(p.x1), Y(p.y0) + t, outline, op); break;
 			case Bottom: add(edges, X(p.x0), Y(p.y0) - t, X(p.x1), Y(p.y0), outline, op); break;
 			case Left:   add(edges, X(p.x0), Y(p.y0), X(p.x0) + t, Y(p.y1), outline, op); break;

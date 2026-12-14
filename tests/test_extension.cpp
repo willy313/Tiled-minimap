@@ -66,7 +66,8 @@ static void testJsonMatchesCpp() {
 			}
 		};
 		walk(u[k.menu], false);
-		for (size_t i = 0; i < list.size(); ++i) { CHECK(inMenu[(int)i] == 1); }
+		// Every entry is in the menu once, except action 2 (Set marker image): left out of the menu, kept for old events
+		for (size_t i = 0; i < list.size(); ++i) { CHECK(inMenu[(int)i] == (k.kind == 'A' && i == 2 ? 0 : 1)); }
 		if (k.kind == 'A') { CHECK(headings == 5); }
 	}
 	// No property sets (the markers are in the Markers window); its button is an Edit button
@@ -501,6 +502,52 @@ static void testWholeWorld() {
 	CHECK(!ext2.IsMapVisited(_T("b")) && ext2.IsMapVisited(_T("a")));
 }
 
+// Map background "Show Tiled layers": each tile drawn in the average colour of its picture (see tiles_world in gen_data.py)
+static void testMapBackground() {
+	newApp("x");
+	EDITDATA ed = newObject(40, 20);
+	ed.Props.values["World file"] = "data/tiles/tiles.world";
+	ed.Props.values["Map background"] = "Show Tiled layers";
+	ed.Props.values["Reveal mode"] = "By action only";
+	RunObject obj;
+	Extension ext(&obj, &ed, nullptr);
+	CHECK(ext.style.tileBackground);
+	ext.SetCurrentMap(_T(""));
+	ext.SetZoom(2);
+	ext.CenterOn(10, 5);   // world (0,0) at minimap (0,0): 8 pixels per tile
+	ext.RevealAll();
+	ext.SetKnownOpacity(100);   // revealed by action: "known"
+	ext.Handle();
+	clearFrame();
+	ext.Display();
+	CHECK(at(4, 4) == fusion(0xFF0000) && at(20, 4) == fusion(0x0000FF) && at(12, 12) == fusion(0xFFFFFF));
+	CHECK(at(28, 4) == 0);   // a transparent tile
+	CHECK(at(34, 2) == fusion(0x4070B0));   // t3: its tileset image is missing, so the fill colour...
+	ext.Handle();
+	CHECK(std::string(ext.Error()).find("Map background") != std::string::npos && std::string(ext.Error()).find("missing.png") != std::string::npos);   // ...and an error
+	const int errors = countErrors(ext);
+	ext.Handle();
+	CHECK(countErrors(ext) == errors);   // reported once
+
+	ext.SetMapBackground(1, _T("Hidden"));
+	clearFrame();
+	ext.Display();
+	CHECK(at(4, 4) == fusion(0x0000FF) && at(20, 4) == 0);
+	ext.Handle();   // t3's error again (the pictures were made again)
+	ext.SetKnownOpacity(50);
+	clearFrame();
+	ext.Display();
+	CHECK(at(4, 4) == fusion(0x000080));   // half see-through, over the black frame
+	ext.SetMapBackground(0, _T(""));
+	ext.SetKnownOpacity(100);
+	clearFrame();
+	ext.Display();
+	CHECK(at(4, 4) == fusion(0x4070B0) && at(20, 4) == fusion(0x4070B0));
+	ext.SetMapBackground(2, _T(""));
+	ext.Handle();
+	CHECK(std::string(ext.Error()).find("Set map background") != std::string::npos);
+}
+
 // The Markers window's list model (MarkerSlots.hpp): the editing the window does, and what makes OK refuse a list
 static void testMarkerSlots() {
 	static_assert(sizeof(MarkerSlot) == 120 && sizeof(MarkerSlots) == 8 + 64 * 120, "EDITDATA layout is saved in MFAs: do not change it");
@@ -641,6 +688,7 @@ int main() {
 	testFrameMap();
 	testFrames();
 	testWholeWorld();
+	testMapBackground();
 	testMarkerSlots();
 	testMarkerProperties();
 	testUserEvents();

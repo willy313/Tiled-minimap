@@ -22,6 +22,7 @@ void Extension::LoadWorld(const TCHAR* path)
 	std::string error;
 	session->world.names = startNames;
 	session->reportedMapErrors.clear();
+	session->reportedPictureErrors.clear();
 	session->worldPath.clear();
 	if (!session->world.load(p, [this](const std::string& f, std::string& out) { return ReadFile(f, out); }, error))
 	{
@@ -183,6 +184,20 @@ void Extension::SetColors(int where, const TCHAR* name, int fill, int outline)
 
 void Extension::SetOutlineWidth(int width) { style.outlineWidth = std::max(0, width); }
 void Extension::SetKnownOpacity(int opacity) { style.knownOpacity = std::clamp(opacity, 0, 100); }
+
+void Extension::SetMapBackground(int mode, const TCHAR* layers)
+{
+	if (mode != 0 && mode != 1)
+		return SetError("Set map background: give 0 (fill colour) or 1 (Tiled layers).");
+	style.tileBackground = mode == 1;
+	const std::string names = U8(layers);
+	if (mode == 1 && names != world().names.backgroundLayers)
+	{
+		world().names.backgroundLayers = names;
+		world().forgetPictures();   // made again with the new layers when next drawn
+		session->reportedPictureErrors.clear();
+	}
+}
 
 void Extension::SetBackground(int color, int opacity)
 {

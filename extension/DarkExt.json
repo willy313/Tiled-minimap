@@ -20,7 +20,6 @@
 					0,
 					"Load world file"
 				],
-				"Separator",
 				[
 					1,
 					"Set current map"
@@ -29,13 +28,9 @@
 			[
 				"Markers",
 				[
-					2,
-					"Marker pictures",
+					3,
+					"Marker visibility",
 					true
-				],
-				[
-					2,
-					"Set marker image"
 				],
 				[
 					3,
@@ -108,6 +103,10 @@
 				[
 					15,
 					"Set block size"
+				],
+				[
+					36,
+					"Set map background"
 				],
 				"Separator",
 				[
@@ -381,7 +380,7 @@
 					],
 					[
 						"Text",
-						"Marker name (its picture comes from 'Set marker image')"
+						"Marker name (its picture comes from the Markers window)"
 					]
 				]
 			},
@@ -697,6 +696,19 @@
 						"Text from the DiscoveredMapText$ expression (for games with their own save system); same contents as the file"
 					]
 				]
+			},
+			{
+				"Title": "Set map background to %0, Tiled layers %1",
+				"Parameters": [
+					[
+						"Integer",
+						"0 = show the fill colour, 1 = show Tiled layers (each tile as the average colour of its picture) (overrides Map background)"
+					],
+					[
+						"Text",
+						"Tile layer names, separated by commas, for 1 (blank = every visible tile layer)"
+					]
+				]
 			}
 		],
 		"Conditions": [
@@ -892,9 +904,25 @@
 				]
 			},
 			{
+				"Title": "Map background",
+				"Type": "Combo Box",
+				"Info": "What discovered places are filled with. Show fill colour: the fill colour below. Show Tiled layers: the map's own tiles, each drawn as one dot of the average colour of its picture, walls included. The tileset images must be shipped with the game, next to the maps as in Tiled. 'Set map background' changes it while the game runs.",
+				"DefaultState": "Show fill colour",
+				"Items": [
+					"Show fill colour",
+					"Show Tiled layers"
+				]
+			},
+			{
+				"Title": "Map background layers",
+				"Type": "Editbox String",
+				"Info": "For Show Tiled layers: tile layer names, separated by commas (drawn in the map's order, bottom layer first). Blank = every visible tile layer. Fewer layers load faster.",
+				"DefaultState": ""
+			},
+			{
 				"Title": "Fill colour",
 				"Type": "Color",
-				"Info": "Fill of discovered places, unless a section or map has its own (Set colours, or the fill colour property).",
+				"Info": "Fill of discovered places, unless a section or map has its own (Set colours, or the fill colour property). With Show Tiled layers, used for maps whose tiles cannot be read.",
 				"DefaultState": 11563072
 			},
 			{

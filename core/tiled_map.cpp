@@ -179,13 +179,17 @@ static void readXmlObject(const pugi::xml_node& o, double offX, double offY, Map
 	map.objects.push_back(std::move(obj));
 }
 
-static bool readXmlLayers(const pugi::xml_node& parent, double offX, double offY, MapFile& map, std::string& error) {
+static bool readXmlLayers(const pugi::xml_node& parent, double offX, double offY, bool shown, double opacity, MapFile& map, std::string& error) {
 	for (const auto& node : parent.children()) {
 		const std::string kind = node.name();
 		const double x = offX + node.attribute("offsetx").as_double(), y = offY + node.attribute("offsety").as_double();
+		const bool visible = shown && node.attribute("visible").as_int(1) != 0;
+		const double alpha = opacity * node.attribute("opacity").as_double(1);
 		if (kind == "layer") {
 			TileLayer layer;
 			layer.name = node.attribute("name").as_string();
+			layer.visible = visible;
+			layer.opacity = alpha;
 			layer.width = node.attribute("width").as_int(map.width);
 			layer.height = node.attribute("height").as_int(map.height);
 			const auto data = node.child("data");
@@ -201,13 +205,37 @@ static bool readXmlLayers(const pugi::xml_node& parent, double offX, double offY
 		} else if (kind == "objectgroup") {
 			for (const auto& o : node.children("object")) { readXmlObject(o, x, y, map); }
 		} else if (kind == "group") {
-			if (!readXmlLayers(node, x, y, map, error)) { return false; }
+			if (!readXmlLayers(node, x, y, visible, alpha, map, error)) { return false; }
 		}
 	}
 	return true;
 }
 
-static bool parseTmx(const std::string& text, MapFile& map, std::string& error) {
+// The parts of a <tileset> element (in a map, or the root of a .tsx file) that give its tiles' pictures
+static void readXmlTileset(const pugi::xml_node& node, const std::string& folder, Tileset& ts) {
+	ts.name = node.attribute("name").as_string();
+	ts.tileWidth = node.attribute("tilewidth").as_int();
+	ts.tileHeight = node.attribute("tileheight").as_int();
+	ts.spacing = node.attribute("spacing").as_int();
+	ts.margin = node.attribute("margin").as_int();
+	ts.tileCount = node.attribute("tilecount").as_int();
+	const auto image = node.child("image");
+	if (image) { ts.image = joinPath(folder, image.attribute("source").as_string()); }
+	for (const auto& tile : node.children("tile")) {
+		const auto own = tile.child("image");
+		if (!own) { continue; }
+		Tileset::TileImage t;
+		t.id = tile.attribute("id").as_int();
+		t.image = joinPath(folder, own.attribute("source").as_string());
+		t.x = tile.attribute("x").as_int();   // Tiled 1.9+: the part of the image this tile uses
+		t.y = tile.attribute("y").as_int();
+		t.width = tile.attribute("width").as_int();
+		t.height = tile.attribute("height").as_int();
+		ts.tileImages.push_back(std::move(t));
+	}
+}
+
+static bool parseTmx(const std::string& text, const std::string& path, MapFile& map, std::string& error) {
 	pugi::xml_document doc;
 	const auto result = doc.load_buffer(text.data(), text.size());
 	if (!result) { error = std::string("Not valid XML: ") + result.description(); return false; }
@@ -219,7 +247,15 @@ static bool parseTmx(const std::string& text, MapFile& map, std::string& error) 
 	map.tileWidth = root.attribute("tilewidth").as_int();
 	map.tileHeight = root.attribute("tileheight").as_int();
 	readXmlProperties(root, map.properties);
-	return readXmlLayers(root, 0, 0, map, error);
+	const std::string folder = folderOf(path);
+	for (const auto& node : root.children("tileset")) {
+		Tileset ts;
+		ts.firstGid = node.attribute("firstgid").as_uint();
+		if (node.attribute("source")) { ts.source = joinPath(folder, node.attribute("source").as_string()); }
+		else { readXmlTileset(node, folder, ts); }
+		map.tilesets.push_back(std::move(ts));
+	}
+	return readXmlLayers(root, 0, 0, true, 1, map, error);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -278,14 +314,18 @@ static void readJsonObject(const json& o, double offX, double offY, MapFile& map
 	map.objects.push_back(std::move(obj));
 }
 
-static bool readJsonLayers(const json& parent, double offX, double offY, MapFile& map, std::string& error) {
+static bool readJsonLayers(const json& parent, double offX, double offY, bool shown, double opacity, MapFile& map, std::string& error) {
 	if (!parent.contains("layers") || !parent["layers"].is_array()) { return true; }
 	for (const auto& node : parent["layers"]) {
 		const std::string kind = str(node, "type");
 		const double x = offX + num(node, "offsetx"), y = offY + num(node, "offsety");
+		const bool visible = shown && node.value("visible", true);
+		const double alpha = opacity * num(node, "opacity", 1);
 		if (kind == "tilelayer") {
 			TileLayer layer;
 			layer.name = str(node, "name");
+			layer.visible = visible;
+			layer.opacity = alpha;
 			layer.width = (int)num(node, "width", map.width);
 			layer.height = (int)num(node, "height", map.height);
 			if (node.contains("chunks")) { error = "Layer '" + layer.name + "' is from an infinite map, which is not supported."; return false; }
@@ -303,13 +343,35 @@ static bool readJsonLayers(const json& parent, double offX, double offY, MapFile
 				for (const auto& o : node["objects"]) { readJsonObject(o, x, y, map); }
 			}
 		} else if (kind == "group") {
-			if (!readJsonLayers(node, x, y, map, error)) { return false; }
+			if (!readJsonLayers(node, x, y, visible, alpha, map, error)) { return false; }
 		}
 	}
 	return true;
 }
 
-static bool parseTmj(const std::string& text, MapFile& map, std::string& error) {
+static void readJsonTileset(const json& node, const std::string& folder, Tileset& ts) {
+	ts.name = str(node, "name");
+	ts.tileWidth = (int)num(node, "tilewidth");
+	ts.tileHeight = (int)num(node, "tileheight");
+	ts.spacing = (int)num(node, "spacing");
+	ts.margin = (int)num(node, "margin");
+	ts.tileCount = (int)num(node, "tilecount");
+	if (!str(node, "image").empty()) { ts.image = joinPath(folder, str(node, "image")); }
+	if (!node.contains("tiles") || !node["tiles"].is_array()) { return; }
+	for (const auto& tile : node["tiles"]) {
+		if (!tile.is_object() || str(tile, "image").empty()) { continue; }
+		Tileset::TileImage t;
+		t.id = (int)num(tile, "id");
+		t.image = joinPath(folder, str(tile, "image"));
+		t.x = (int)num(tile, "x");
+		t.y = (int)num(tile, "y");
+		t.width = (int)num(tile, "width");
+		t.height = (int)num(tile, "height");
+		ts.tileImages.push_back(std::move(t));
+	}
+}
+
+static bool parseTmj(const std::string& text, const std::string& path, MapFile& map, std::string& error) {
 	const json root = json::parse(text, nullptr, false);
 	if (root.is_discarded() || !root.is_object()) { error = "Not valid JSON."; return false; }
 	if (root.value("infinite", false)) { error = "Infinite maps are not supported. Turn off 'Infinite' in Tiled's map properties."; return false; }
@@ -318,20 +380,55 @@ static bool parseTmj(const std::string& text, MapFile& map, std::string& error) 
 	map.tileWidth = (int)num(root, "tilewidth");
 	map.tileHeight = (int)num(root, "tileheight");
 	readJsonProperties(root, map.properties);
-	return readJsonLayers(root, 0, 0, map, error);
+	if (root.contains("tilesets") && root["tilesets"].is_array()) {
+		const std::string folder = folderOf(path);
+		for (const auto& node : root["tilesets"]) {
+			if (!node.is_object()) { continue; }
+			Tileset ts;
+			ts.firstGid = (uint32_t)num(node, "firstgid");
+			if (!str(node, "source").empty()) { ts.source = joinPath(folder, str(node, "source")); }
+			else { readJsonTileset(node, folder, ts); }
+			map.tilesets.push_back(std::move(ts));
+		}
+	}
+	return readJsonLayers(root, 0, 0, true, 1, map, error);
 }
 
 bool parseMap(const std::string& text, const std::string& path, MapFile& out, std::string& error) {
 	out = MapFile();
 	const std::string lower = lowerCase(path);
 	const auto endsWith = [&](const char* ext) { const size_t n = std::char_traits<char>::length(ext); return lower.size() >= n && lower.compare(lower.size() - n, n, ext) == 0; };
-	bool ok = (endsWith(".tmj") || endsWith(".json")) ? parseTmj(text, out, error) : parseTmx(text, out, error);
+	bool ok = (endsWith(".tmj") || endsWith(".json")) ? parseTmj(text, path, out, error) : parseTmx(text, path, out, error);
 	if (ok && (out.width <= 0 || out.height <= 0 || out.tileWidth <= 0 || out.tileHeight <= 0)) {
 		error = "The map has no size or tile size.";
 		ok = false;
 	}
 	if (!ok) { error = path + ": " + error; }
+	std::sort(out.tilesets.begin(), out.tilesets.end(), [](const Tileset& a, const Tileset& b) { return a.firstGid < b.firstGid; });
 	return ok;
+}
+
+bool parseTileset(const std::string& text, const std::string& path, Tileset& out, std::string& error) {
+	const uint32_t firstGid = out.firstGid;
+	const std::string source = out.source;
+	out = Tileset();
+	out.firstGid = firstGid;
+	out.source = source;
+	const std::string lower = lowerCase(path);
+	const bool isJson = (lower.size() >= 4 && lower.compare(lower.size() - 4, 4, ".tsj") == 0) || (lower.size() >= 5 && lower.compare(lower.size() - 5, 5, ".json") == 0);
+	if (isJson) {
+		const json root = json::parse(text, nullptr, false);
+		if (root.is_discarded() || !root.is_object()) { error = path + ": not valid JSON."; return false; }
+		readJsonTileset(root, folderOf(path), out);
+	} else {
+		pugi::xml_document doc;
+		const auto result = doc.load_buffer(text.data(), text.size());
+		if (!result) { error = path + ": not valid XML: " + result.description(); return false; }
+		const auto root = doc.child("tileset");
+		if (!root) { error = path + ": no <tileset> element."; return false; }
+		readXmlTileset(root, folderOf(path), out);
+	}
+	return true;
 }
 
 }  // namespace minimap

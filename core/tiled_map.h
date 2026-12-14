@@ -1,5 +1,5 @@
-// Reads the parts of a Tiled map that the minimap needs: map size, custom properties, tile layers and objects.
-// Tilesets, images and animations are ignored. Plain C++17, no Fusion dependencies.
+// Reads the parts of a Tiled map that the minimap needs: map size, custom properties, tile layers, objects, and where the
+// tilesets' images are (for the "Tiled layers" map background). Animations are ignored. Plain C++17, no Fusion dependencies.
 #pragma once
 #include <cstdint>
 #include <map>
@@ -29,11 +29,31 @@ struct MapObject {
 	PropertyMap properties;
 };
 
+// A tile ID in a layer: the high bits flip or rotate the tile
+constexpr uint32_t GidFlagBits = 0xF0000000u;
+
 struct TileLayer {
 	std::string name;
 	int width = 0, height = 0;
+	bool visible = true;             // false if the layer or a group it is in is hidden in Tiled
+	double opacity = 1;              // the layer's opacity times that of the groups it is in
 	std::vector<uint32_t> gids;      // width * height; 0 = empty
 	uint32_t at(int x, int y) const { return (x < 0 || y < 0 || x >= width || y >= height) ? 0 : gids[(size_t)y * width + x]; }
+};
+
+// A tileset as far as its tiles' colours need it. Paths are resolved (joined to the folder of the file that names them).
+struct Tileset {
+	uint32_t firstGid = 0;
+	std::string source;              // the external tileset file (.tsx / .tsj); empty when the tileset is inside the map
+	std::string name;
+	int tileWidth = 0, tileHeight = 0, spacing = 0, margin = 0, tileCount = 0;
+	std::string image;               // the image all tiles are cut from; empty for an image collection
+	struct TileImage {
+		int id = 0;
+		std::string image;           // the tile's own image (image collections)
+		int x = 0, y = 0, width = 0, height = 0;   // the part of it used (width 0 = all of it)
+	};
+	std::vector<TileImage> tileImages;
 };
 
 struct MapFile {
@@ -42,11 +62,14 @@ struct MapFile {
 	PropertyMap properties;
 	std::vector<TileLayer> tileLayers;   // every tile layer, also those inside group layers
 	std::vector<MapObject> objects;      // every object of every object layer
+	std::vector<Tileset> tilesets;       // by firstGid; external ones only have firstGid and source (see parseTileset)
 };
 
 // Parses map text. The format is picked from the path's extension: .tmj / .json = JSON, anything else = TMX (XML).
 // Returns false and sets `error` when the text cannot be read.
 bool parseMap(const std::string& text, const std::string& path, MapFile& out, std::string& error);
+// Parses an external tileset file into `out`, keeping its firstGid and source. .tsj / .json = JSON, anything else = TSX.
+bool parseTileset(const std::string& text, const std::string& path, Tileset& out, std::string& error);
 
 // Path helpers ('/' and '\' both accepted)
 std::string folderOf(const std::string& path);                          // "a/b/c.tmx" -> "a/b/"

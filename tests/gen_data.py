@@ -103,6 +103,67 @@ def main():
     open(os.path.join(OUT, "test.world"), "w").write(json.dumps(world, indent=1))
     open(os.path.join(OUT, "empty.world"), "w").write('{"onlyShowAdjacentMaps": false, "type": "world"}')
     open(os.path.join(OUT, "zstd.tmx"), "w").write(tmx(walls(4, 4), "zlib").replace('compression="zlib"', 'compression="zstd"'))
+    tiles_world()
+
+
+def png(w, h, pixels):
+    """RGBA PNG from rows of (r, g, b, a)"""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    rows = b"".join(b"\0" + b"".join(bytes(p) for p in row) for row in pixels)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def tiles_world():
+    """Tile colours (the "Tiled layers" map background), in tests/data/tiles/:
+    tiles.png: 2 x 2 tiles of 4 px, margin 1, spacing 1: 0 red, 1 green on its left half only, 2 blue, 3 transparent.
+    ext.tsx: image collection: tile 0 = dots.png (2 x 1: black, white), tile 3 = the white pixel of dots.png only.
+    t1.tmx (4 x 2, tiles 4 px): embedded tileset (firstgid 1) + ext.tsx (firstgid 5); layers Ground, Top (opacity 0.5),
+    Hidden (not visible). t2.tmj: the same tileset as JSON (firstgid 1, embedded) and ext.tsj (firstgid 10)."""
+    out = os.path.join(OUT, "tiles")
+    os.makedirs(out, exist_ok=True)
+    R, G, B, N = (255, 0, 0, 255), (0, 255, 0, 255), (0, 0, 255, 255), (0, 0, 0, 0)
+    img = [[N] * 11 for _ in range(11)]
+    for ty in range(2):
+        for tx in range(2):
+            for y in range(4):
+                for x in range(4):
+                    c = [R, G if x < 2 else N, B, N][ty * 2 + tx]
+                    img[1 + ty * 5 + y][1 + tx * 5 + x] = c
+    open(os.path.join(out, "tiles.png"), "wb").write(png(11, 11, img))
+    open(os.path.join(out, "dots.png"), "wb").write(png(2, 1, [[(0, 0, 0, 255), (255, 255, 255, 255)]]))
+    open(os.path.join(out, "ext.tsx"), "w").write(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<tileset version="1.10" name="ext" tilewidth="2" tileheight="1" tilecount="2" columns="0">\n'
+        ' <tile id="0"><image source="dots.png" width="2" height="1"/></tile>\n'
+        ' <tile id="3" x="1" y="0" width="1" height="1"><image source="dots.png" width="2" height="1"/></tile>\n</tileset>\n')
+    json.dump({"type": "tileset", "name": "ext", "tilewidth": 2, "tileheight": 1, "columns": 0, "tiles": [
+        {"id": 0, "image": "dots.png"}, {"id": 3, "image": "dots.png", "x": 1, "y": 0, "width": 1, "height": 1}]},
+        open(os.path.join(out, "ext.tsj"), "w"))
+    embedded = ('<tileset firstgid="1" name="tiles" tilewidth="4" tileheight="4" spacing="1" margin="1" tilecount="4" columns="2">'
+                '<image source="tiles.png" width="11" height="11"/></tileset>')
+    flipped = 0x80000001
+    open(os.path.join(out, "t1.tmx"), "w").write(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<map version="1.10" orientation="orthogonal" width="4" height="2" tilewidth="4" tileheight="4" infinite="0">\n'
+        f' {embedded}\n <tileset firstgid="5" source="ext.tsx"/>\n'
+        f' <layer id="1" name="Ground" width="4" height="2"><data encoding="csv">1,2,3,4,\n5,8,{flipped},0</data></layer>\n'
+        ' <group id="4" name="Group" opacity="0.5"><layer id="2" name="Top" width="4" height="2"><data encoding="csv">0,0,0,0,\n0,0,0,1</data></layer></group>\n'
+        ' <layer id="3" name="Hidden" width="4" height="2" visible="0"><data encoding="csv">3,0,0,0,\n0,0,0,0</data></layer>\n</map>\n')
+    json.dump({"type": "map", "width": 2, "height": 1, "tilewidth": 4, "tileheight": 4, "infinite": False,
+               "tilesets": [{"firstgid": 1, "name": "tiles", "tilewidth": 4, "tileheight": 4, "spacing": 1, "margin": 1, "tilecount": 4,
+                             "columns": 2, "image": "tiles.png", "imagewidth": 11, "imageheight": 11},
+                            {"firstgid": 10, "source": "ext.tsj"}],
+               "layers": [{"type": "tilelayer", "name": "Ground", "width": 2, "height": 1, "data": [3, 13]}]},
+              open(os.path.join(out, "t2.tmj"), "w"))
+    # t3: uses a tileset whose image is missing
+    open(os.path.join(out, "t3.tmx"), "w").write(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<map version="1.10" orientation="orthogonal" width="1" height="1" tilewidth="4" tileheight="4" infinite="0">\n'
+        ' <tileset firstgid="1" name="gone" tilewidth="4" tileheight="4" tilecount="1" columns="1"><image source="missing.png" width="4" height="4"/></tileset>\n'
+        ' <layer id="1" name="Ground" width="1" height="1"><data encoding="csv">1</data></layer>\n</map>\n')
+    json.dump({"type": "world", "maps": [{"fileName": "t1.tmx", "x": 0, "y": 0, "width": 16, "height": 8},
+                                         {"fileName": "t2.tmj", "x": 0, "y": 8, "width": 8, "height": 4},
+                                         {"fileName": "t3.tmx", "x": 16, "y": 0, "width": 4, "height": 4}]},
+              open(os.path.join(out, "tiles.world"), "w"))
 
 
 if __name__ == "__main__":

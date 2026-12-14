@@ -440,6 +440,69 @@ static void testRenderer() {
 	CHECK(w.bounds(x, y, bw, bh) && x == -80 && bw == 320 && y == 0 && bh == 120);
 }
 
+// The "Tiled layers" map background: one colour per tile (see tiles_world in gen_data.py)
+static void testTileColors() {
+	World w;
+	std::string err;
+	CHECK(w.load("data/tiles/tiles.world", readFile, err));
+	CHECK(w.ensurePicture(0));
+	const Room& t1 = w.rooms[0];
+	const auto px = [](const Room& r, int x, int y) { return r.picture[(size_t)y * r.cols + x]; };
+	CHECK(t1.picture.size() == 8);
+	CHECK(px(t1, 0, 0) == 0xFFFF0000u);   // red
+	CHECK(px(t1, 1, 0) == 0x8000FF00u);   // green on half the tile: half see-through
+	CHECK(px(t1, 2, 0) == 0xFF0000FFu);   // blue (margin and spacing skipped)
+	CHECK(px(t1, 3, 0) == 0);             // a transparent tile
+	CHECK(px(t1, 0, 1) == 0xFF808080u);   // external image collection: black and white make grey
+	CHECK(px(t1, 1, 1) == 0xFFFFFFFFu);   // its tile 3 uses only the white pixel
+	CHECK(px(t1, 2, 1) == 0xFFFF0000u);   // flipped red is still red
+	CHECK(px(t1, 3, 1) == 0x80FF0000u);   // red in a group at opacity 0.5
+	// The hidden layer is left out unless named; layer names ignore letter case
+	w.names.backgroundLayers = "hidden";
+	w.forgetPictures();
+	CHECK(w.ensurePicture(0) && px(w.rooms[0], 0, 0) == 0xFF0000FFu && px(w.rooms[0], 1, 0) == 0 && px(w.rooms[0], 3, 1) == 0);
+	w.names.backgroundLayers = "Top, Ground";   // drawn in the map's order, not the list's
+	w.forgetPictures();
+	CHECK(w.ensurePicture(0) && px(w.rooms[0], 3, 1) == 0x80FF0000u && px(w.rooms[0], 0, 0) == 0xFFFF0000u);
+	w.names.backgroundLayers = "Nope";
+	w.forgetPictures();
+	CHECK(!w.ensurePicture(0) && w.rooms[0].pictureError.find("Nope") != std::string::npos && w.rooms[0].picture.empty());
+	w.names.backgroundLayers.clear();
+	w.forgetPictures();
+	// JSON map and tileset
+	CHECK(w.ensurePicture(1));
+	CHECK(px(w.rooms[1], 0, 0) == 0xFF0000FFu && px(w.rooms[1], 1, 0) == 0xFFFFFFFFu);
+	// A missing image: an error naming it, no picture
+	CHECK(!w.ensurePicture(2) && w.rooms[2].pictureError.find("missing.png") != std::string::npos);
+	CHECK(w.rooms[2].loaded);   // the map itself is fine
+
+	// Renderer: fills of t1 point at its picture; t3, whose picture failed, has its fill colour
+	Renderer renderer;
+	Style style;
+	style.tileBackground = true;
+	View view;
+	view.width = 40; view.height = 20;
+	view.zoom = 2; view.centerX = 10; view.centerY = 5;   // world (0,0) at minimap (0,0), 8 minimap pixels per tile
+	revealArea(w, WorldRect{ 0, 0, 20, 12 });
+	std::vector<DrawRect> rects;
+	renderer.build(w, style, view, rects);
+	const DrawRect* r = top(rects, 28, 12);   // tile (3,1)
+	CHECK(r && r->room == 0 && tileColorAt(w.rooms[0], *r, view.zoom, 28, 12) == 0x80FF0000u);
+	r = top(rects, 34, 2);
+	CHECK(r && r->room < 0 && (int32_t)r->color == style.everywhere.fill);
+	// Walls are filled too, with their tiles; with the fill colour they are left out
+	w.names.collisionLayers = "Ground";
+	w.forgetMaps();
+	renderer.build(w, style, view, rects);
+	r = top(rects, 4, 4);   // tile (0,0): now a wall
+	CHECK(r && r->room == 0 && tileColorAt(w.rooms[0], *r, view.zoom, 4, 4) == 0xFFFF0000u);
+	style.tileBackground = false;
+	renderer.build(w, style, view, rects);
+	r = top(rects, 4, 4);
+	CHECK(!r || r->room < 0);
+	CHECK(!top(rects, 12, 12) || top(rects, 12, 12)->color != (uint32_t)style.everywhere.fill);   // tile (1,1), a wall: not filled
+}
+
 int main() {
 	testLoading();
 	testSolidObjects();
@@ -448,6 +511,7 @@ int main() {
 	testMarkers();
 	testSaveLoad();
 	testRenderer();
+	testTileColors();
 	std::printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

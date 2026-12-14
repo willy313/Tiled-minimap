@@ -52,6 +52,7 @@ static std::vector<std::string> splitNames(const std::string& list) {
 void World::clear() {
 	rooms.clear();
 	states.clear();
+	tileColors_.clear();
 }
 
 bool World::load(const std::string& worldPath, const FileReader& reader, std::string& error) {
@@ -206,6 +207,33 @@ void World::forgetMaps() {
 	for (size_t i = 0; i < rooms.size(); ++i) {
 		rooms[i].loaded = false;
 		rooms[i].loadError.clear();
+		touch((int)i);
+	}
+}
+
+bool World::ensurePicture(int index) {
+	if (!ensureLoaded(index)) { return false; }
+	Room& room = rooms[index];
+	if (room.pictureRead) { return !room.picture.empty(); }
+	room.pictureRead = true;
+	room.pictureError.clear();
+	room.picture.clear();
+	std::string text, error;
+	MapFile map;
+	if (!reader_ || !reader_(room.path, text)) { room.pictureError = "Could not read the map file: " + room.path; return false; }
+	if (!parseMap(text, room.path, map, error)) { room.pictureError = error; return false; }
+	if (map.width != room.cols || map.height != room.rows) { room.pictureError = room.path + ": the map changed size while the game ran."; return false; }
+	std::vector<uint32_t> picture;
+	if (!tileColors_.mapPicture(map, room.path, names.backgroundLayers, reader_, picture, room.pictureError)) { return false; }
+	room.picture.swap(picture);
+	return true;
+}
+
+void World::forgetPictures() {   // the tilesets' colours are kept: they do not depend on the layers
+	for (size_t i = 0; i < rooms.size(); ++i) {
+		rooms[i].pictureRead = false;
+		rooms[i].pictureError.clear();
+		rooms[i].picture.clear();
 		touch((int)i);
 	}
 }

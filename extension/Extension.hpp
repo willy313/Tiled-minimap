@@ -64,7 +64,7 @@ public:
 		std::map<std::string, Picture> pictures;   // by lower-case marker name
 		Picture defaultPicture;                    // the map pin, for markers without a picture of their own
 		std::set<std::string> knownMarkers;        // set up from an object's Markers list already (lower case)
-		std::set<int> reportedMapErrors;
+		std::set<int> reportedMapErrors, reportedPictureErrors;
 	};
 	Session* session = nullptr;
 	minimap::World& world() { return session->world; }
@@ -110,6 +110,7 @@ public:
 	long long handleCalls = 0, displayCalls = 0, blits = 0, failedBlits = 0;
 
 	void FillRect(int x, int y, int w, int h, std::uint32_t rgb, int opacity);   // into the canvas, minimap coordinates
+	void FillTiles(const minimap::DrawRect& r);
 	void DrawMarker(const minimap::MarkerToDraw& marker);
 	void Present(DarkEdif::Surface& frame, int left, int top);
 	void GetWindowPosition(int& wx, int& wy);    // top-left of the window in the frame
@@ -171,6 +172,7 @@ public:
 	void SaveToFile(const TCHAR* path);
 	void LoadFromFile(const TCHAR* path);
 	void LoadState(const TCHAR* text);
+	void SetMapBackground(int mode, const TCHAR* layers);
 
 	// ======================================
 	// Conditions

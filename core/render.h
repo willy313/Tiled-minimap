@@ -4,6 +4,7 @@
 // Each map's shape is worked out once on a grid of blocks (groups of tiles) and cached as merged rectangles. It is rebuilt
 // only when the map's state or the style changes; panning and zooming just transform the cached rectangles.
 #pragma once
+#include <cmath>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -20,6 +21,7 @@ struct Colors {
 
 struct Style {
 	bool showWalls = true;            // walls (solid tiles) are left out and outlined; false = plain blocks
+	bool tileBackground = false;      // maps are filled with their tiles' colours (World::ensurePicture), walls included
 	int blockTiles = 1;               // block size in tiles each way; 0 = blockW x blockH pixels (the Fusion window size)
 	int blockW = 640, blockH = 480;   // used when blockTiles is 0
 	Colors everywhere{ 0x4070B0, 0xE0E8FF };
@@ -49,7 +51,18 @@ struct DrawRect {
 	int x = 0, y = 0, w = 0, h = 0;   // minimap pixels
 	uint32_t color = 0;               // 0xRRGGBB
 	int opacity = 100;                // 0..100
+	// >= 0: filled with that map's tile colours (Room::picture) instead of `color`. The map's top-left corner is at
+	// (mapX, mapY) in minimap pixels; see tileColorAt.
+	int room = -1;
+	double mapX = 0, mapY = 0;
 };
+
+// The colour (0xAARRGGBB) of a minimap pixel inside a DrawRect filled with a map's tile colours
+inline uint32_t tileColorAt(const Room& r, const DrawRect& d, double zoom, int px, int py) {
+	const int tx = (int)std::floor((px + 0.5 - d.mapX) / zoom / r.tileW), ty = (int)std::floor((py + 0.5 - d.mapY) / zoom / r.tileH);
+	if (tx < 0 || ty < 0 || tx >= r.cols || ty >= r.rows || r.picture.empty()) { return 0; }
+	return r.picture[(size_t)ty * r.cols + tx];
+}
 
 class Renderer {
 public:
@@ -66,13 +79,13 @@ private:
 	};
 	struct RoomShape {
 		unsigned roomVersion = ~0u;
-		bool showWalls = false;
+		bool showWalls = false, tileBackground = false;
 		int blockW = 0, blockH = 0, cols = 0, rows = 0;
 		std::vector<Piece> pieces;
 	};
 	std::vector<RoomShape> cache_;
 
-	static void buildShape(World& world, int room, const Style& style, RoomShape& shape);
+	static void buildShape(World& world, int room, const Style& style, bool tiles, RoomShape& shape);
 };
 
 }  // namespace minimap

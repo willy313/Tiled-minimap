@@ -80,6 +80,11 @@ name, so it fits an existing project. Names are matched ignoring letter case, an
 | Fill colour property | `fill_color` | map property, color | That map's fill colour |
 | Outline colour property | `outline_color` | map property, color | That map's outline colour |
 
+Properties can also be members of a Tiled class property (custom types, Tiled 1.8+): name them `class property.member`. A map
+property `Minimap` of a class with the members `fill_color` and `outline_color` is used with the names `Minimap.fill_color` and
+`Minimap.outline_color`; deeper classes add more parts (`Minimap.Colors.fill`). Tiled does not write members that keep the
+class's default value into the map file, so set the value on the map (it then shows in bold), or give the class no default.
+
 Maps must be finite. Tile layers can be CSV or base64 (uncompressed, zlib or gzip); `.tmx` and `.tmj` both work, and layers inside
 groups are found. Tilesets and images are never read.
 

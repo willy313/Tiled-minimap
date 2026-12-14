@@ -138,10 +138,14 @@ static bool decodeLayerData(const std::string& text, const std::string& encoding
 // ------------------------------------------------------------------------------------------------
 // TMX (XML)
 // ------------------------------------------------------------------------------------------------
-static void readXmlProperties(const pugi::xml_node& owner, PropertyMap& out) {
+// Members of class properties (Tiled 1.8+) are kept under "class property.member", e.g. "Minimap.fill_color", at any depth.
+// Tiled leaves out members that keep the default value of the project's class, so those cannot be read from the map.
+static void readXmlProperties(const pugi::xml_node& owner, PropertyMap& out, const std::string& prefix = std::string()) {
 	for (const auto& p : owner.child("properties").children("property")) {
+		const std::string name = prefix + p.attribute("name").as_string();
+		if (std::string(p.attribute("type").as_string()) == "class") { readXmlProperties(p, out, name + "."); continue; }
 		// Multi-line strings keep their value as the element's text instead of a "value" attribute
-		out[p.attribute("name").as_string()] = p.attribute("value") ? p.attribute("value").as_string() : p.text().as_string();
+		out[name] = p.attribute("value") ? p.attribute("value").as_string() : p.text().as_string();
 	}
 }
 
@@ -229,10 +233,22 @@ static std::string jsonValueText(const json& v) {
 	return std::string();   // class members and other structured values are not used by the minimap
 }
 
+// A class property's value is an object of its members (only those that differ from the class default), nested for members
+// that are classes themselves: kept as "class property.member" (see readXmlProperties)
+static void readJsonClassMembers(const json& value, PropertyMap& out, const std::string& prefix) {
+	for (auto it = value.begin(); it != value.end(); ++it) {
+		if (it.value().is_object()) { readJsonClassMembers(it.value(), out, prefix + it.key() + "."); }
+		else { out[prefix + it.key()] = jsonValueText(it.value()); }
+	}
+}
+
 static void readJsonProperties(const json& owner, PropertyMap& out) {
 	if (!owner.contains("properties") || !owner["properties"].is_array()) { return; }
 	for (const auto& p : owner["properties"]) {
-		if (p.is_object() && p.contains("name") && p.contains("value")) { out[p["name"].get<std::string>()] = jsonValueText(p["value"]); }
+		if (!p.is_object() || !p.contains("name") || !p.contains("value") || !p["name"].is_string()) { continue; }
+		const std::string name = p["name"].get<std::string>();
+		if (p["value"].is_object()) { readJsonClassMembers(p["value"], out, name + "."); }
+		else { out[name] = jsonValueText(p["value"]); }
 	}
 }
 

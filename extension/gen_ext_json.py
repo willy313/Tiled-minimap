@@ -95,7 +95,9 @@ exp("Debug", "DebugInfo", "DebugInfo$(", T)
 
 # ---------------------------------------------------------------- menus: function names, "---" separator, "(Text)" greyed heading, {"sub": name, "items": [...]}
 MENUS = {
+    # Each menu starts and ends with a separator, setting the extension's entries apart from Fusion's own
     "actions": [
+        "---",
         {"sub": "World", "items": ["LoadWorld", "---", "SetCurrentMap"]},
         {"sub": "Markers", "items": [
             "(Marker pictures)", "SetMarkerImage", "SetMarkerVisibility", "---",
@@ -106,13 +108,14 @@ MENUS = {
         {"sub": "Tiled properties", "items": ["(Solids are the collisions/walls)", "SetCollisionLayers", "SetSolidObjectProperty", "SetTiledObjectSolid", "---", "(Assign Tiled properties)", "SetSectionProperty", "SetFillColourProperty", "SetOutlineColourProperty"]},
         {"sub": "View", "items": ["SetZoom", "ZoomBy", "PanBy", "---", "CenterOn", "FollowPlayer", "FitWorld", "---", "SetMinimapSize"]},
         {"sub": "Save", "items": ["SaveToFile", "LoadFromFile", "---", "LoadState"]},
+        "---",
     ],
-    "conditions": ["OnError", "---", "IsMapVisited", "IsSectionRevealed", "IsDiscoveredAt"],
-    "expressions": ["CurrentMap", "ExploredPercent", "Zoom", "---",
+    "conditions": ["---", "OnError", "---", "IsMapVisited", "IsSectionRevealed", "IsDiscoveredAt", "---"],
+    "expressions": ["---", "CurrentMap", "ExploredPercent", "Zoom", "---",
                     {"sub": "Markers", "items": ["(Tiled objects)", "TiledObjectAt", "TiledObjectMarker"]},
                     {"sub": "Positions", "items": ["(Game position to minimap)", "MinimapXOf", "MinimapYOf", "---", "(Point on the minimap to game)", "GameXAt", "GameYAt", "MapAt"]},
                     {"sub": "Save", "items": ["DiscoveredMapText"]},
-                    {"sub": "Debug", "items": ["Error", "DebugInfo"]}],
+                    {"sub": "Debug", "items": ["Error", "DebugInfo"]}, "---"],
 }
 
 # ---------------------------------------------------------------- properties
@@ -133,7 +136,7 @@ PROPS = [
     prop("Known opacity (%)", "Editbox Number", "Places revealed by an action but not seen yet use the same colours at this opacity (100 = no difference).", 50),
     prop("Background colour", "Color", "Drawn behind the minimap.", 0),
     prop("Background opacity (%)", "Editbox Number", "0 = no background, 100 = solid.", 0),
-    group("Tiled properties", "Names in your Tiled project. Matched ignoring letter case; blank switches the feature off. The actions of the same name in the Tiled properties submenu change them while the game runs. When the next frame keeps the same world, the values of the first frame stay."),
+    group("Tiled properties", "Names in your Tiled project. Matched ignoring letter case; blank switches the feature off. A member of a class property is named class property.member, e.g. Minimap.fill_color. The actions of the same name in the Tiled properties submenu change them while the game runs. When the next frame keeps the same world, the values of the first frame stay."),
     prop("Solid Tiled layers", "Editbox String", "Tile layer names, separated by commas: their non-empty tiles are walls that never change.", "Collision"),
     prop("Solid Tiled object property", "Editbox String", "Object property (bool): objects where it is true are walls. Use objects for walls that can change, like doors ('Change Tiled object solid state'); static walls can stay in the collision layers.", "Collision"),
     prop("Section property", "Editbox String", "Map property (string) grouping maps, for 'Reveal section' and its condition.", "section"),

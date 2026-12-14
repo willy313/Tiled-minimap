@@ -13,6 +13,7 @@
 			"URL": "https://www.mapeditor.org/"
 		},
 		"ActionMenu": [
+			"Separator",
 			[
 				"World",
 				[
@@ -213,9 +214,11 @@
 					35,
 					"Load discovered map from text"
 				]
-			]
+			],
+			"Separator"
 		],
 		"ConditionMenu": [
+			"Separator",
 			[
 				0,
 				"On error"
@@ -232,9 +235,11 @@
 			[
 				3,
 				"Position is discovered"
-			]
+			],
+			"Separator"
 		],
 		"ExpressionMenu": [
+			"Separator",
 			[
 				0,
 				"CurrentMap$"
@@ -315,7 +320,8 @@
 					12,
 					"DebugInfo$"
 				]
-			]
+			],
+			"Separator"
 		],
 		"Actions": [
 			{
@@ -924,7 +930,7 @@
 			{
 				"Title": "Tiled properties",
 				"Type": "Group",
-				"Info": "Names in your Tiled project. Matched ignoring letter case; blank switches the feature off. The actions of the same name in the Tiled properties submenu change them while the game runs. When the next frame keeps the same world, the values of the first frame stay."
+				"Info": "Names in your Tiled project. Matched ignoring letter case; blank switches the feature off. A member of a class property is named class property.member, e.g. Minimap.fill_color. The actions of the same name in the Tiled properties submenu change them while the game runs. When the next frame keeps the same world, the values of the first frame stay."
 			},
 			{
 				"Title": "Solid Tiled layers",

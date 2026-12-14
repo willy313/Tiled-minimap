@@ -96,6 +96,35 @@ static void testLoading() {
 	readFile("data/zstd.tmx", text);
 	CHECK(!parseMap(text, "data/zstd.tmx", m, err) && err.find("zstd") != std::string::npos);
 	CHECK(!parseMap("<map", "x.tmx", m, err));
+	// Class properties: members are named "class property.member" (letter case ignored when looked up), in TMX and TMJ
+	const std::string tmx = R"(<map version="1.10" orientation="orthogonal" width="2" height="2" tilewidth="8" tileheight="8" infinite="0">
+ <properties>
+  <property name="fill_color" type="color" value="#ff27c14b"/>
+  <property name="Minimap" type="class" propertytype="Minimap">
+   <properties>
+    <property name="fill_color" type="color" value="#ffbe1963"/>
+    <property name="Deep" type="class" propertytype="Inner"><properties><property name="x" type="int" value="3"/></properties></property>
+   </properties>
+  </property>
+ </properties>
+ <objectgroup name="o"><object id="1" x="0" y="0" width="8" height="8"><properties>
+  <property name="Minimap" type="class" propertytype="Minimap"><properties><property name="solid" type="bool" value="true"/></properties></property>
+ </properties></object></objectgroup>
+</map>)";
+	CHECK(parseMap(tmx, "class.tmx", m, err));
+	CHECK(findProperty(m.properties, "fill_color") && *findProperty(m.properties, "fill_color") == "#ff27c14b");
+	CHECK(findProperty(m.properties, "minimap.FILL_COLOR") && *findProperty(m.properties, "minimap.FILL_COLOR") == "#ffbe1963");
+	CHECK(findProperty(m.properties, "Minimap.Deep.x") && *findProperty(m.properties, "Minimap.Deep.x") == "3" && !findProperty(m.properties, "Minimap"));
+	CHECK(m.objects.size() == 1 && findProperty(m.objects[0].properties, "Minimap.solid") && isTrue(*findProperty(m.objects[0].properties, "Minimap.solid")));
+	const std::string tmj = R"({"width":2,"height":2,"tilewidth":8,"tileheight":8,"orientation":"orthogonal","infinite":false,"layers":[],
+ "properties":[{"name":"Minimap","type":"class","propertytype":"Minimap","value":{"fill_color":"#ffbe1963","Deep":{"x":3}}},
+  {"name":"outline_color","type":"color","value":"#ff125622"}]})";
+	MapFile mj;
+	CHECK(parseMap(tmj, "class.tmj", mj, err));
+	CHECK(findProperty(mj.properties, "Minimap.fill_color") && *findProperty(mj.properties, "Minimap.fill_color") == "#ffbe1963");
+	CHECK(findProperty(mj.properties, "minimap.deep.x") && *findProperty(mj.properties, "minimap.deep.x") == "3");
+	CHECK(findProperty(mj.properties, "outline_color") && *findProperty(mj.properties, "outline_color") == "#ff125622");
+
 	uint32_t rgb = 0;
 	CHECK(parseColor("#80ff0000", rgb) && rgb == 0xFF0000);
 	CHECK(parseColor("00ff00", rgb) && rgb == 0x00FF00);

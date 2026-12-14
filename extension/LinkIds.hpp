@@ -23,11 +23,6 @@ namespace PropId {
 	constexpr int SectionProperty = 17;
 	constexpr int FillColourProperty = 18;
 	constexpr int OutlineColourProperty = 19;
-	constexpr int MarkerList = 21;
-	constexpr int MarkerName = 25;
-	constexpr int MarkerPicture = 26;
-	constexpr int MarkerVisibility = 27;
-	constexpr int ShowTiledObjects = 28;
-	constexpr int TiledClassOrName = 29;
-	inline const char* const Titles[] = { "World", "World file", "Current map", "Reveal", "Reveal mode", "Style", "Show walls", "Block size (tiles)", "Fill colour", "Outline colour", "Outline width", "Known opacity (%)", "Background colour", "Background opacity (%)", "Tiled properties", "Solid Tiled layers", "Solid Tiled object property", "Section property", "Fill colour property", "Outline colour property", "Markers", "Marker list", "Add marker", "Delete marker", "Selected marker", "Marker name", "Marker picture", "Marker visibility", "Show Tiled objects", "Tiled class or name", "" };
+	constexpr int MarkerListButton = 21;
+	inline const char* const Titles[] = { "World", "World file", "Current map", "Reveal", "Reveal mode", "Style", "Show walls", "Block size (tiles)", "Fill colour", "Outline colour", "Outline width", "Known opacity (%)", "Background colour", "Background opacity (%)", "Tiled properties", "Solid Tiled layers", "Solid Tiled object property", "Section property", "Fill colour property", "Outline colour property", "Markers", "Marker list" };
 }

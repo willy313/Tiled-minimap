@@ -30,7 +30,7 @@ public:
 	Edif::Runtime Runtime;
 
 	static const int MinimumBuild = 254;
-	static const int Version = 1;
+	static const int Version = 2;   // 2: the Markers window (markers kept in EDITDATA)
 
 	// Manual display: Display() draws straight into Fusion's frame surface (a GPU surface in Direct3D display modes).
 	static constexpr OEFLAGS OEFLAGS = OEFLAGS::MANUAL_DISPLAY_EXT | OEFLAGS::SPRITES | OEFLAGS::BACK_SAVE | OEFLAGS::NEVER_KILL | OEFLAGS::NEVER_SLEEP;
@@ -118,7 +118,7 @@ public:
 	int MapParam(const TCHAR* name, const char* what);         // map index (blank = the current map), or -1 (and an error)
 	bool CheckObject(int map, int id, const char* what);       // the map has that Tiled object (else an error)
 	void TiledNamesChanged();
-	void ReadMarkerProperties(const EDITDATA* edPtr);   // the Markers list of the Properties panel
+	void ReadMarkerProperties(const EDITDATA* edPtr);   // the Markers window (EDITDATA::markers)
 	bool SetPicture(const std::string& marker, std::uint16_t imageId, int hotX, int hotY);   // hotX < 0: the image's own hot spot
 	const Session::Picture& DefaultPicture();
 	int MapOriginX();                            // frame position of the minimap's top-left corner

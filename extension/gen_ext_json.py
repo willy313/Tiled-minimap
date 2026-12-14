@@ -4,7 +4,7 @@ menus and C++ links stay in step. Run from anywhere:  python3 extension/gen_ext_
 The menu editor (tools/menu_editor/build.py) shows the same tables.
 
 Words: a "map" is one Tiled map of the world; the "minimap" is what this object draws. A "marker" is a picture with a
-name; its picture and settings come from the Markers list in the Properties panel, or from actions. 'Show Tiled
+name; its picture and settings come from the Markers window (double-click the object), or from actions. 'Show Tiled
 objects as marker' picks Tiled objects by class or name; 'Set Tiled object marker' gives one object another marker (e.g.
 "chest open"). Fusion (Active) objects can show markers too.
 
@@ -27,7 +27,7 @@ act("World", "LoadWorld", "Load world file", "Load world file %0", (T, "Path to 
 act("World", "SetCurrentMap", "Set current map", "Set current map to %0", (T, "Map name, or blank = this frame holds the whole world (overrides the 'Current map' property)"))
 
 act("Markers", "SetMarkerImage", "Set marker image", "Set marker %0 image from %1",
-    (T, "Marker name (e.g. chest)"), (OBJ, "Active object: its current image and hot spot are copied (replaces the picture from the Markers list)"))
+    (T, "Marker name (e.g. chest)"), (OBJ, "Active object: its current image and hot spot are copied (replaces the picture from the Markers window)"))
 act("Markers", "SetMarkerVisibility", "Set marker visibility", "Set visibility of marker %0 to %1", (T, "Marker name"),
     (I, "0 = always, 1 = when its map is discovered, 2 = when its spot is discovered (default), 3 = always, kept at the edge of the minimap, 4 = hidden"))
 act("Markers", "ShowTiledObjects", "Show Tiled objects as marker", "Show Tiled objects whose %0 is %1 as marker %2",
@@ -120,10 +120,6 @@ def group(title, info=""): return {"Title": title, "Type": "Group", "Info": info
 def prop(title, kind, info, default, **extra): return {"Title": title, "Type": kind, "Info": info, "DefaultState": default, **extra}
 def bgr(rgb): return ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >> 16)   # Fusion colours are 0x00BBGGRR
 
-MARKER_VISIBILITY = ["Always", "When its map is discovered", "When its spot is discovered", "Always, kept at the edge", "Hidden"]   # = MarkerVisibility
-MARKER_SET = {"SetName": "Markers", "AddButton": "Add marker", "DeleteButton": "Delete marker", "EntryList": "Marker list",
-              "EntryName": "Marker name", "StartItem": "Marker name", "EndItem": "Tiled class or name"}
-
 PROPS = [
     group("World", "Everything here can also be changed while the game runs, with the action of the same name in the World submenu (it overrides the property)."),
     prop("World file", "Editbox String", "Tiled .world file to load when the object is created. Leave blank to load it later with the 'Load world file' action, or to keep the world of the previous frame.", ""),
@@ -145,21 +141,8 @@ PROPS = [
     prop("Section property", "Editbox String", "Map property (string) grouping maps, for 'Reveal section' and its condition.", "section"),
     prop("Fill colour property", "Editbox String", "Map property (colour): that map's fill colour on the minimap.", "fill_color"),
     prop("Outline colour property", "Editbox String", "Map property (colour): that map's outline colour on the minimap.", "outline_color"),
-    group("Markers", "Named pictures drawn on the minimap. Add one per picture (\"chest\", \"chest open\", \"player\"...) and use the names in the event editor. When the next frame keeps the same world, markers already known keep their settings, and actions can change them."),
-    {"Title": "Marker list", "Type": "Combo Box", "Info": "Pick a marker to edit its settings below.", "Bold": True},
-    prop("Add marker", "Edit button", "Adds a marker to the list.", "Add"),
-    prop("Delete marker", "Edit button", "Removes the marker picked in the list.", "Delete"),
-    {"Title": "Selected marker", "Type": "Folder", "Info": "The settings of the marker picked in the Marker list."},
-    prop("Marker name", "Editbox String", "Name used in the event editor, matched ignoring letter case.", "marker", Bold=True),
-    {"Title": "Marker picture", "Type": "Image List", "Info": "The picture, drawn unscaled with its hot spot on the marker's position. New markers start with a map pin; an empty picture also shows the pin. 'Set marker image' can replace it with an Active object's image while the game runs.",
-     "NumImages": 1, "MaxNumImages": 2, "FixedNumOfImages": True, "HotSpotAndActionPoint": True, "ImageSize": [16, 16], "WindowTitle": "Marker picture",
-     "DefaultImage": "map pin"},
-    prop("Marker visibility", "Combo Box", "When the marker is drawn. Change while the game runs with 'Set marker visibility'.", "When its spot is discovered",
-         Items=MARKER_VISIBILITY),
-    prop("Show Tiled objects", "Combo Box", "Show this marker on Tiled objects with the class or name below, in every map of the world (like 'Show Tiled objects as marker').", "No",
-         Items=["No", "By class", "By name"]),
-    prop("Tiled class or name", "Editbox String", "The Tiled class or object name to match, ignoring letter case.", ""),
-    {"Type": "FolderEnd"},
+    group("Markers", "Named pictures drawn on the minimap, used by name in the event editor."),
+    prop("Marker list", "Edit button", "Opens the Markers window, where you add markers and set their picture, visibility and the Tiled objects that show them. Double-clicking the object opens it too.", "Edit markers..."),
 ]
 
 # ---------------------------------------------------------------- DarkExt.json
@@ -212,7 +195,6 @@ doc = {
         "Conditions": [{"Title": t, "Triggered": trig, **({"Parameters": params(p)} if p else {})} for _, _, t, p, trig in CON],
         "Expressions": [{"Title": t, "Returns": r, **({"Parameters": params(p)} if p else {})} for _, _, t, r, p in EXP],
         "Properties": PROPS,
-        "PropertySets": [MARKER_SET],
     },
 }
 
@@ -236,8 +218,8 @@ def main():
         # The titles are for the test mock.
         f.write("namespace PropId {\n")
         for i, p in enumerate(PROPS):
-            if "Title" in p and p["Type"] not in ("Group", "Folder", "Edit button"):
-                f.write(f"\tconstexpr int {prop_id(p['Title'])} = {i};\n")
+            if "Title" in p and p["Type"] not in ("Group", "Folder"):
+                f.write(f"\tconstexpr int {prop_id(p['Title']) + ('Button' if p['Type'] == 'Edit button' else '')} = {i};\n")
         f.write("\tinline const char* const Titles[] = { " + ", ".join(json.dumps(p.get("Title", "")) for p in PROPS) + " };\n}\n")
 
     # DarkEdif's pre-build tool reads the Link lines from Extension.cpp, so they live there, between two marker comments.

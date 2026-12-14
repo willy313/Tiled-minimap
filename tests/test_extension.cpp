@@ -26,8 +26,8 @@ static char typeChar(const std::string& t) { return t == "Integer" ? 'i' : t == 
 // Every linked C++ function must match its JSON entry, every JSON entry must be linked, and every ID must be in a menu once
 // (greyed headings borrow the id of an entry and do not count).
 static void testJsonMatchesCpp() {
-	EDITDATA ed{ { 100, 50 }, {} };
-	ed.Props.sets["Markers"].resize(1);   // a set always has an entry
+	EDITDATA ed{ { 100, 50 }, {}, {} };
+	ed.markers.Reset();
 	RunObject obj;
 	{ Extension ext(&obj, &ed, nullptr); }
 	const json doc = loadJson();
@@ -69,23 +69,10 @@ static void testJsonMatchesCpp() {
 		for (size_t i = 0; i < list.size(); ++i) { CHECK(inMenu[(int)i] == 1); }
 		if (k.kind == 'A') { CHECK(headings == 5); }
 	}
-	// Property sets, checked the way DarkEdif checks them when Fusion loads the extension
+	// No property sets (the markers are in the Markers window); its button is an Edit button
 	const json& props = u["Properties"];
-	const auto indexOf = [&](const json& title) { for (size_t i = 0; i < props.size(); ++i) { if (props[i].value("Title", "") == title.get<std::string>()) { return (int)i; } } return -1; };
-	std::set<int> setLists;
-	CHECK(u["PropertySets"].size() == 1);
-	for (const auto& s : u["PropertySets"]) {
-		const int add = indexOf(s["AddButton"]), del = indexOf(s["DeleteButton"]), list = indexOf(s["EntryList"]), name = indexOf(s["EntryName"]);
-		const int start = indexOf(s["StartItem"]), end = indexOf(s["EndItem"]);
-		CHECK(add >= 0 && del >= 0 && list >= 0 && name >= 0 && start >= 0 && end >= start && !s["SetName"].get<std::string>().empty());
-		if (add < 0 || del < 0 || list < 0 || name < 0 || start < 0 || end < 0) { continue; }
-		const auto inside = [&](int i) { return i >= start && i <= end; };
-		CHECK(!inside(add) && !inside(del) && !inside(list) && inside(name) && add != del);
-		CHECK(props[add]["Type"] == "Edit button" && props[del]["Type"] == "Edit button" && props[list]["Type"] == "Combo Box" && props[name]["Type"] == "Editbox String");
-		CHECK(!props[list].contains("Items") && !props[list].contains("DefaultState"));
-		for (int i = start; i <= end; ++i) { CHECK(props[i]["Type"] != "Group" && props[i]["Type"] != "Folder" && props[i]["Type"] != "FolderEnd"); }
-		setLists.insert(list);
-	}
+	CHECK(!u.contains("PropertySets"));
+	CHECK(props[PropId::MarkerListButton]["Type"] == "Edit button" && props[PropId::MarkerListButton].contains("DefaultState"));
 	int openFolders = 0;
 	std::set<std::string> titles;
 	for (size_t i = 0; i < props.size(); ++i) {
@@ -96,42 +83,35 @@ static void testJsonMatchesCpp() {
 		CHECK(p.contains("Title") && titles.insert(p["Title"].get<std::string>()).second);   // titles are unique
 		if (t == "Folder") { ++openFolders; continue; }
 		if (t == "Image List") { CHECK(!p.contains("DefaultState") && p["NumImages"].get<int>() > 0); }
-		else if (t != "Group" && !setLists.count((int)i)) { CHECK(p.contains("DefaultState")); }
-		if (t == "Combo Box" && !setLists.count((int)i)) { CHECK(std::find(p["Items"].begin(), p["Items"].end(), p["DefaultState"]) != p["Items"].end()); }
+		else if (t != "Group") { CHECK(p.contains("DefaultState")); }
+		if (t == "Combo Box") { CHECK(std::find(p["Items"].begin(), p["Items"].end(), p["DefaultState"]) != p["Items"].end()); }
 	}
 	CHECK(openFolders == 0);
 	for (size_t i = 0; i < props.size(); ++i) { CHECK(props[i].value("Title", "") == PropId::Titles[i]); }
 }
 
-// Properties as Fusion gives them for a new object: the defaults of DarkExt.json. A property set has one entry.
+// Properties as Fusion gives them for a new object: the defaults of DarkExt.json, and no markers
 static EDITDATA newObject(int w, int h) {
-	EDITDATA ed{ { w, h }, {} };
+	EDITDATA ed{ { w, h }, {}, {} };
+	ed.markers.Reset();
 	const json doc = loadJson();
-	const json& props = doc["UK English"]["Properties"];
-	std::map<std::string, std::string> inSet;   // title -> set name
-	for (const auto& s : doc["UK English"]["PropertySets"]) {
-		bool on = false;
-		for (const auto& p : props) {
-			const std::string title = p.value("Title", "");
-			on = on || title == s["StartItem"].get<std::string>();
-			if (on) { inSet[title] = s["SetName"].get<std::string>(); }
-			if (title == s["EndItem"].get<std::string>()) { break; }
-		}
-		ed.Props.sets[s["SetName"].get<std::string>()].resize(1);
-	}
-	for (const auto& p : props) {
+	for (const auto& p : doc["UK English"]["Properties"]) {
 		if (!p.contains("DefaultState")) { continue; }
 		const json& d = p["DefaultState"];
-		const std::string title = p["Title"].get<std::string>();
 		const std::string v = d.is_boolean() ? (d.get<bool>() ? "1" : "0") : d.is_string() ? d.get<std::string>() : std::to_string(d.get<long long>());
-		if (inSet.count(title)) { ed.Props.sets[inSet[title]][0][title] = v; } else { ed.Props.values[title] = v; }
+		ed.Props.values[p["Title"].get<std::string>()] = v;
 	}
 	return ed;
 }
 
-// A Markers entry of the Properties panel
-static std::map<std::string, std::string> markerEntry(const std::string& name, int imageId, const std::string& visibility, const std::string& show = "No", const std::string& value = "") {
-	return { { "Marker name", name }, { "Marker picture", std::to_string(imageId) }, { "Marker visibility", visibility }, { "Show Tiled objects", show }, { "Tiled class or name", value } };
+// A marker of the Markers window, written straight into the list (the window would refuse some of the tests' lists)
+static void addMarker(MarkerSlots& list, const std::string& name, int imageId, int visibility, int showBy = 0, const std::string& value = "") {
+	MarkerSlot& m = list.slots[list.count++];
+	MarkerSlots::SetText(m.name, name);
+	MarkerSlots::SetText(m.tiledValue, value);
+	m.imageId = (std::uint16_t)imageId;
+	m.visibility = (std::uint8_t)visibility;
+	m.showBy = (std::uint8_t)showBy;
 }
 
 // A new application: no world shared from an earlier frame, no objects
@@ -519,22 +499,90 @@ static void testWholeWorld() {
 	CHECK(!ext2.IsMapVisited(_T("b")) && ext2.IsMapVisited(_T("a")));
 }
 
-// The Markers list of the Properties panel: each marker is set up by the first object that has it
+// The Markers window's list model (MarkerSlots.hpp): the editing the window does, and what makes OK refuse a list
+static void testMarkerSlots() {
+	static_assert(sizeof(MarkerSlot) == 120 && sizeof(MarkerSlots) == 8 + 64 * 120, "EDITDATA layout is saved in MFAs: do not change it");
+	MarkerSlots list;
+	list.Reset();
+	CHECK(list.IsValid() && list.Count() == 0 && list.magic == MarkerSlots::Magic);
+	CHECK(list.Add("marker", 0) == 0 && list.Add("marker", 5) == 1 && list.Add("Marker", 0) == 2);
+	CHECK(MarkerSlots::GetText(list.slots[1].name) == "marker 2" && MarkerSlots::GetText(list.slots[2].name) == "Marker 3");   // letter case ignored
+	CHECK(list.slots[1].imageId == 5 && list.slots[1].visibility == 2 && list.slots[1].showBy == MarkerSlots::ShowNone);
+	int index = 0;
+	CHECK(list.Problem(index).empty() && index == -1);
+
+	// Duplicate: right after the original, with " copy"
+	list.slots[0].showBy = MarkerSlots::ShowByClass;
+	MarkerSlots::SetText(list.slots[0].tiledValue, "chest");
+	CHECK(list.Duplicate(0) == 1 && list.Count() == 4);
+	CHECK(MarkerSlots::GetText(list.slots[1].name) == "marker copy" && MarkerSlots::GetText(list.slots[1].tiledValue) == "chest" && MarkerSlots::GetText(list.slots[2].name) == "marker 2");
+	CHECK(list.Duplicate(0) == 1 && MarkerSlots::GetText(list.slots[1].name) == "marker copy 2");
+
+	// Move and Remove return the marker to select
+	CHECK(list.Move(1, -1) == 0 && MarkerSlots::GetText(list.slots[0].name) == "marker copy 2" && list.Move(0, -1) == -1 && list.Move(4, 1) == -1);
+	CHECK(list.Remove(4) == 3 && list.Count() == 4 && list.slots[4].name[0] == 0);   // the last one: select the new last
+	CHECK(list.Remove(0) == 0 && MarkerSlots::GetText(list.slots[0].name) == "marker");
+	CHECK(list.Remove(7) == -1 && list.Count() == 3);
+
+	// Names: blank or repeated (letter case ignored) stop OK
+	MarkerSlots::SetText(list.slots[2].name, "  ");
+	CHECK(list.Problem(index).find("no name") != std::string::npos && index == 2);
+	MarkerSlots::SetText(list.slots[2].name, "MARKER");
+	CHECK(list.Problem(index).find("\"MARKER\"") != std::string::npos && index == 2 && list.Find("marker", 0) == 2);
+	MarkerSlots::SetText(list.slots[2].name, "door");
+	CHECK(list.Problem(index).empty());
+
+	// Text fields keep whole UTF-8 characters
+	MarkerSlots::SetText(list.slots[0].name, std::string(46, 'a') + "\xC3\xA9");   // 48 bytes: the 2-byte character does not fit
+	CHECK(MarkerSlots::GetText(list.slots[0].name) == std::string(46, 'a'));
+	MarkerSlots::SetText(list.slots[0].name, std::string(45, 'a') + "\xC3\xA9x");
+	CHECK(MarkerSlots::GetText(list.slots[0].name) == std::string(45, 'a') + "\xC3\xA9");
+	MarkerSlots::SetText(list.slots[0].tiledValue, std::string(100, 'z'));
+	CHECK(MarkerSlots::GetText(list.slots[0].tiledValue).size() == 63);
+
+	// Full at 64
+	while (list.Add("m", 0) >= 0) {}
+	CHECK(list.Count() == MarkerSlots::Max && list.Duplicate(0) == -1 && MarkerSlots::GetText(list.slots[63].name) == "m 61");
+
+	// Not a list (an object saved before the Markers window): empty, and editing does nothing
+	MarkerSlots bad;
+	std::memset(&bad, 0xAB, sizeof(bad));
+	CHECK(!bad.IsValid() && bad.Count() == 0 && bad.Add("x", 0) == -1 && bad.Remove(0) == -1);
+
+	// The map pin: transparent around it, hot spot on its tip
+	CHECK(MapPin::Pixel(0, 0) == MapPin::Transparent && MapPin::Pixel(MapPin::HotX - 1, MapPin::HotY) != MapPin::Transparent);
+}
+
+// The Markers window's list: each marker is set up by the first object that has it
 static void testMarkerProperties() {
 	newApp("a");
 	{
 		EDITDATA ed = newObject(200, 100);
 		RunObject obj;
 		Extension ext(&obj, &ed, nullptr);
-		CHECK(ext.session->pictures.empty() && ext.session->knownMarkers.count("marker") == 1 && ext.session->markers.rules.empty());   // the default entry
+		CHECK(ext.session->pictures.empty() && ext.session->knownMarkers.empty() && ext.session->markers.rules.empty());   // a new object has none
+	}
+	newApp("a");
+	{
+		EDITDATA ed = newObject(200, 100);
+		ed.markers.magic = 0;   // not a marker list (cannot happen once Fusion upgraded the object): ignored
+		ed.markers.count = 3;
+		RunObject obj;
+		Extension ext(&obj, &ed, nullptr);
+		CHECK(ext.session->knownMarkers.empty());
 	}
 	newApp("a");
 	DarkEdif::Surface::Bank()[10] = { 2, 2, fusion(0x0000FF), fusion(0x0000FF), fusion(0x0000FF), fusion(0x0000FF) };
 	DarkEdif::Surface::Bank()[11] = { 2, 2, fusion(0x00FF00), fusion(0x00FF00), fusion(0x00FF00), fusion(0x00FF00) };
 	EDITDATA ed = newObject(200, 100);
 	ed.Props.values["World file"] = "data/test.world";
-	ed.Props.sets["Markers"] = { markerEntry("Chest", 10, "Always", "By class", "CHEST"), markerEntry("Player", 11, "Always, kept at the edge"),
-		markerEntry("", 11, "Hidden"), markerEntry("chest", 11, "Hidden"), markerEntry("door", 0, "Hidden", "By name", "door"), markerEntry("lost", 99, "Always") };
+	addMarker(ed.markers, "Chest", 10, 0, MarkerSlots::ShowByClass, "CHEST");
+	addMarker(ed.markers, "Player", 11, 3);
+	addMarker(ed.markers, "", 11, 4);
+	addMarker(ed.markers, "chest", 11, 4);
+	addMarker(ed.markers, "door", 0, 4, MarkerSlots::ShowByName, "door");
+	addMarker(ed.markers, "lost", 99, 0);
+	addMarker(ed.markers, "empty rule", 0, 9, MarkerSlots::ShowByClass, "");   // no text: no rule; unknown visibility: the default
 	RunObject obj;
 	obj.ho.x = 10; obj.ho.y = 20;
 	Extension ext(&obj, &ed, nullptr);
@@ -543,6 +591,7 @@ static void testMarkerProperties() {
 	CHECK(m.visibilityOf("chest") == minimap::MarkerVisibility::Always && m.visibilityOf("player") == minimap::MarkerVisibility::AlwaysAtEdge && m.visibilityOf("door") == minimap::MarkerVisibility::Hidden);
 	CHECK(m.rules.size() == 2 && m.rules[0].matchBy == minimap::MarkerRule::Class && m.rules[0].value == "CHEST" && m.rules[0].marker == "Chest" && m.rules[1].matchBy == minimap::MarkerRule::Name);
 	CHECK(std::string(ext.Error()).find("'lost'") != std::string::npos && ext.session->knownMarkers.count("lost") == 1);
+	CHECK(ext.session->knownMarkers.size() == 5 && m.visibilityOf("empty rule") == minimap::MarkerVisibility::SpotDiscovered);
 	CHECK(std::string(ext.TiledObjectMarker(9, _T(""))) == "Chest" && std::string(ext.TiledObjectMarker(5, _T(""))) == "door");
 	clearFrame();
 	ext.Display();
@@ -553,7 +602,8 @@ static void testMarkerProperties() {
 	mockRunHeader().app.frame.name = "b";
 	EDITDATA ed2 = newObject(200, 100);
 	ed2.Props.values["World file"] = "data/test.world";
-	ed2.Props.sets["Markers"] = { markerEntry("CHEST", 11, "Always", "By class", "save"), markerEntry("save", 11, "Always") };
+	addMarker(ed2.markers, "CHEST", 11, 0, MarkerSlots::ShowByClass, "save");
+	addMarker(ed2.markers, "save", 11, 0);
 	RunObject obj2;
 	Extension ext2(&obj2, &ed2, nullptr);
 	CHECK(ext2.session == ext.session && m.visibilityOf("chest") == minimap::MarkerVisibility::Hidden && m.rules.size() == 2);
@@ -589,6 +639,7 @@ int main() {
 	testFrameMap();
 	testFrames();
 	testWholeWorld();
+	testMarkerSlots();
 	testMarkerProperties();
 	testUserEvents();
 	std::printf("%d checks, %d failed\n", checks, failures);

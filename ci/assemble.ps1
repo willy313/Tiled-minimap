@@ -31,7 +31,8 @@ Get-ChildItem $dst -Include *.vcxproj,*.vcxitems,*.filters,*.rc,*.hpp,*.cpp,*.h 
 }
 
 # Our sources replace the template's
-foreach ($f in "Extension.hpp","Extension.cpp","Actions.cpp","Conditions.cpp","Expressions.cpp","DarkExt.json","LinkIds.hpp","Icon.png") {
+foreach ($f in "Extension.hpp","Extension.cpp","Actions.cpp","Conditions.cpp","Expressions.cpp","DarkExt.json","LinkIds.hpp","Icon.png",
+    "Common.hpp","MarkerSlots.hpp","MarkersDialog.cpp") {
   Copy-Item (Join-Path $repo "extension\$f") (Join-Path $dst $f) -Force
 }
 Copy-Item (Join-Path $repo "core") (Join-Path $dst "core") -Recurse -Force
@@ -51,11 +52,11 @@ Patch (Join-Path $dst "Edittime.cpp") {
   $e = [regex]::Replace($e, '(?m)^\s*#error Add your drawing tech here.*\r?\n\s*frameSurf\.FillImageWith\(.*\r?\n', "`t// Editor shows the extension icon only.`r`n")
   $e = [regex]::Replace($e, '(?s)/\*(\s*BOOL FusionAPI SetEditSize.*?)\*/', '$1')
   $e = [regex]::Replace($e, '(?s)/\*(\s*void FusionAPI GetObjectRect.*?)\*/', '$1')
-  $e = [regex]::Replace($e, 'edPtr->objSize = DarkEdif::Size \{ 32, 32 \};', 'edPtr->objSize = DarkEdif::Size { 200, 150 };')
+  $e = [regex]::Replace($e, 'edPtr->objSize = DarkEdif::Size \{ 32, 32 \};', 'edPtr->objSize = DarkEdif::Size { 200, 150 };' + "`r`n`tedPtr->markers.Reset(); // the Markers window's list (Common.hpp)")
   if ($e -match '#error Add your drawing') { throw "Edittime.cpp #error patch did not apply" }
   if ($e -match "(?m)^\s*DarkEdif::SDKUpdater::RunUpdateNotifs\s*\(") { throw "update check mute did not apply" }
   $e
-} "Size \{ 200, 150 \}"
+} "markers\.Reset\(\)"
 
 # Read the window size and layer scroll (guarded by FUSION_INTERNAL_ACCESS in Extension.cpp); errors-only logging, because
 # DarkEdif logs a warning in Surface::CopySection for almost every call.
@@ -66,6 +67,7 @@ Patch (Join-Path $dst ($name + ".Windows.vcxproj")) {
 
 # Extra source files go into the shared items project
 $extra = (Get-ChildItem (Join-Path $repo "core") -Filter *.cpp | ForEach-Object { "    <ClCompile Include=`"`$(MSBuildThisFileDirectory)core\$($_.Name)`" />" }) -join "`r`n"
+$extra += "`r`n    <ClCompile Include=`"`$(MSBuildThisFileDirectory)MarkersDialog.cpp`" />"
 $extra += "`r`n    <ClCompile Include=`"`$(MSBuildThisFileDirectory)third_party\pugixml\pugixml.cpp`" />"
 $extra += "`r`n    <ClCompile Include=`"`$(MSBuildThisFileDirectory)third_party\miniz\miniz.c`"><CompileAs>CompileAsC</CompileAs></ClCompile>"
 Patch (Join-Path $dst ($name + ".Shared.vcxitems")) {
@@ -73,20 +75,22 @@ Patch (Join-Path $dst ($name + ".Shared.vcxitems")) {
   $x -replace '(<ClCompile Include="\$\(MSBuildThisFileDirectory\)Actions\.cpp" />)', ($extra.Replace('$', '$$') + "`r`n    `$1")
 } "core\\render\.cpp"
 
-# Image List properties can start with a picture: a property with "DefaultImage" in DarkExt.json gets the image made by
-# DarkEdifExt_DefaultImageListImage (Extension.cpp), when an object is created and when a Markers entry is added.
+# The Markers window (MarkersDialog.cpp) keeps its list in EDITDATA, outside DarkEdif's properties. Two hooks in DarkEdif:
+# EnumElts also reports the markers' image IDs (DarkEdifExt_EnumImages, Extension.cpp), so Fusion keeps those images when
+# saving and building; and the "Edit markers..." button, an Edit button outside any property set, opens the window
+# (DarkEdifExt_EditButton) where DarkEdif would do nothing.
 Patch (Join-Path $Sdk "DarkEdif\Lib\Shared\DarkEdif.cpp") {
   param($d)
-  $before = '(?m)^(\s*)ImgListProperty\* prop = \(ImgListProperty\*\)calloc\(\+\+numImages, 2\);\r?\n(\s*)prop->numImages = numImages - 1;'
-  $after = '$1std::uint16_t extDefaultImg = 0;' + "`r`n" +
-    '#if EditorBuild' + "`r`n" +
-    '$1if (prop["DefaultImage"sv].type == json_string) { extern std::uint16_t DarkEdifExt_DefaultImageListImage(const char*); extDefaultImg = DarkEdifExt_DefaultImageListImage(std::string(std::string_view(prop["DefaultImage"sv])).c_str()); }' + "`r`n" +
-    '#endif' + "`r`n" +
-    '$1ImgListProperty* prop = (ImgListProperty*)calloc(++numImages, 2);' + "`r`n" +
-    '$2prop->numImages = numImages - 1;' + "`r`n" +
-    '$2if (extDefaultImg != 0) prop->imageIDs[0] = extDefaultImg;'
-  [regex]::Replace($d, $before, $after)
-} "extDefaultImg != 0"
+  $d = [regex]::Replace($d, '(?m)^int FusionAPI EnumElts\(',
+    'int DarkEdifExt_EnumImages(EDITDATA* edPtr, ENUMELTPROC enumProc, LPARAM p1, LPARAM p2, std::vector<std::pair<std::uint16_t*, int>>& done);' + "`r`n" + '$0')
+  $d = [regex]::Replace($d, '(?m)^postLoop:',
+    "`tif (error == 0)`r`n`t`terror = DarkEdifExt_EnumImages(edPtr, enumProc, p1, p2, IdAndType);`r`n" + '$0')
+  $d = [regex]::Replace($d, '(?m)^BOOL DarkEdif::DLL::DLL_EditProp\(',
+    'BOOL DarkEdifExt_EditButton(mv* mV, EDITDATA*& edPtr, unsigned int propId);' + "`r`n" + '$0')
+  $d = [regex]::Replace($d, 'return FALSE; // Not a prop set', 'return DarkEdifExt_EditButton(mV, edPtr, PropID); // Not a prop set')
+  if (([regex]::Matches($d, 'DarkEdifExt_EnumImages\(')).Count -ne 2) { throw "EnumElts hook did not apply" }
+  $d
+} "return DarkEdifExt_EditButton\(mV, edPtr, PropID\)"
 
 # DarkEdif aborts when Fusion asks for the platform collision mask (flags 4096); ignore the extra flag bits.
 Patch (Join-Path $Sdk "DarkEdif\Lib\Shared\Edif.General.cpp") {

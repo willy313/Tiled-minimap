@@ -11,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include "MarkerSlots.hpp"
 using namespace std::string_view_literals;
 
 #define _T(x) x
@@ -104,37 +105,14 @@ namespace DarkEdif {
 		}
 	};
 	// Values as text; a property that is not set has the default of DarkExt.json (read by the test, see newObject()).
-	// Property sets: one map of values per entry. While LoopPropSet() runs, the entry it is on is read first (real DarkEdif
-	// reads the entry the loop selected). Image List values are the image ID as text (0 = no image).
 	struct Properties {
-		using Values = std::map<std::string, std::string>;
 		std::map<std::string, std::string> values;
-		std::map<std::string, std::vector<Values>> sets;
-		mutable const Values* current = nullptr;
-		std::string GetPropertyStr(std::string_view n) const {
-			if (current) { const auto it = current->find(std::string(n)); if (it != current->end()) { return it->second; } }
-			const auto it = values.find(std::string(n)); return it == values.end() ? std::string() : it->second;
-		}
+		std::string GetPropertyStr(std::string_view n) const { const auto it = values.find(std::string(n)); return it == values.end() ? std::string() : it->second; }
 		// By JSON index (what the extension uses): the test sets `titles` to PropId::Titles
 		static inline const char* const* titles = nullptr;
 		std::string GetPropertyStr(int id) const { return GetPropertyStr(std::string_view(titles[id])); }
 		float GetPropertyNum(int id) const { return GetPropertyNum(std::string_view(titles[id])); }
 		bool IsPropChecked(int id) const { return IsPropChecked(std::string_view(titles[id])); }
-		std::uint16_t GetPropertyImageID(int id, std::uint16_t index) const { return GetPropertyImageID(std::string_view(titles[id]), index); }
-		std::uint16_t GetPropertyImageID(std::string_view n, std::uint16_t index) const { const std::string v = GetPropertyStr(n); return index == 0 && !v.empty() ? (std::uint16_t)std::stoi(v) : 0; }
-		struct PropSetRange {
-			const Properties* p; const std::vector<Values>* list;
-			struct It {
-				const Properties* p; const std::vector<Values>* list; std::size_t i;
-				bool operator!=(const It& o) const { if (i == o.i) { p->current = nullptr; } return i != o.i; }
-				void operator++() { ++i; }
-				int operator*() const { p->current = &(*list)[i]; return 0; }
-			};
-			It begin() const { return { p, list, 0 }; }
-			It end() const { return { p, list, list->size() }; }
-		};
-		// Real DarkEdif crashes on an unknown set name (a set always has at least one entry)
-		PropSetRange LoopPropSet(std::string_view setName) const { return { this, &sets.at(std::string(setName)) }; }
 		float GetPropertyNum(std::string_view n) const { const std::string v = GetPropertyStr(n); return v.empty() ? 0.0f : std::stof(v); }
 		bool IsPropChecked(std::string_view n) const { const std::string v = GetPropertyStr(n); return v == "1" || v == "true"; }
 	};
@@ -166,8 +144,8 @@ typedef RunObject* RunObjectMultiPlatPtr;
 inline RunHeader& mockRunHeader() { static RunHeader r; return r; }
 inline RunHeader* HeaderObject::get_AdRunHeader() { return &mockRunHeader(); }
 
-struct EDITDATA { DarkEdif::Size objSize; DarkEdif::Properties Props; };
-#define DarkEdif_IteratePropSet(props, ...) [[maybe_unused]] const auto _anonit_ : props.LoopPropSet(__VA_ARGS__)
+// As extension/Common.hpp: the Markers window's list sits between the size and the properties
+struct EDITDATA { DarkEdif::Size objSize; MarkerSlots markers; DarkEdif::Properties Props; };
 struct CreateObjectInfo {};
 
 namespace Edif {

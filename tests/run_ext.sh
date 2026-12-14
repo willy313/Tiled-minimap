@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 CXX=${CXX:-clang++}; CC=${CC:-clang}
 OUT=${TMPDIR:-/tmp}/minimap_ext_build; rm -rf "$OUT"; mkdir -p "$OUT/src"
 python3 tests/gen_data.py
-cp extension/{Extension.hpp,Extension.cpp,Actions.cpp,Conditions.cpp,Expressions.cpp,LinkIds.hpp} tests/mock/{Common.hpp,DarkEdif.hpp} "$OUT/src/"
+cp extension/{Extension.hpp,Extension.cpp,Actions.cpp,Conditions.cpp,Expressions.cpp,LinkIds.hpp,MarkerSlots.hpp} tests/mock/{Common.hpp,DarkEdif.hpp} "$OUT/src/"
 ln -s "$PWD/core" "$OUT/src/core"
 sed -i "s/#ifdef _WIN32/#if 1/" "$OUT/src/Extension.cpp" "$OUT/src/Extension.hpp"   # use the Windows constructor
 FLAGS="-std=c++17 -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-reorder-ctor -DFUSION_INTERNAL_ACCESS -I$OUT/src"

@@ -167,28 +167,25 @@ std::string Extension::FrameName()
 	return std::string();
 }
 
-// Each marker of the list is set up by the first object of the session that has it; later objects (in this frame or the
-// next ones) leave it as it is, so changes made by actions stay.
+// Each marker of the Markers window is set up by the first object of the session that has it; later objects (in this frame
+// or the next ones) leave it as it is, so changes made by actions stay.
 void Extension::ReadMarkerProperties(const EDITDATA* edPtr)
 {
-	const auto& props = edPtr->Props;
-	const auto str = [&](int id) { return DarkEdif::TStringToUTF8(props.GetPropertyStr(id)); };
-	static const char* const visibilities[] = { "Always", "When its map is discovered", "When its spot is discovered", "Always, kept at the edge", "Hidden" };
-	for (DarkEdif_IteratePropSet(props, "Markers"sv))
+	const MarkerSlots& list = edPtr->markers;
+	for (int i = 0; i < list.Count(); ++i)
 	{
-		const std::string name = str(PropId::MarkerName), key = minimap::lowerCase(name);
+		const MarkerSlot& slot = list.slots[i];
+		const std::string name = MarkerSlots::GetText(slot.name), key = minimap::lowerCase(name);
 		if (key.empty() || !session->knownMarkers.insert(key).second)
 			continue;
-		const std::uint16_t imageId = props.GetPropertyImageID(PropId::MarkerPicture, 0);
-		if (imageId != 0 && imageId != UINT16_MAX && !SetPicture(key, imageId, -1, -1))
-			SetError("Marker '" + name + "': could not load its picture (image " + std::to_string(imageId) + ").");
-		const std::string vis = str(PropId::MarkerVisibility);
-		for (int i = 0; i < 5; ++i)
-			if (vis == visibilities[i])
-				session->markers.visibility[key] = (minimap::MarkerVisibility)i;
-		const std::string by = str(PropId::ShowTiledObjects), value = str(PropId::TiledClassOrName);
-		if ((by == "By class" || by == "By name") && !value.empty())
-			session->markers.setRule(by == "By name" ? minimap::MarkerRule::Name : minimap::MarkerRule::Class, value, name);
+		// Image 0: no picture of its own, the map pin is drawn
+		if (slot.imageId != 0 && slot.imageId != UINT16_MAX && !SetPicture(key, slot.imageId, -1, -1))
+			SetError("Marker '" + name + "': could not load its picture (image " + std::to_string(slot.imageId) + ").");
+		if (slot.visibility <= 4)
+			session->markers.visibility[key] = (minimap::MarkerVisibility)slot.visibility;
+		const std::string value = MarkerSlots::GetText(slot.tiledValue);
+		if ((slot.showBy == MarkerSlots::ShowByClass || slot.showBy == MarkerSlots::ShowByName) && !value.empty())
+			session->markers.setRule(slot.showBy == MarkerSlots::ShowByName ? minimap::MarkerRule::Name : minimap::MarkerRule::Class, value, name);
 	}
 }
 
@@ -235,33 +232,6 @@ bool Extension::SetPicture(const std::string& marker, std::uint16_t imageId, int
 	return true;
 }
 
-// The map pin: the picture of markers that have none of their own, and the default of the Marker picture property.
-// 0xRRGGBB; magenta = transparent.
-static constexpr int PinSize = 16, PinHotX = 8, PinHotY = 15;   // hot spot on the tip
-static std::uint32_t PinPixel(int x, int y)
-{
-	static const char* const rows[PinSize] = {
-		".....aaaaaa.....",
-		"....aabbbbaa....",
-		"...aaaaaaaaaa...",
-		"...aaaaaaaaaa...",
-		"..aaaa....aaaa..",
-		"..aaa......aaa..",
-		"..aaa......aaa..",
-		"..aaac....caaa..",
-		"...aaac..caaa...",
-		"...aaaaccaaaa...",
-		"....aaaaaaaa....",
-		".....aaaaaa.....",
-		".....aaaaaa.....",
-		"......aaaa......",
-		"......aaaa......",
-		".......aa.......",
-	};
-	const char c = rows[y][x];
-	return c == 'a' ? 0xAE2929 : c == 'b' ? 0xCB3B3B : c == 'c' ? 0x881919 : 0xFF00FF;
-}
-
 // The picture of markers that have none of their own
 const Extension::Session::Picture& Extension::DefaultPicture()
 {
@@ -269,46 +239,66 @@ const Extension::Session::Picture& Extension::DefaultPicture()
 	if (pic.surf)
 		return pic;
 	// No alpha channel: transparent pixels get the surface's transparent colour (magenta), skipped by transparent blits
-	pic.surf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, PinSize, PinSize, false);
-	for (int y = 0; y < PinSize; ++y)
-		for (int x = 0; x < PinSize; ++x)
+	pic.surf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, MapPin::Size, MapPin::Size, false);
+	for (int y = 0; y < MapPin::Size; ++y)
+		for (int x = 0; x < MapPin::Size; ++x)
 		{
-			const std::uint32_t rgb = PinPixel(x, y);
+			const std::uint32_t rgb = MapPin::Pixel(x, y);
 			pic.surf->SetPixel(DarkEdif::Point(x, y), DarkEdif::ColorRGB(rgb >> 16, (rgb >> 8) & 255, rgb & 255), false);
 		}
-	pic.hotX = PinHotX;
-	pic.hotY = PinHotY;
+	pic.hotX = MapPin::HotX;
+	pic.hotY = MapPin::HotY;
 	return pic;
 }
 
-#if EditorBuild && defined(_WIN32)
-// Called by DarkEdif (patched by ci/assemble.ps1) when it fills a new Image List property, for a new object or a new entry
-// of the Markers list: puts the map pin in Fusion's image bank so the property shows it. Returns its image ID, 0 if it failed.
-std::uint16_t DarkEdifExt_DefaultImageListImage(const char* /*name*/)
+#if defined(_WIN32) && !defined(NOPROPS)
+// Called by DarkEdif's EnumElts (patched by ci/assemble.ps1) after its own Image List properties: gives Fusion the image IDs
+// of the Markers window, so the images are kept when the MFA is saved or the game is built, and renumbered when merged.
+int DarkEdifExt_EnumImages(EDITDATA* edPtr, ENUMELTPROC enumProc, LPARAM p1, LPARAM p2, std::vector<std::pair<std::uint16_t*, int>>& done)
 {
-	if (!Edif::SDK || !Edif::SDK->mV || !Edif::SDK->mV->mvIdAppli)
+	MarkerSlots& list = edPtr->markers;
+	for (int i = 0; i < list.Count(); ++i)
+	{
+		std::uint16_t& id = list.slots[i].imageId;
+		if (id == 0 || id == UINT16_MAX)
+			continue;
+		const int error = enumProc(&id, IMG_TAB, p1, p2);
+		if (error)
+			return error;
+		done.push_back(std::make_pair(&id, (int)IMG_TAB));   // undone by DarkEdif if a later one fails
+	}
+	return 0;
+}
+#endif
+
+#if EditorBuild && defined(_WIN32)
+// Puts the map pin in Fusion's image bank, as the picture of a new marker of the Markers window. Returns its image ID, 0 if
+// it failed.
+std::uint16_t DarkEdifExt_CreatePinImage(mv* mV)
+{
+	if (!mV || !mV->mvIdAppli)
 		return 0;
-	constexpr int stride = PinSize * 3;   // 24-bit rows; 48 bytes is already a multiple of 4
-	std::vector<std::uint8_t> dib(sizeof(BITMAPINFOHEADER) + stride * PinSize);
+	constexpr int stride = MapPin::Size * 3;   // 24-bit rows; 48 bytes is already a multiple of 4
+	std::vector<std::uint8_t> dib(sizeof(BITMAPINFOHEADER) + stride * MapPin::Size);
 	BITMAPINFOHEADER& h = *(BITMAPINFOHEADER*)dib.data();
 	h.biSize = sizeof(BITMAPINFOHEADER);
-	h.biWidth = PinSize;
-	h.biHeight = PinSize;   // bottom-up rows
+	h.biWidth = MapPin::Size;
+	h.biHeight = MapPin::Size;   // bottom-up rows
 	h.biPlanes = 1;
 	h.biBitCount = 24;
 	h.biCompression = BI_RGB;
-	h.biSizeImage = stride * PinSize;
-	for (int y = 0; y < PinSize; ++y)
-		for (int x = 0; x < PinSize; ++x)
+	h.biSizeImage = stride * MapPin::Size;
+	for (int y = 0; y < MapPin::Size; ++y)
+		for (int x = 0; x < MapPin::Size; ++x)
 		{
-			const std::uint32_t rgb = PinPixel(x, y);
-			std::uint8_t* p = dib.data() + sizeof(BITMAPINFOHEADER) + (PinSize - 1 - y) * stride + x * 3;
+			const std::uint32_t rgb = MapPin::Pixel(x, y);
+			std::uint8_t* p = dib.data() + sizeof(BITMAPINFOHEADER) + (MapPin::Size - 1 - y) * stride + x * 3;
 			p[0] = rgb & 255; p[1] = (rgb >> 8) & 255; p[2] = (rgb >> 16) & 255;   // BGR
 		}
 	Img img = {};
-	img.imgXSpot = PinHotX;
-	img.imgYSpot = PinHotY;
-	const DWORD id = DibToImageEx((Appli*)Edif::SDK->mV->mvIdAppli, &img, &h, RGB(255, 0, 255), 0);
+	img.imgXSpot = MapPin::HotX;
+	img.imgYSpot = MapPin::HotY;
+	const DWORD id = DibToImageEx((Appli*)mV->mvIdAppli, &img, &h, RGB(255, 0, 255), 0);
 	return id > 0 && id < 0xFFFF ? (std::uint16_t)id : 0;
 }
 #endif

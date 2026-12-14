@@ -22,7 +22,7 @@ The map is drawn straight into the frame (manual display). Direct3D 9 or 11 disp
    with one map per frame), *Whole world* (one frame holds every map at its `.world` position) or *Set by action*.
 4. At the start of each frame: *Markers > Set player object* with your player's Active object and a marker name such as `player`.
    Its position reveals the map every frame.
-5. Give markers a picture in the **Markers** list of its properties (see below), or with *Markers > Set marker image* and an
+5. Set up markers in the **Markers window** (double-click the object, see below), or with *Markers > Set marker image* and an
    Active object (its current image and hot spot are copied).
 
 The world and everything discovered stay between frames as long as the frames use the same world file (or leave **World file**
@@ -42,20 +42,29 @@ blank). A new game starts with *Reveal > Reset discovered map*.
 
 ## Markers
 
-The **Markers** group, at the bottom of the Properties panel, sets markers up without events. *Add marker* adds an entry; pick
-an entry in **Marker list** and edit it in the **Selected marker** folder below:
+The **Markers window** sets markers up without events. Open it by double-clicking the object in the frame editor, or with
+**Edit markers...** in the Markers group of the Properties panel. The list on the left holds up to 64 markers (*Add*,
+*Duplicate*, *Delete*, and the arrows to reorder); the right side edits the selected one. Every field has an **i** button whose
+tip explains it, and a sentence under the fields says what the marker will do.
 
-| Property | Meaning |
+| Field | Meaning |
 | --- | --- |
-| Marker name | The name used in the event editor (matched ignoring letter case) |
-| Marker picture | The picture, drawn unscaled with its hot spot on the marker's position. Empty: a map pin |
-| Marker visibility | Always, when its map is discovered, when its spot is discovered (the default), always and kept at the edge of the minimap, or hidden |
-| Show Tiled objects | *By class* or *By name*: Tiled objects with the class or name below show this marker, in every map |
-| Tiled class or name | The class or object name to match |
+| Name | The name used in the event editor (matched ignoring letter case, so every marker needs its own) |
+| Picture | Drawn unscaled with its hot spot (the blue cross) on the marker's position. *Edit picture...* opens Fusion's picture editor; *Use the map pin* goes back to the default red pin |
+| Visibility | Always, when its map is discovered, when its spot is discovered (the default), always and kept at the edge of the minimap, or hidden |
+| Match | *By Tiled class* or *By Tiled object name*: Tiled objects with the class or name below show this marker, in every map |
+| Class / Object name | The class or object name to match (letter case ignored) |
+
+OK refuses a list with a blank or repeated name, a match without text, or two markers matching the same class or name; the
+problem is shown in red at the bottom of the window. The list is saved with the object (in the MFA and the built game), and
+its pictures are kept in the application's image bank.
 
 Each marker is set up by the first object created with it; minimap objects in later frames do not change a marker that is already
 known, so changes made by actions stay. The actions (*Set marker image*, *Set marker visibility*, *Show Tiled objects as marker*)
 change markers while the game runs, including ones that are not in the list.
+
+Objects saved before the Markers window existed (when the markers were a list in the Properties panel) open with an empty list:
+add their markers again in the window.
 
 ## Your Tiled project
 
@@ -132,7 +141,7 @@ small DarkEdif mock (`tests/mock/`), checks every C++ signature against `DarkExt
 | `core/save_state` | Save / load as one line of text |
 | `core/render` | Map shapes cached as merged rectangles; colours; view (pan, zoom) |
 | `core/markers` | Markers of Tiled objects, Fusion objects and the player: what is visible, and where |
-| `extension/` | DarkEdif glue: actions, conditions, expressions, drawing |
+| `extension/` | DarkEdif glue: actions, conditions, expressions, drawing; `MarkersDialog.cpp` is the Markers window, `MarkerSlots.hpp` its list |
 
 ## Menu editor
 

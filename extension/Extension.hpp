@@ -157,6 +157,7 @@ public:
 	bool MapOrigin(double& x, double& y);        // world position of the current map's corner; false if there is no current map
 	bool ToWorld(double x, double y, double& wx, double& wy);   // game position -> world
 	int MapParam(const TCHAR* name, const char* what);         // map index (blank = the current map), or -1 (and an error)
+	int FindMap(const TCHAR* name);                           // the same without an error, for conditions and expressions
 	bool CheckObject(int map, int id, const char* what);       // the map has that Tiled object (else an error)
 	void TiledNamesChanged();
 	void SetObjectSolid(int id, const TCHAR* map, bool solid, const char* what);
@@ -170,94 +171,89 @@ public:
 	// ======================================
 	// Actions
 	// ======================================
-	void LoadWorld(const TCHAR* path);
+	void LoadWorldFile(const TCHAR* path);
 	void SetCurrentMap(const TCHAR* name);
-	void SetMarkerImage(const TCHAR* name, RunObject* object);
-	void SetMarkerVisibility(const TCHAR* name, int visibility);
-	void ShowTiledObjects(const TCHAR* matchBy, const TCHAR* value, const TCHAR* marker);
-	void SetTiledObjectMarker(int id, const TCHAR* marker, const TCHAR* map);
+	void AddMarkerOnTiledObjects(const TCHAR* matchBy, const TCHAR* value, const TCHAR* marker);
+	void ChangeTiledObjectMarker(int id, const TCHAR* marker, const TCHAR* map);
 	void SetPlayerObject(RunObject* object, const TCHAR* marker);
-	void ShowMarkerAtObject(const TCHAR* marker, RunObject* object);
-	void RemoveMarkerAtObject(RunObject* object);
+	void AddMarkerOnFusionObject(const TCHAR* marker, RunObject* object);
+	void RemoveMarkerFromFusionObject(RunObject* object);
 	void RevealMap(const TCHAR* map);
 	void RevealSection(const TCHAR* section);
-	void RevealAll();
+	void RevealWholeWorld();
 	void ResetExploration();
 	void SetRevealMode(const TCHAR* mode);
-	void SetShowWalls(int show);
-	void SetBlockSize(int tiles);
-	void SetColors(int fill, int outline);
+	void SetColoursEverywhere(int fill, int outline);
 	void SetOutlineWidth(int width);
-	void SetKnownOpacity(int opacity);
+	void SetUnexploredOpacity(int opacity);
 	void SetMinimapBackground(int color, int opacity);
-	void SetCollisionLayers(const TCHAR* names);
-	void SetSolidObjectProperty(const TCHAR* name);
-	void SetTiledObjectSolid(int id, const TCHAR* map);
-	void SetSectionProperty(const TCHAR* name);
-	void SetFillColourProperty(const TCHAR* name);
-	void SetOutlineColourProperty(const TCHAR* name);
+	void AssignTiledLayersAsSolid(const TCHAR* names);
+	void AssignTiledObjectsAsSolid(const TCHAR* name);
+	void MakeTiledObjectSolid(int id, const TCHAR* map);
+	void AssignSectionProperty(const TCHAR* name);
+	void AssignFillColourProperty(const TCHAR* name);
+	void AssignOutlineColourProperty(const TCHAR* name);
 	void SetZoom(float zoom);
 	void ZoomBy(float factor);
 	void PanBy(int dx, int dy);
-	void CenterOn(int x, int y);
-	void FollowPlayer();
-	void FitWorld();
+	void CentreViewOn(int x, int y);
+	void KeepViewCentredOnPlayer();
+	void FitWholeWorldInView();
 	void SetMinimapSize(int w, int h);
 	void SaveExploration(const TCHAR* path);
 	void LoadExploration(const TCHAR* path);
-	void LoadExplorationText(const TCHAR* text);
-	void SetRoomBackground(const TCHAR* layers);
+	void LoadExplorationFromText(const TCHAR* text);
+	void ShowTiledLayersAsRoomBackground(const TCHAR* layers);
 	void SetOpacity(int fill, int outline);
 	void SetMinimapDetail(const TCHAR* detail);
 	void SetViewLimits(float minimum, float maximum, const TCHAR* keepInside);
 	void MakeMarkerInvisible(const TCHAR* name);
 	void MakeMarkerReappear(const TCHAR* name);
-	void SetSectionColors(const TCHAR* section, int fill, int outline);
-	void SetMapColors(const TCHAR* map, int fill, int outline);
+	void SetSectionColours(const TCHAR* section, int fill, int outline);
+	void SetMapColours(const TCHAR* map, int fill, int outline);
 	void MakeTiledObjectOpen(int id, const TCHAR* map);
 	void ShowFillColourOnly();
-	void StopFollowingPlayer();
+	void StopCentringViewOnPlayer();
 
 	// ======================================
 	// Conditions
 	// ======================================
 	bool OnError();
-	bool IsMapVisited(const TCHAR* map);
-	bool IsSectionRevealed(const TCHAR* section);
-	bool IsDiscoveredAt(int x, int y);
+	bool IsMapDiscovered(const TCHAR* map);
+	bool AreAllMapsInSectionDiscovered(const TCHAR* section);
+	bool IsPositionDiscovered(int x, int y);
 	bool OnMapEntered();
 	bool OnMapDiscovered();
 	bool ObjectOverlapsMarker(int oiList, const TCHAR* marker);   // conditions get the object as an OI list index
 	bool OnSectionDiscovered();
 	bool OnSectionEntered();
 	bool IsSectionDiscovered(const TCHAR* section);
-	bool IsWorldDiscovered();
+	bool AreAllMapsInWorldDiscovered();
 	std::string SectionParam(const TCHAR* section);   // blank = the current map's section
 
 	// ======================================
 	// Expressions
 	// ======================================
 	const TCHAR* CurrentMap();
-	float ExploredPercent();
-	float Zoom();
-	const TCHAR* ExplorationText();
-	int TiledObjectAt(int x, int y);
-	const TCHAR* TiledObjectMarker(int id, const TCHAR* map);
-	int MinimapXOf(int x);
-	int MinimapYOf(int y);
-	int MapXAt(int x);
-	int MapYAt(int y);
-	const TCHAR* MapAt(int x, int y);
-	const TCHAR* Error();
-	const TCHAR* DebugInfo();
-	const TCHAR* MarkerOnMinimapAt(int x, int y);
-	int TiledObjectOnMinimapAt(int x, int y);
-	int TiledObjectX(int id, const TCHAR* map);
-	int TiledObjectY(int id, const TCHAR* map);
+	float TotalExploredPercent();
+	float CurrentZoom();
+	const TCHAR* ExploredAreaAsText();
+	int TiledObjectIDAtMapPos(int x, int y);
+	const TCHAR* MarkerNameFromTiledObjectID(int id, const TCHAR* map);
+	int MinimapXPosFromMap(int x);
+	int MinimapYPosFromMap(int y);
+	int MapXPosFromMinimap(int x);
+	int MapYPosFromMinimap(int y);
+	const TCHAR* MapNameFromMinimapPos(int x, int y);
+	const TCHAR* LastError();
+	const TCHAR* MarkerNameAtMinimapPos(int x, int y);
+	int TiledObjectIDAtMinimapPos(int x, int y);
+	int TiledObjectXPos(int id, const TCHAR* map);
+	int TiledObjectYPos(int id, const TCHAR* map);
 	const TCHAR* CurrentWorld();
 	float MapExploredPercent(const TCHAR* map);
 	float SectionExploredPercent(const TCHAR* section);
-	const TCHAR* SectionAt(int x, int y);
+	const TCHAR* SectionNameFromMinimapPos(int x, int y);
 	const TCHAR* LastDiscoveredMap();
 	const TCHAR* LastDiscoveredSection();
 	const TCHAR* CurrentSection();

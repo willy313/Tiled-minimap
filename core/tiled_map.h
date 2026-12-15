@@ -1,5 +1,5 @@
 // Reads the parts of a Tiled map that the minimap needs: map size, custom properties, tile layers, objects, and where the
-// tilesets' and image layers' images are (for the "Tiled layers" map background). Animations are ignored. Plain C++17, no Fusion dependencies.
+// tilesets' and image layers' images are (for the room background (Tiled layers)). Animations are ignored. Plain C++17, no Fusion dependencies.
 #pragma once
 #include <cstdint>
 #include <map>

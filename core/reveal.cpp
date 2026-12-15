@@ -15,9 +15,9 @@ int revealBySight(World& world, double wx, double wy, const WorldRect& view) {
 	const int start = world.tileAt(wx, wy, startTx, startTy);
 	if (start < 0 || view.w <= 0 || view.h <= 0) { return 0; }
 
-	// Work on a tile grid lined up with the player's room. Each grid tile is looked up in whichever room contains its centre,
-	// so the fill crosses into neighbouring rooms.
-	const Room& home = world.rooms[start];
+	// Work on a tile grid lined up with the player's map. Each grid tile is looked up in whichever map contains its centre,
+	// so the fill crosses into neighbouring maps.
+	const Map& home = world.maps[start];
 	const double tw = home.tileW, th = home.tileH, ox = home.x, oy = home.y;
 	const int gx0 = (int)std::floor((view.x - ox) / tw), gy0 = (int)std::floor((view.y - oy) / th);
 	const int gx1 = (int)std::ceil((view.x + view.w - ox) / tw), gy1 = (int)std::ceil((view.y + view.h - oy) / th);   // exclusive
@@ -25,17 +25,17 @@ int revealBySight(World& world, double wx, double wy, const WorldRect& view) {
 	const int sx = (int)std::floor((wx - ox) / tw), sy = (int)std::floor((wy - oy) / th);
 	if (gw <= 0 || gh <= 0 || sx < gx0 || sy < gy0 || sx >= gx1 || sy >= gy1) { return 0; }   // player outside the visible area
 
-	struct Tile { int room = -1, tx = 0, ty = 0; };
+	struct Tile { int map = -1, tx = 0, ty = 0; };
 	const auto lookup = [&](int gx, int gy) {
 		Tile t;
-		t.room = world.tileAt(ox + (gx + 0.5) * tw, oy + (gy + 0.5) * th, t.tx, t.ty);
+		t.map = world.tileAt(ox + (gx + 0.5) * tw, oy + (gy + 0.5) * th, t.tx, t.ty);
 		return t;
 	};
 
 	int changed = 0;
 	std::set<int> touched;
 	const auto mark = [&](const Tile& t) {
-		if (world.states[t.room].raise(world.rooms[t.room], t.tx, t.ty, Visited)) { ++changed; touched.insert(t.room); }
+		if (world.states[t.map].raise(world.maps[t.map], t.tx, t.ty, Visited)) { ++changed; touched.insert(t.map); }
 	};
 
 	std::vector<uint8_t> queued((size_t)gw * gh, 0);
@@ -46,15 +46,15 @@ int revealBySight(World& world, double wx, double wy, const WorldRect& view) {
 		const auto [gx, gy] = queue.front();
 		queue.pop_front();
 		const Tile here = lookup(gx, gy);
-		if (here.room < 0) { continue; }
+		if (here.map < 0) { continue; }
 		mark(here);
 		for (int dy = -1; dy <= 1; ++dy) {
 			for (int dx = -1; dx <= 1; ++dx) {
 				const int nx = gx + dx, ny = gy + dy;
 				if ((dx == 0 && dy == 0) || nx < gx0 || ny < gy0 || nx >= gx1 || ny >= gy1) { continue; }
 				const Tile n = lookup(nx, ny);
-				if (n.room < 0) { continue; }
-				if (world.blocksSight(n.room, n.tx, n.ty)) { mark(n); continue; }   // walls bordering what we see are seen too
+				if (n.map < 0) { continue; }
+				if (world.blocksSight(n.map, n.tx, n.ty)) { mark(n); continue; }   // walls bordering what we see are seen too
 				if (dx != 0 && dy != 0) { continue; }   // only spread straight, so sight cannot slip between two diagonal walls
 				uint8_t& q = queued[(size_t)(ny - gy0) * gw + (nx - gx0)];
 				if (!q) { q = 1; queue.emplace_back(nx, ny); }
@@ -73,8 +73,8 @@ static bool sameRect(const WorldRect& a, const WorldRect& b) { return a.x == b.x
 int revealArea(World& world, const WorldRect& view) {
 	if (view.w <= 0 || view.h <= 0) { return 0; }
 	int changed = 0;
-	for (size_t i = 0; i < world.rooms.size(); ++i) {
-		const Room& r = world.rooms[i];
+	for (size_t i = 0; i < world.maps.size(); ++i) {
+		const Map& r = world.maps[i];
 		if (r.x >= view.x + view.w || r.y >= view.y + view.h || r.x + r.width <= view.x || r.y + r.height <= view.y) { continue; }
 		if (!world.ensureLoaded((int)i)) { continue; }
 		// Tiles whose centre is inside the area
@@ -82,42 +82,42 @@ int revealArea(World& world, const WorldRect& view) {
 		const int ty0 = std::max(0, (int)std::ceil((view.y - r.y) / r.tileH - 0.5));
 		const int tx1 = std::min(r.cols, (int)std::ceil((view.x + view.w - r.x) / r.tileW - 0.5));   // exclusive
 		const int ty1 = std::min(r.rows, (int)std::ceil((view.y + view.h - r.y) / r.tileH - 0.5));
-		int roomChanged = 0;
+		int mapChanged = 0;
 		for (int ty = ty0; ty < ty1; ++ty) {
-			for (int tx = tx0; tx < tx1; ++tx) { roomChanged += world.states[i].raise(r, tx, ty, Visited) ? 1 : 0; }
+			for (int tx = tx0; tx < tx1; ++tx) { mapChanged += world.states[i].raise(r, tx, ty, Visited) ? 1 : 0; }
 		}
-		if (roomChanged) { world.touch((int)i); changed += roomChanged; }
+		if (mapChanged) { world.touch((int)i); changed += mapChanged; }
 	}
 	return changed;
 }
 
 void Explorer::update(World& world, double wx, double wy, const WorldRect& view) {
 	int tx = 0, ty = 0;
-	const int room = world.tileAt(wx, wy, tx, ty);
-	if (room < 0) { return; }   // the player is outside every room
-	const bool moved = room != lastRoom_ || tx != lastTx_ || ty != lastTy_;
+	const int map = world.tileAt(wx, wy, tx, ty);
+	if (map < 0) { return; }   // the player is outside every map
+	const bool moved = map != lastRoom_ || tx != lastTx_ || ty != lastTy_;
 	const bool viewChanged = !sameRect(view, lastView_);
 	if (!moved && !viewChanged && !dirty_) { return; }
 
-	RoomState& st = world.states[room];
-	if (!st.entered) { st.entered = true; world.touch(room); }
+	MapState& st = world.states[map];
+	if (!st.entered) { st.entered = true; world.touch(map); }
 	if (mode == RevealMode::AsVisited) {
 		revealArea(world, view);
 	} else if (mode == RevealMode::Sight) {
 		revealBySight(world, wx, wy, view);
 	}
-	lastRoom_ = room; lastTx_ = tx; lastTy_ = ty;
+	lastRoom_ = map; lastTx_ = tx; lastTy_ = ty;
 	lastView_ = view;
 	dirty_ = false;
 }
 
-void Explorer::updateWithoutPlayer(World& world, const WorldRect& view, int room) {
+void Explorer::updateWithoutPlayer(World& world, const WorldRect& view, int map) {
 	if (mode != RevealMode::AsVisited) { return; }
 	if (lastRoom_ == kNoPlayer && sameRect(view, lastView_) && !dirty_) { return; }
 	revealArea(world, view);
 	int tx = 0, ty = 0;
-	if (room < 0) { room = world.tileAt(view.x + view.w / 2, view.y + view.h / 2, tx, ty); }
-	if (room >= 0 && room < (int)world.rooms.size() && !world.states[room].entered) { world.states[room].entered = true; world.touch(room); }
+	if (map < 0) { map = world.tileAt(view.x + view.w / 2, view.y + view.h / 2, tx, ty); }
+	if (map >= 0 && map < (int)world.maps.size() && !world.states[map].entered) { world.states[map].entered = true; world.touch(map); }
 	lastRoom_ = kNoPlayer;   // a player set later counts as moved
 	lastView_ = view;
 	dirty_ = false;
@@ -126,29 +126,29 @@ void Explorer::updateWithoutPlayer(World& world, const WorldRect& view, int room
 // ------------------------------------------------------------------------------------------------
 // Reveal actions and queries
 // ------------------------------------------------------------------------------------------------
-void revealRoom(World& world, int room) {
-	if (!world.ensureLoaded(room)) { return; }
-	RoomState& st = world.states[room];
+void revealMap(World& world, int map) {
+	if (!world.ensureLoaded(map)) { return; }
+	MapState& st = world.states[map];
 	st.revealed = true;
 	for (uint8_t& t : st.tiles) { t = std::max<uint8_t>(t, Known); }
 	st.discovered = true;
-	world.touch(room);
+	world.touch(map);
 }
 
 void revealSection(World& world, const std::string& section) {
 	world.ensureAllLoaded();
-	for (size_t i = 0; i < world.rooms.size(); ++i) {
-		if (world.rooms[i].loaded && lowerCase(world.rooms[i].section) == lowerCase(section)) { revealRoom(world, (int)i); }
+	for (size_t i = 0; i < world.maps.size(); ++i) {
+		if (world.maps[i].loaded && lowerCase(world.maps[i].section) == lowerCase(section)) { revealMap(world, (int)i); }
 	}
 }
 
 void revealAll(World& world) {
-	for (size_t i = 0; i < world.rooms.size(); ++i) { revealRoom(world, (int)i); }
+	for (size_t i = 0; i < world.maps.size(); ++i) { revealMap(world, (int)i); }
 }
 
 void resetReveal(World& world) {
-	for (size_t i = 0; i < world.rooms.size(); ++i) {
-		RoomState& st = world.states[i];
+	for (size_t i = 0; i < world.maps.size(); ++i) {
+		MapState& st = world.states[i];
 		std::fill(st.tiles.begin(), st.tiles.end(), (uint8_t)Hidden);
 		st.entered = st.revealed = st.discovered = false;
 		st.solidOverrides.clear();
@@ -161,8 +161,8 @@ void resetReveal(World& world) {
 bool isSectionRevealed(World& world, const std::string& section) {
 	world.ensureAllLoaded();
 	bool any = false;
-	for (size_t i = 0; i < world.rooms.size(); ++i) {
-		if (!world.rooms[i].loaded || lowerCase(world.rooms[i].section) != lowerCase(section)) { continue; }
+	for (size_t i = 0; i < world.maps.size(); ++i) {
+		if (!world.maps[i].loaded || lowerCase(world.maps[i].section) != lowerCase(section)) { continue; }
 		any = true;
 		if (!world.states[i].discovered) { return false; }
 	}
@@ -171,8 +171,8 @@ bool isSectionRevealed(World& world, const std::string& section) {
 
 bool isSectionDiscovered(World& world, const std::string& section) {
 	world.ensureAllLoaded();
-	for (size_t i = 0; i < world.rooms.size(); ++i) {
-		if (world.rooms[i].loaded && world.states[i].discovered && lowerCase(world.rooms[i].section) == lowerCase(section)) { return true; }
+	for (size_t i = 0; i < world.maps.size(); ++i) {
+		if (world.maps[i].loaded && world.states[i].discovered && lowerCase(world.maps[i].section) == lowerCase(section)) { return true; }
 	}
 	return false;
 }
@@ -180,8 +180,8 @@ bool isSectionDiscovered(World& world, const std::string& section) {
 bool isWorldDiscovered(World& world) {
 	world.ensureAllLoaded();
 	bool any = false;
-	for (size_t i = 0; i < world.rooms.size(); ++i) {
-		if (!world.rooms[i].loaded) { continue; }
+	for (size_t i = 0; i < world.maps.size(); ++i) {
+		if (!world.maps[i].loaded) { continue; }
 		any = true;
 		if (!world.states[i].discovered) { return false; }
 	}
@@ -191,11 +191,11 @@ bool isWorldDiscovered(World& world) {
 bool isRevealedAt(World& world, double wx, double wy) {
 	int tx, ty;
 	const int r = world.tileAt(wx, wy, tx, ty);
-	return r >= 0 && world.states[r].at(world.rooms[r], tx, ty) >= Known;
+	return r >= 0 && world.states[r].at(world.maps[r], tx, ty) >= Known;
 }
 
 static void addExplored(const World& world, size_t i, long long& visited, long long& total) {
-	const Room& r = world.rooms[i];
+	const Map& r = world.maps[i];
 	if (!r.loaded) { return; }
 	for (size_t t = 0; t < r.solid.size(); ++t) {
 		if (r.solid[t]) { continue; }
@@ -207,30 +207,30 @@ static void addExplored(const World& world, size_t i, long long& visited, long l
 void countExplored(World& world, long long& visited, long long& total) {
 	world.ensureAllLoaded();
 	visited = total = 0;
-	for (size_t i = 0; i < world.rooms.size(); ++i) { addExplored(world, i, visited, total); }
+	for (size_t i = 0; i < world.maps.size(); ++i) { addExplored(world, i, visited, total); }
 }
 
-void countExplored(World& world, int room, long long& visited, long long& total) {
+void countExplored(World& world, int map, long long& visited, long long& total) {
 	visited = total = 0;
-	if (room >= 0 && room < (int)world.rooms.size() && world.ensureLoaded(room)) { addExplored(world, (size_t)room, visited, total); }
+	if (map >= 0 && map < (int)world.maps.size() && world.ensureLoaded(map)) { addExplored(world, (size_t)map, visited, total); }
 }
 
 void countSectionExplored(World& world, const std::string& section, long long& visited, long long& total) {
 	world.ensureAllLoaded();
 	visited = total = 0;
 	const std::string s = lowerCase(section);
-	for (size_t i = 0; i < world.rooms.size(); ++i) {
-		if (world.rooms[i].loaded && lowerCase(world.rooms[i].section) == s) { addExplored(world, i, visited, total); }
+	for (size_t i = 0; i < world.maps.size(); ++i) {
+		if (world.maps[i].loaded && lowerCase(world.maps[i].section) == s) { addExplored(world, i, visited, total); }
 	}
 }
 
 bool ExploredBounds::get(const World& world, double& x, double& y, double& w, double& h) {
-	cache_.resize(world.rooms.size());
+	cache_.resize(world.maps.size());
 	bool any = false;
 	double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-	for (size_t i = 0; i < world.rooms.size(); ++i) {
-		const Room& r = world.rooms[i];
-		const RoomState& st = world.states[i];
+	for (size_t i = 0; i < world.maps.size(); ++i) {
+		const Map& r = world.maps[i];
+		const MapState& st = world.states[i];
 		Box& b = cache_[i];
 		if (b.version != st.version) {
 			b.version = st.version;

@@ -23,88 +23,83 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 {
 	(void)cobPtr;
 	// BEGIN LINKS (generated)
-	LinkAction(0, LoadWorld);
+	LinkAction(0, LoadWorldFile);
 	LinkAction(1, SetCurrentMap);
-	LinkAction(2, SetMarkerImage);
-	LinkAction(3, SetMarkerVisibility);
-	LinkAction(4, ShowTiledObjects);
-	LinkAction(5, SetTiledObjectMarker);
+	LinkAction(2, MakeMarkerInvisible);
+	LinkAction(3, MakeMarkerReappear);
+	LinkAction(4, AddMarkerOnTiledObjects);
+	LinkAction(5, ChangeTiledObjectMarker);
 	LinkAction(6, SetPlayerObject);
-	LinkAction(7, ShowMarkerAtObject);
-	LinkAction(8, RemoveMarkerAtObject);
+	LinkAction(7, AddMarkerOnFusionObject);
+	LinkAction(8, RemoveMarkerFromFusionObject);
 	LinkAction(9, RevealMap);
 	LinkAction(10, RevealSection);
-	LinkAction(11, RevealAll);
+	LinkAction(11, RevealWholeWorld);
 	LinkAction(12, ResetExploration);
 	LinkAction(13, SetRevealMode);
-	LinkAction(14, SetShowWalls);
-	LinkAction(15, SetBlockSize);
-	LinkAction(16, SetColors);
-	LinkAction(17, SetOutlineWidth);
-	LinkAction(18, SetKnownOpacity);
-	LinkAction(19, SetMinimapBackground);
-	LinkAction(20, SetCollisionLayers);
-	LinkAction(21, SetSolidObjectProperty);
-	LinkAction(22, SetTiledObjectSolid);
-	LinkAction(23, SetSectionProperty);
-	LinkAction(24, SetFillColourProperty);
-	LinkAction(25, SetOutlineColourProperty);
-	LinkAction(26, SetZoom);
-	LinkAction(27, ZoomBy);
-	LinkAction(28, PanBy);
-	LinkAction(29, CenterOn);
-	LinkAction(30, FollowPlayer);
-	LinkAction(31, FitWorld);
-	LinkAction(32, SetMinimapSize);
-	LinkAction(33, SaveExploration);
-	LinkAction(34, LoadExploration);
-	LinkAction(35, LoadExplorationText);
-	LinkAction(36, SetRoomBackground);
-	LinkAction(37, SetOpacity);
-	LinkAction(38, SetMinimapDetail);
-	LinkAction(39, SetViewLimits);
-	LinkAction(40, MakeMarkerInvisible);
-	LinkAction(41, MakeMarkerReappear);
-	LinkAction(42, SetSectionColors);
-	LinkAction(43, SetMapColors);
-	LinkAction(44, MakeTiledObjectOpen);
-	LinkAction(45, ShowFillColourOnly);
-	LinkAction(46, StopFollowingPlayer);
-	LinkCondition(0, OnError);
-	LinkCondition(1, IsMapVisited);
-	LinkCondition(2, IsSectionRevealed);
-	LinkCondition(3, IsDiscoveredAt);
+	LinkAction(14, SetMinimapDetail);
+	LinkAction(15, ShowTiledLayersAsRoomBackground);
+	LinkAction(16, ShowFillColourOnly);
+	LinkAction(17, SetColoursEverywhere);
+	LinkAction(18, SetSectionColours);
+	LinkAction(19, SetMapColours);
+	LinkAction(20, SetOpacity);
+	LinkAction(21, SetOutlineWidth);
+	LinkAction(22, SetUnexploredOpacity);
+	LinkAction(23, SetMinimapBackground);
+	LinkAction(24, AssignTiledLayersAsSolid);
+	LinkAction(25, AssignTiledObjectsAsSolid);
+	LinkAction(26, MakeTiledObjectSolid);
+	LinkAction(27, MakeTiledObjectOpen);
+	LinkAction(28, AssignSectionProperty);
+	LinkAction(29, AssignFillColourProperty);
+	LinkAction(30, AssignOutlineColourProperty);
+	LinkAction(31, SetZoom);
+	LinkAction(32, ZoomBy);
+	LinkAction(33, PanBy);
+	LinkAction(34, CentreViewOn);
+	LinkAction(35, KeepViewCentredOnPlayer);
+	LinkAction(36, StopCentringViewOnPlayer);
+	LinkAction(37, FitWholeWorldInView);
+	LinkAction(38, SetViewLimits);
+	LinkAction(39, SetMinimapSize);
+	LinkAction(40, SaveExploration);
+	LinkAction(41, LoadExploration);
+	LinkAction(42, LoadExplorationFromText);
+	LinkCondition(0, ObjectOverlapsMarker);
+	LinkCondition(1, OnSectionDiscovered);
+	LinkCondition(2, OnMapDiscovered);
+	LinkCondition(3, OnSectionEntered);
 	LinkCondition(4, OnMapEntered);
-	LinkCondition(5, OnMapDiscovered);
-	LinkCondition(6, ObjectOverlapsMarker);
-	LinkCondition(7, OnSectionDiscovered);
-	LinkCondition(8, OnSectionEntered);
-	LinkCondition(9, IsSectionDiscovered);
-	LinkCondition(10, IsWorldDiscovered);
-	LinkExpression(0, CurrentMap);
-	LinkExpression(1, ExploredPercent);
-	LinkExpression(2, Zoom);
-	LinkExpression(3, ExplorationText);
-	LinkExpression(4, TiledObjectAt);
-	LinkExpression(5, TiledObjectMarker);
-	LinkExpression(6, MinimapXOf);
-	LinkExpression(7, MinimapYOf);
-	LinkExpression(8, MapXAt);
-	LinkExpression(9, MapYAt);
-	LinkExpression(10, MapAt);
-	LinkExpression(11, Error);
-	LinkExpression(12, DebugInfo);
-	LinkExpression(13, MarkerOnMinimapAt);
-	LinkExpression(14, TiledObjectOnMinimapAt);
-	LinkExpression(15, TiledObjectX);
-	LinkExpression(16, TiledObjectY);
-	LinkExpression(17, CurrentWorld);
-	LinkExpression(18, MapExploredPercent);
-	LinkExpression(19, SectionExploredPercent);
-	LinkExpression(20, SectionAt);
-	LinkExpression(21, LastDiscoveredMap);
-	LinkExpression(22, LastDiscoveredSection);
-	LinkExpression(23, CurrentSection);
+	LinkCondition(5, IsSectionDiscovered);
+	LinkCondition(6, IsMapDiscovered);
+	LinkCondition(7, AreAllMapsInWorldDiscovered);
+	LinkCondition(8, AreAllMapsInSectionDiscovered);
+	LinkCondition(9, IsPositionDiscovered);
+	LinkCondition(10, OnError);
+	LinkExpression(0, CurrentWorld);
+	LinkExpression(1, CurrentMap);
+	LinkExpression(2, CurrentSection);
+	LinkExpression(3, TiledObjectIDAtMapPos);
+	LinkExpression(4, MarkerNameFromTiledObjectID);
+	LinkExpression(5, TiledObjectXPos);
+	LinkExpression(6, TiledObjectYPos);
+	LinkExpression(7, MarkerNameAtMinimapPos);
+	LinkExpression(8, TiledObjectIDAtMinimapPos);
+	LinkExpression(9, TotalExploredPercent);
+	LinkExpression(10, SectionExploredPercent);
+	LinkExpression(11, MapExploredPercent);
+	LinkExpression(12, LastDiscoveredSection);
+	LinkExpression(13, LastDiscoveredMap);
+	LinkExpression(14, CurrentZoom);
+	LinkExpression(15, MinimapXPosFromMap);
+	LinkExpression(16, MinimapYPosFromMap);
+	LinkExpression(17, MapXPosFromMinimap);
+	LinkExpression(18, MapYPosFromMinimap);
+	LinkExpression(19, SectionNameFromMinimapPos);
+	LinkExpression(20, MapNameFromMinimapPos);
+	LinkExpression(21, ExploredAreaAsText);
+	LinkExpression(22, LastError);
 	// END LINKS
 
 	const auto& props = edPtr->Props;
@@ -156,7 +151,7 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	ReadMarkerProperties(edPtr);
 	const std::string path = str(PropId::WorldFile);
 	if (!path.empty())
-		LoadWorld(DarkEdif::UTF8ToTString(path).c_str());
+		LoadWorldFile(DarkEdif::UTF8ToTString(path).c_str());
 	else if (world().isLoaded())
 		AttachWorld(true);
 	SyncDiscovered();   // maps discovered in earlier frames do not fire "On map discovered" again
@@ -169,8 +164,6 @@ Extension::~Extension()
 ///
 /// HELPERS
 ///
-
-extern const char* const kBuildId = "@BUILD_ID@";   // replaced by ci/assemble.ps1
 
 void Extension::SetError(const std::string& utf8)
 {
@@ -391,8 +384,8 @@ void Extension::AttachWorld(bool fit)
 	else if (mapMode == MapMode::FrameName)
 	{
 		const std::string frame = FrameName();
-		currentMap = world().findRoom(frame);
-		currentMapName = currentMap >= 0 ? world().rooms[currentMap].name : std::string();
+		currentMap = world().findMap(frame);
+		currentMapName = currentMap >= 0 ? world().maps[currentMap].name : std::string();
 		if (currentMap < 0)
 		{
 			currentMap = -2;
@@ -401,7 +394,7 @@ void Extension::AttachWorld(bool fit)
 	}
 	else if (!currentMapName.empty())   // set by action before the world was loaded
 	{
-		currentMap = world().findRoom(currentMapName);
+		currentMap = world().findMap(currentMapName);
 		if (currentMap < 0)
 		{
 			currentMap = -2;
@@ -409,13 +402,13 @@ void Extension::AttachWorld(bool fit)
 		}
 	}
 	if (fit)
-		FitWorld();
+		FitWholeWorldInView();
 }
 
 void Extension::SetCurrentMapIndex(int index)
 {
 	currentMap = index;
-	currentMapName = index >= 0 ? world().rooms[index].name : std::string();
+	currentMapName = index >= 0 ? world().maps[index].name : std::string();
 	explorer.invalidate();
 }
 
@@ -424,10 +417,10 @@ bool Extension::MapOrigin(double& x, double& y)
 	x = y = 0;
 	if (currentMap == -1)
 		return true;
-	if (currentMap < 0 || currentMap >= (int)world().rooms.size())
+	if (currentMap < 0 || currentMap >= (int)world().maps.size())
 		return false;
-	x = world().rooms[currentMap].x;
-	y = world().rooms[currentMap].y;
+	x = world().maps[currentMap].x;
+	y = world().maps[currentMap].y;
 	return true;
 }
 
@@ -451,17 +444,23 @@ int Extension::MapParam(const TCHAR* name, const char* what)
 			return currentMap;
 		return SetError(std::string(what) + ": give a map name (there is no current map" + (currentMap == -1 ? ", the frame holds the whole world)." : ").")), -1;
 	}
-	const int r = world().findRoom(n);
+	const int r = world().findMap(n);
 	if (r < 0)
 		SetError(std::string(what) + ": there is no map called '" + n + "' in the world.");
 	return r;
 }
 
+int Extension::FindMap(const TCHAR* name)
+{
+	const std::string n = DarkEdif::TStringToUTF8(name ? name : _T(""));
+	return n.empty() ? currentMap : world().findMap(n);
+}
+
 bool Extension::CheckObject(int map, int id, const char* what)
 {
-	if (!world().ensureLoaded(map) || world().rooms[map].findObject(id))
+	if (!world().ensureLoaded(map) || world().maps[map].findObject(id))
 		return true;   // a map that cannot be read reports its own error
-	SetError(std::string(what) + ": map '" + world().rooms[map].name + "' has no Tiled object with ID " + std::to_string(id) + ".");
+	SetError(std::string(what) + ": map '" + world().maps[map].name + "' has no Tiled object with ID " + std::to_string(id) + ".");
 	return false;
 }
 
@@ -559,8 +558,8 @@ REFLAG Extension::Handle()
 			SyncDiscovered();
 		std::set<std::string> sectionsKnown;   // lower case
 		for (std::size_t i = 0; i < knownDiscovered.size(); ++i)
-			if (knownDiscovered[i] && world().rooms[i].loaded && !world().rooms[i].section.empty())
-				sectionsKnown.insert(minimap::lowerCase(world().rooms[i].section));
+			if (knownDiscovered[i] && world().maps[i].loaded && !world().maps[i].section.empty())
+				sectionsKnown.insert(minimap::lowerCase(world().maps[i].section));
 		for (std::size_t i = 0; i < knownDiscovered.size(); ++i)
 		{
 			const bool now = world().states[i].discovered;
@@ -568,14 +567,14 @@ REFLAG Extension::Handle()
 				discovered.push_back((int)i);
 			knownDiscovered[i] = now;
 		}
-		const int in = hasPlayerPos ? world().roomAt(playerX, playerY) : !playerFixed ? currentMap : -1;
+		const int in = hasPlayerPos ? world().mapAt(playerX, playerY) : !playerFixed ? currentMap : -1;
 		const bool entered = in >= 0 && in != enteredMap;
 		if (entered)
 			enteredMap = in;
-		const auto sectionOf = [&](int r) { return world().ensureLoaded(r) ? world().rooms[r].section : std::string(); };
+		const auto sectionOf = [&](int r) { return world().ensureLoaded(r) ? world().maps[r].section : std::string(); };
 		for (int r : discovered)
 		{
-			session->lastDiscoveredMap = world().rooms[r].name;
+			session->lastDiscoveredMap = world().maps[r].name;
 			session->lastDiscoveredSection = sectionOf(r);
 			if (!session->lastDiscoveredSection.empty() && sectionsKnown.insert(minimap::lowerCase(session->lastDiscoveredSection)).second)
 				Runtime.GenerateEvent(CondId::OnSectionDiscovered);
@@ -591,9 +590,9 @@ REFLAG Extension::Handle()
 			Runtime.GenerateEvent(CondId::OnMapEntered);
 		}
 		// Maps (and their tile colours) are read lazily, also while drawing: report the ones that failed, once
-		for (std::size_t i = 0; i < world().rooms.size(); ++i)
+		for (std::size_t i = 0; i < world().maps.size(); ++i)
 		{
-			const minimap::Room& r = world().rooms[i];
+			const minimap::Map& r = world().maps[i];
 			if (!r.loadError.empty() && session->reportedMapErrors.insert((int)i).second)
 				SetError(r.loadError);
 			if (!r.pictureError.empty() && session->reportedPictureErrors.insert((int)i).second)
@@ -669,30 +668,30 @@ void Extension::FillRect(int x, int y, int w, int h, std::uint32_t rgb, int opac
 void Extension::FillTiles(const minimap::DrawRect& r)
 {
 	const int x0 = std::max(r.x, 0), y0 = std::max(r.y, 0), x1 = std::min(r.x + r.w, viewW), y1 = std::min(r.y + r.h, viewH);
-	if (x1 <= x0 || y1 <= y0 || r.opacity <= 0 || r.room < 0 || r.room >= (int)world().rooms.size())
+	if (x1 <= x0 || y1 <= y0 || r.opacity <= 0 || r.map < 0 || r.map >= (int)world().maps.size())
 		return;
-	const minimap::Room& room = world().rooms[r.room];
-	if (room.picture.empty() || room.tileW <= 0 || room.tileH <= 0)
+	const minimap::Map& map = world().maps[r.map];
+	if (map.picture.empty() || map.tileW <= 0 || map.tileH <= 0)
 		return;
 	const std::uint32_t scale = (std::uint32_t)(std::min(r.opacity, 100) * 255 + 50) / 100;
 	// The tile of each pixel column and row (as minimap::tileColorAt works it out), -1 outside the map
 	tileCols.resize((std::size_t)(x1 - x0));
 	for (int px = x0; px < x1; ++px)
 	{
-		const int tx = (int)std::floor((px + 0.5 - r.mapX) / view.zoom / room.tileW);
-		tileCols[px - x0] = tx >= 0 && tx < room.cols ? tx : -1;
+		const int tx = (int)std::floor((px + 0.5 - r.mapX) / view.zoom / map.tileW);
+		tileCols[px - x0] = tx >= 0 && tx < map.cols ? tx : -1;
 	}
 	tileRows.resize((std::size_t)(y1 - y0));
 	for (int py = y0; py < y1; ++py)
 	{
-		const int ty = (int)std::floor((py + 0.5 - r.mapY) / view.zoom / room.tileH);
-		tileRows[py - y0] = ty >= 0 && ty < room.rows ? ty : -1;
+		const int ty = (int)std::floor((py + 0.5 - r.mapY) / view.zoom / map.tileH);
+		tileRows[py - y0] = ty >= 0 && ty < map.rows ? ty : -1;
 	}
 	for (int py = y0; py < y1; ++py)
 	{
 		if (tileRows[py - y0] < 0)
 			continue;
-		const std::uint32_t* tiles = &room.picture[(std::size_t)tileRows[py - y0] * room.cols];
+		const std::uint32_t* tiles = &map.picture[(std::size_t)tileRows[py - y0] * map.cols];
 		std::uint32_t* row = &canvas[(std::size_t)py * viewW];
 		for (int px = x0; px < x1; ++px)
 		{
@@ -765,7 +764,7 @@ const minimap::MarkerToDraw* Extension::MarkerAt(int frameX, int frameY, bool ti
 	const int x = frameX - MapOriginX(), y = frameY - MapOriginY();
 	int x0, y0, x1, y1;
 	for (auto it = markersToDraw.rbegin(); it != markersToDraw.rend(); ++it)
-		if ((!tiledObjectsOnly || it->room >= 0) && MarkerBox(*it, x0, y0, x1, y1) && x >= x0 && y >= y0 && x < x1 && y < y1)
+		if ((!tiledObjectsOnly || it->map >= 0) && MarkerBox(*it, x0, y0, x1, y1) && x >= x0 && y >= y0 && x < x1 && y < y1)
 			return &*it;
 	return nullptr;
 }
@@ -895,7 +894,7 @@ void Extension::Display()
 		canvas.assign((std::size_t)viewW * viewH, 0);
 		FillRect(0, 0, viewW, viewH, background, backgroundOpacity);
 		for (const minimap::DrawRect& r : rects)
-			r.room >= 0 ? FillTiles(r) : FillRect(r.x, r.y, r.w, r.h, r.color, r.opacity);
+			r.map >= 0 ? FillTiles(r) : FillRect(r.x, r.y, r.w, r.h, r.color, r.opacity);
 		for (const minimap::MarkerToDraw& m : markersToDraw)
 			DrawMarker(m);
 		drawn.valid = drawn.worldLoaded = true;

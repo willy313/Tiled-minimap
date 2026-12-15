@@ -3,182 +3,241 @@
 menus and C++ links stay in step. Run from anywhere:  python3 extension/gen_ext_json.py
 The menu editor (tools/menu_editor/build.py) shows the same tables.
 
+The tables are written in menu order: sub() starts a submenu, heading() adds a greyed heading, sep() a separator. Each
+entry's C++ function (and, for expressions, the name typed in the expression editor) follows its menu name.
+
+IDs: events in an MFA refer to actions, conditions and expressions by number, so the numbers of a released version must
+never change. released_ids.json holds them; entries that are not in it get the next numbers, in menu order. Removing or
+renaming a released entry stops the generator. Release a version with:  python3 extension/gen_ext_json.py --freeze
+
 Words: a "map" is one Tiled map; the "world" is all the maps together; the "minimap" is what this object draws (its size,
-view and background); "exploration" is what the player has found so far. A "marker" is a picture with a
-name; its picture and settings come from the Markers window (double-click the object), or from actions. 'Add marker on
-Tiled objects by class or name' picks Tiled objects by class or name; 'Change marker on one Tiled object' gives one object
-another marker (e.g. "chest open"). Fusion (Active) objects can show markers too.
+view and background); "exploration" is what the player has found so far; a "room" is the open space inside the walls. A
+"marker" is a picture with a name; its picture and settings come from the Markers window (double-click the object), or
+from actions. Choices in parameters are words, not numbers (e.g. "sight"), matched ignoring letter case.
 
-Choices in parameters are words, not numbers (e.g. "sight"), matched ignoring letter case and spaces at the ends.
-
-Rules once released: never renumber (only append to the end of a list), never change the identifier, never add
-or rename editor properties (objects already placed in frames would break)."""
-import json, os, re
+Never rename or reorder editor properties once released (objects already placed in frames would break)."""
+import json, os, re, sys
 
 I, F, T, OBJ = "Integer", "Float", "Text", "Object"
-MAP = (T, "Map name (the Tiled map's file name, with or without folder and extension)")
+MAP = (T, "Map name (blank = the current map)")
+SECTION = (T, "Section name (blank = the current map's section)")
+MAP_EXP = (T, "Map name (blank = current)")
+TILED_ID = (I, "Tiled object ID")
+XY = ((I, "X pos"), (I, "Y pos"))
+MINIMAP_XY = ((I, "X pos on minimap"), (I, "Y pos on minimap"))
 
-ACT, CON, EXP = [], [], []
-LABELS = {}   # fn -> menu name
-def act(menu, fn, label, title, *params): ACT.append((menu, fn, title, params)); LABELS[fn] = label
-def con(menu, fn, label, title, *params, triggered=False): CON.append((menu, fn, title, params, triggered)); LABELS[fn] = label
-def exp(menu, fn, label, title, returns, *params): EXP.append((menu, fn, title, returns, params)); LABELS[fn] = label
+ACT, CON, EXP = [], [], []   # (submenu, fn, title, params[, triggered | returns]), in menu order until ids are applied
+LABELS = {}                  # fn -> menu name
+MENUS = {"actions": ["---"], "conditions": ["---"], "expressions": ["---"]}   # each menu is set apart from Fusion's own by separators
+_menu = {"kind": None, "items": None, "sub": ""}
 
-# ---------------------------------------------------------------- actions (ids = order in these lists)
-act("World", "LoadWorld", "Load world file", "Load world file %0", (T, "Path to the Tiled .world file (map files are found next to it)"))
-act("World", "SetCurrentMap", "Set current map", "Set current map to %0", (T, "Map name, or blank = this frame holds the whole world. Without this action, the map named like the frame is shown"))
 
-act("Markers", "SetMarkerImage", "Set marker image", "Set marker %0 image from %1",
-    (T, "Marker name (e.g. chest)"), (OBJ, "Active object: its current image and hot spot are copied (replaces the picture from the Markers window)"))
-act("Markers", "SetMarkerVisibility", "Set marker visibility", "Set visibility of marker %0 to %1", (T, "Marker name"),   # replaced by Make marker invisible / reappear
-    (I, "0 = always, 1 = when its map is discovered, 2 = when its spot is discovered (default), 3 = always, kept at the edge of the minimap, 4 = hidden"))
-act("Markers", "ShowTiledObjects", "Add marker on Tiled objects by class or name", "Add marker %2 on Tiled objects whose %0 is %1",
+def menu(kind):
+    _menu.update(kind=kind, items=MENUS[kind], sub="")
+
+
+def sub(name):
+    s = {"sub": name, "items": []}
+    MENUS[_menu["kind"]].append(s)
+    _menu.update(items=s["items"], sub=name)
+
+
+def heading(text): _menu["items"].append("(" + text + ")")
+def sep(): _menu["items"].append("---")
+
+
+def end():
+    MENUS[_menu["kind"]].append("---")
+
+
+def _add(fn, label):
+    if fn in LABELS:
+        raise SystemExit(f"{fn} is listed twice")
+    LABELS[fn] = label
+    _menu["items"].append(fn)
+
+
+def act(fn, label, title, *params): _add(fn, label); ACT.append((_menu["sub"], fn, title, params))
+def con(fn, label, title, *params, triggered=False): _add(fn, label); CON.append((_menu["sub"], fn, title, params, triggered))
+def exp(fn, label, returns, *params):   # the name typed in the expression editor is the function's, with $ for text
+    _add(fn, label)
+    EXP.append((_menu["sub"], fn, fn + ("$(" if returns == T else "("), returns, params))
+
+
+# ---------------------------------------------------------------- actions
+menu("actions")
+sub("World")
+act("LoadWorldFile", "Load world file", "Load world file %0", (T, "Path to the Tiled .world file (map files are found next to it)"))
+act("SetCurrentMap", "Set current map", "Set current map to %0", (T, "Map name, or blank = this frame holds the whole world. Without this action, the map named like the frame is shown"))
+
+sub("Markers")
+heading("Marker visibility")
+act("MakeMarkerInvisible", "Make marker invisible", "Make marker %0 invisible",
+    (T, "Marker name. The marker is hidden everywhere until 'Make marker reappear'; saved with the exploration"))
+act("MakeMarkerReappear", "Make marker reappear", "Make marker %0 reappear",
+    (T, "Marker name. The marker is drawn again, with its visibility from the Markers window"))
+sep()
+heading("Markers on Tiled objects")
+act("AddMarkerOnTiledObjects", "Add marker on Tiled objects by class or name", "Add marker %2 on Tiled objects whose %0 is %1",
     (T, "Match by: \"class\" or \"name\""), (T, "Class or name to match (e.g. chest), in every map of the world"),
     (T, "Marker name (its picture comes from the Markers window). Running it again for the same class or name replaces the marker; blank = remove"))
-act("Markers", "SetTiledObjectMarker", "Change marker on one Tiled object", "Change marker on Tiled object %0 in map %2 to %1", (I, "Tiled object ID (e.g. from an alterable value, or TiledObjectAt)"),
-    (T, "Marker name (e.g. chest open; blank = no marker). Saved with the exploration"), (T, "Map name (blank = the current map)"))
-act("Markers", "SetPlayerObject", "Set player object", "Set player object to %0, marker %1", (OBJ, "Active object: its position drives the reveal, every frame"), (T, "Marker name for the player (e.g. player; blank = no marker)"))
-act("Markers", "ShowMarkerAtObject", "Add marker on Fusion object", "Add marker %0 on %1", (T, "Marker name"), (OBJ, "Active object: one marker per instance, following it"))
-act("Markers", "RemoveMarkerAtObject", "Remove marker from Fusion object", "Remove marker from %0", (OBJ, "Active object"))
+act("ChangeTiledObjectMarker", "Change marker on one Tiled object", "Change marker on Tiled object %0 in map %2 to %1",
+    (I, "Tiled object ID (e.g. from an alterable value, or TiledObjectIDAtMapPos)"),
+    (T, "Marker name (e.g. chest open; blank = no marker). Saved with the exploration"), MAP)
+sep()
+heading("Markers on Fusion objects")
+act("SetPlayerObject", "Set player object", "Set player object to %0, marker %1",
+    (OBJ, "Active object: its position drives the reveal, every frame"), (T, "Marker name for the player (e.g. player; blank = no marker)"))
+act("AddMarkerOnFusionObject", "Add marker on Fusion object", "Add marker %0 on %1", (T, "Marker name"), (OBJ, "Active object: one marker per instance, following it"))
+act("RemoveMarkerFromFusionObject", "Remove marker from Fusion object", "Remove marker from %0", (OBJ, "Active object"))
 
-act("Exploration", "RevealMap", "Reveal map", "Reveal map %0", MAP)
-act("Exploration", "RevealSection", "Reveal section", "Reveal section %0", (T, "Section name (the map property set by 'section')"))
-act("Exploration", "RevealAll", "Reveal whole world", "Reveal whole world")
-act("Exploration", "ResetExploration", "Reset exploration", "Reset exploration (forget everything discovered)")
-act("Exploration", "SetRevealMode", "Set reveal mode", "Set reveal mode to %0", (T, "Reveal mode: \"as visited\", \"sight\" or \"by action only\""))
+sub("Exploration")
+act("RevealMap", "Reveal map", "Reveal map %0", MAP)
+act("RevealSection", "Reveal section", "Reveal section %0", (T, "Section name (the map property set by 'section')"))
+act("RevealWholeWorld", "Reveal whole world", "Reveal whole world")
+sep()
+act("ResetExploration", "Reset exploration", "Reset exploration (forget everything discovered)")
+sep()
+act("SetRevealMode", "Set reveal mode", "Set reveal mode to %0", (T, "Reveal mode: \"as visited\", \"sight\" or \"by action only\""))
 
-act("Style", "SetShowWalls", "Set show walls", "Set show walls to %0", (I, "1 = draw walls (collision layers and solid objects), 0 = plain blocks; screen-sized blocks have no walls (overrides Minimap detail)"))
-act("Style", "SetBlockSize", "Set block size", "Set block size to %0 tiles", (I, "Block size in tiles, each way (1 = full detail, 0 = the Fusion window size) (overrides Minimap detail)"))
-act("Style", "SetColors", "Set colours everywhere", "Set colours everywhere: fill %0, outline %1", (I, "Fill colour (-1 = no fill)"), (I, "Outline colour (-1 = no outline)"))
-act("Style", "SetOutlineWidth", "Set outline width", "Set outline width to %0", (I, "Outline width in screen pixels"))
-act("Style", "SetKnownOpacity", "Set unexplored opacity", "Set unexplored opacity to %0", (I, "Opacity 0 to 100 of places revealed by an action that the player hasn't explored yet"))
-act("Style", "SetMinimapBackground", "Set minimap background", "Set minimap background colour to %0, opacity %1", (I, "Background colour, behind the maps"), (I, "Background opacity 0 to 100 (0 = no background)"))
-
-act("Tiled properties", "SetCollisionLayers", "Assign Tiled layers as solid", "Assign Tiled layers as solid: %0", (T, "Tile layer names, separated by commas"))
-act("Tiled properties", "SetSolidObjectProperty", "Assign Tiled objects as solid", "Assign Tiled objects as solid by property %0", (T, "Object property name (bool)"))
-act("Tiled properties", "SetTiledObjectSolid", "Make Tiled object solid", "Make Tiled object %0 in map %1 solid", (I, "Tiled object ID (an object marked with the solid object property, e.g. a door)"),
-    (T, "Map name (blank = the current map)"))
-act("Tiled properties", "SetSectionProperty", "Assign Tiled section property", "Assign Tiled section property: %0", (T, "Map property name (string)"))
-act("Tiled properties", "SetFillColourProperty", "Assign Tiled fill colour property", "Assign Tiled fill colour property: %0", (T, "Map property name (colour)"))
-act("Tiled properties", "SetOutlineColourProperty", "Assign Tiled outline colour property", "Assign Tiled outline colour property: %0", (T, "Map property name (colour)"))
-
-act("View", "SetZoom", "Set zoom", "Set zoom to %0", (F, "Minimap pixels per world pixel (e.g. 0.1)"))
-act("View", "ZoomBy", "Zoom by", "Zoom by %0", (F, "Factor (2 = twice as big, 0.5 = half)"))
-act("View", "PanBy", "Pan by", "Pan by (%0, %1) pixels", (I, "Minimap pixels to the right"), (I, "Minimap pixels down"))
-act("View", "CenterOn", "Centre view on", "Centre view on (%0, %1)", (I, "X pos"), (I, "Y pos"))
-act("View", "FollowPlayer", "Keep view centred on the player", "Keep view centred on the player")
-act("View", "FitWorld", "Fit whole world in view", "Fit whole world in view")
-act("View", "SetMinimapSize", "Set minimap size", "Set minimap size to %0 x %1", (I, "Width in pixels"), (I, "Height in pixels"))
-
-act("Save and load", "SaveExploration", "Save exploration", "Save exploration to file %0", (T, "File path"))
-act("Save and load", "LoadExploration", "Load exploration", "Load exploration from file %0", (T, "File path written by 'Save exploration'"))
-act("Save and load", "LoadExplorationText", "Load exploration from text", "Load exploration from text %0", (T, "Text from the ExplorationText$ expression (for games with their own save system); same contents as the file"))
-# Added later: at the end, so the ids above stay
-act("Style", "SetRoomBackground", "Show Tiled layers as room background", "Show Tiled layers %0 as room background",
-    (T, "Tile and image layer names, separated by commas (blank = every visible tile and image layer)"))
-act("Style", "SetOpacity", "Set opacity", "Set fill opacity to %0, outline opacity to %1",
-    (I, "Fill opacity 0 to 100 (0 = no fill)"), (I, "Outline opacity 0 to 100 (0 = no outline)"))
-act("Style", "SetMinimapDetail", "Set minimap detail", "Set minimap detail to %0",
+sub("Style")
+act("SetMinimapDetail", "Set minimap detail", "Set minimap detail to %0",
     (T, "Minimap detail: \"tiles with walls\", \"tiles without walls\" or \"screens\""))
-act("View", "SetViewLimits", "Set view limits", "Set view limits: zoom from %0 to %1, keep view inside %2",
+act("ShowTiledLayersAsRoomBackground", "Show Tiled layers as room background", "Show Tiled layers %0 as room background",
+    (T, "Tile and image layer names, separated by commas (blank = every visible tile and image layer)"))
+act("ShowFillColourOnly", "Show fill colour only as room background", "Show fill colour only as room background")
+sep()
+act("SetColoursEverywhere", "Set colours everywhere", "Set colours everywhere: fill %0, outline %1", (I, "Fill colour (-1 = no fill)"), (I, "Outline colour (-1 = no outline)"))
+act("SetSectionColours", "Set section colours", "Set colours of section %0: fill %1, outline %2",
+    (T, "Section name"), (I, "Fill colour (-1 = no fill)"), (I, "Outline colour (-1 = no outline)"))
+act("SetMapColours", "Set map colours", "Set colours of map %0: fill %1, outline %2", MAP, (I, "Fill colour (-1 = no fill)"), (I, "Outline colour (-1 = no outline)"))
+act("SetOpacity", "Set opacity", "Set fill opacity to %0, outline opacity to %1",
+    (I, "Fill opacity 0 to 100 (0 = no fill)"), (I, "Outline opacity 0 to 100 (0 = no outline)"))
+act("SetOutlineWidth", "Set outline width", "Set outline width to %0", (I, "Outline width in screen pixels"))
+act("SetUnexploredOpacity", "Set unexplored opacity", "Set unexplored opacity to %0", (I, "Opacity 0 to 100 of places revealed by an action that the player hasn't explored yet"))
+sep()
+act("SetMinimapBackground", "Set minimap background", "Set minimap background colour to %0, opacity %1", (I, "Background colour, behind the maps"), (I, "Background opacity 0 to 100 (0 = no background)"))
+
+sub("Tiled properties")
+heading("Solids are the collisions/walls")
+act("AssignTiledLayersAsSolid", "Assign Tiled layers as solid", "Assign Tiled layers as solid: %0", (T, "Tile layer names, separated by commas"))
+act("AssignTiledObjectsAsSolid", "Assign Tiled objects as solid", "Assign Tiled objects as solid by property %0", (T, "Object property name (bool)"))
+act("MakeTiledObjectSolid", "Make Tiled object solid", "Make Tiled object %0 in map %1 solid", (I, "Tiled object ID (an object marked with the solid object property, e.g. a door)"), MAP)
+act("MakeTiledObjectOpen", "Make Tiled object open", "Make Tiled object %0 in map %1 open",
+    (I, "Tiled object ID (an object marked with the solid object property, e.g. a door). Sight passes and it is drawn as open space"), MAP)
+sep()
+heading("Assign Tiled properties")
+act("AssignSectionProperty", "Assign Tiled section property", "Assign Tiled section property: %0", (T, "Map property name (string)"))
+act("AssignFillColourProperty", "Assign Tiled fill colour property", "Assign Tiled fill colour property: %0", (T, "Map property name (colour)"))
+act("AssignOutlineColourProperty", "Assign Tiled outline colour property", "Assign Tiled outline colour property: %0", (T, "Map property name (colour)"))
+
+sub("View")
+act("SetZoom", "Set zoom", "Set zoom to %0", (F, "Minimap pixels per world pixel (e.g. 0.1)"))
+act("ZoomBy", "Zoom by", "Zoom by %0", (F, "Factor (2 = twice as big, 0.5 = half)"))
+act("PanBy", "Pan by", "Pan by (%0, %1) pixels", (I, "Minimap pixels to the right"), (I, "Minimap pixels down"))
+sep()
+act("CentreViewOn", "Centre view on", "Centre view on (%0, %1)", *XY)
+act("KeepViewCentredOnPlayer", "Keep view centred on the player", "Keep view centred on the player")
+act("StopCentringViewOnPlayer", "Stop centring view on player", "Stop centring view on player")
+act("FitWholeWorldInView", "Fit whole world in view", "Fit whole world in view")
+sep()
+act("SetViewLimits", "Set view limits", "Set view limits: zoom from %0 to %1, keep view inside %2",
     (F, "Minimum zoom, in minimap pixels per world pixel (0 = no limit)"), (F, "Maximum zoom (0 = no limit)"),
     (T, "Keep view inside: \"nothing\", \"world\" or \"explored area\". When the area is smaller than the minimap, it is centred"))
-act("Markers", "MakeMarkerInvisible", "Make marker invisible", "Make marker %0 invisible",
-    (T, "Marker name. The marker is hidden everywhere until 'Make marker reappear'; saved with the exploration"))
-act("Markers", "MakeMarkerReappear", "Make marker reappear", "Make marker %0 reappear",
-    (T, "Marker name. The marker is drawn again, with its visibility from the Markers window"))
-act("Style", "SetSectionColors", "Set section colours", "Set colours of section %0: fill %1, outline %2",
-    (T, "Section name"), (I, "Fill colour (-1 = no fill)"), (I, "Outline colour (-1 = no outline)"))
-act("Style", "SetMapColors", "Set map colours", "Set colours of map %0: fill %1, outline %2",
-    (T, "Map name (blank = the current map)"), (I, "Fill colour (-1 = no fill)"), (I, "Outline colour (-1 = no outline)"))
-act("Tiled properties", "MakeTiledObjectOpen", "Make Tiled object open", "Make Tiled object %0 in map %1 open",
-    (I, "Tiled object ID (an object marked with the solid object property, e.g. a door). Sight passes and it is drawn as open space"),
-    (T, "Map name (blank = the current map)"))
-act("Style", "ShowFillColourOnly", "Show fill colour only as room background", "Show fill colour only as room background")
-act("View", "StopFollowingPlayer", "Stop centring view on player", "Stop centring view on player")
+act("SetMinimapSize", "Set minimap size", "Set minimap size to %0 x %1", (I, "Width in pixels"), (I, "Height in pixels"))
+
+sub("Save and load")
+act("SaveExploration", "Save exploration", "Save exploration to file %0", (T, "File path"))
+act("LoadExploration", "Load exploration", "Load exploration from file %0", (T, "File path written by 'Save exploration'"))
+sep()
+act("LoadExplorationFromText", "Load exploration from text", "Load exploration from text %0",
+    (T, "Text from the ExploredAreaAsText$ expression (for games with their own save system); same contents as the file"))
+end()
 
 # ---------------------------------------------------------------- conditions
-con("", "OnError", "On error", "%o : On error", triggered=True)
-con("", "IsMapVisited", "Map has been discovered", "%o : Map %0 has been discovered", (T, "Map name (blank = the current map)"))
-con("", "IsSectionRevealed", "All maps in section have been discovered", "%o : All maps in section %0 have been discovered", (T, "Section name (blank = the current map's section)"))
-con("", "IsDiscoveredAt", "Position has been discovered", "%o : Position (%0, %1) has been discovered", (I, "X pos"), (I, "Y pos"))
-# Added later
-con("", "OnMapEntered", "On map entered", "%o : On map entered", triggered=True)
-con("", "OnMapDiscovered", "On map discovered", "%o : On map discovered", triggered=True)
-con("", "ObjectOverlapsMarker", "Object overlaps marker on minimap", "%o : %0 overlaps marker %1 on the minimap",
+menu("conditions")
+sub("Markers")
+con("ObjectOverlapsMarker", "Object overlaps marker on minimap", "%o : %0 overlaps marker %1 on the minimap",
     (OBJ, "Object to test (e.g. a mouse pointer or cursor object); the instances that overlap a marker stay selected"),
     (T, "Marker name (blank = any marker). Only markers drawn on the minimap count"))
-con("", "OnSectionDiscovered", "On section discovered", "%o : On section discovered", triggered=True)
-con("", "OnSectionEntered", "On section entered", "%o : On section entered", triggered=True)
-con("", "IsSectionDiscovered", "Section has been discovered", "%o : Section %0 has been discovered", (T, "Section name (blank = the current map's section)"))
-con("", "IsWorldDiscovered", "All maps in world have been discovered", "%o : All maps in the world have been discovered")
+sub("Exploration")
+heading("First time discovering area")
+con("OnSectionDiscovered", "On section discovered", "%o : On section discovered", triggered=True)
+con("OnMapDiscovered", "On map discovered", "%o : On map discovered", triggered=True)
+sep()
+heading("Entering area")
+con("OnSectionEntered", "On section entered", "%o : On section entered", triggered=True)
+con("OnMapEntered", "On map entered", "%o : On map entered", triggered=True)
+sep()
+heading("Check if area is discovered")
+con("IsSectionDiscovered", "Section has been discovered", "%o : Section %0 has been discovered", SECTION)
+con("IsMapDiscovered", "Map has been discovered", "%o : Map %0 has been discovered", MAP)
+con("AreAllMapsInWorldDiscovered", "All maps in world have been discovered", "%o : All maps in the world have been discovered")
+con("AreAllMapsInSectionDiscovered", "All maps in section have been discovered", "%o : All maps in section %0 have been discovered", SECTION)
+con("IsPositionDiscovered", "Position has been discovered", "%o : Position (%0, %1) has been discovered", *XY)
+sub("Debug minimap")
+con("OnError", "On error", "%o : On error", triggered=True)
+end()
 
 # ---------------------------------------------------------------- expressions
-exp("World", "CurrentMap", "Get current map", "CurrentMap$(", T)
-exp("Exploration", "ExploredPercent", "Get total explored percent", "ExploredPercent(", F)
-exp("View", "Zoom", "Get current zoom", "Zoom(", F)
-exp("Save", "ExplorationText", "Get explored area as text", "ExplorationText$(", T)
-exp("Markers", "TiledObjectAt", "Get Tiled object ID at map position", "TiledObjectAt(", I, (I, "X pos"), (I, "Y pos"))
-exp("Markers", "TiledObjectMarker", "Get marker name from Tiled object ID", "TiledObjectMarker$(", T, (I, "Tiled object ID"), (T, "Map name (blank = current)"))
-exp("Positions", "MinimapXOf", "Get minimap X pos from map", "MinimapXOf(", I, (I, "X pos"))
-exp("Positions", "MinimapYOf", "Get minimap Y pos from map", "MinimapYOf(", I, (I, "Y pos"))
-exp("Positions", "MapXAt", "Get map X pos from minimap", "MapXAt(", I, (I, "X pos on minimap"))
-exp("Positions", "MapYAt", "Get map Y pos from minimap", "MapYAt(", I, (I, "Y pos on minimap"))
-exp("Positions", "MapAt", "Get map name from minimap X/Y pos", "MapAt$(", T, (I, "X pos on minimap"), (I, "Y pos on minimap"))
-exp("Debug", "Error", "Get last error", "Error$(", T)
-exp("Debug", "DebugInfo", "Get debug info", "DebugInfo$(", T)
-# Added later
-exp("Markers", "MarkerOnMinimapAt", "Get marker name at minimap position", "MarkerOnMinimapAt$(", T, (I, "X pos on minimap"), (I, "Y pos on minimap"))
-exp("Markers", "TiledObjectOnMinimapAt", "Get Tiled object ID at minimap position", "TiledObjectOnMinimapAt(", I, (I, "X pos on minimap"), (I, "Y pos on minimap"))
-exp("Markers", "TiledObjectX", "Get Tiled object X pos from ID", "TiledObjectX(", I, (I, "Tiled object ID"), (T, "Map name (blank = current)"))
-exp("Markers", "TiledObjectY", "Get Tiled object Y pos from ID", "TiledObjectY(", I, (I, "Tiled object ID"), (T, "Map name (blank = current)"))
-exp("World", "CurrentWorld", "Get current world", "CurrentWorld$(", T)
-exp("Exploration", "MapExploredPercent", "Get map explored percent", "MapExploredPercent(", F, (T, "Map name (blank = current)"))
-exp("Exploration", "SectionExploredPercent", "Get section explored percent", "SectionExploredPercent(", F, (T, "Section name (blank = current)"))
-exp("Positions", "SectionAt", "Get section name from minimap X/Y pos", "SectionAt$(", T, (I, "X pos on minimap"), (I, "Y pos on minimap"))
-exp("Exploration", "LastDiscoveredMap", "Get name of last discovered map", "LastDiscoveredMap$(", T)
-exp("Exploration", "LastDiscoveredSection", "Get name of last discovered section", "LastDiscoveredSection$(", T)
-exp("World", "CurrentSection", "Get current section", "CurrentSection$(", T)
+menu("expressions")
+sub("World")
+exp("CurrentWorld", "Get current world", T)
+exp("CurrentMap", "Get current map", T)
+exp("CurrentSection", "Get current section", T)
+sub("Markers")
+heading("Tiled objects")
+exp("TiledObjectIDAtMapPos", "Get Tiled object ID at map position", I, *XY)
+exp("MarkerNameFromTiledObjectID", "Get marker name from Tiled object ID", T, TILED_ID, MAP_EXP)
+exp("TiledObjectXPos", "Get Tiled object X pos from ID", I, TILED_ID, MAP_EXP)
+exp("TiledObjectYPos", "Get Tiled object Y pos from ID", I, TILED_ID, MAP_EXP)
+sep()
+heading("Minimap")
+exp("MarkerNameAtMinimapPos", "Get marker name at minimap position", T, *MINIMAP_XY)
+exp("TiledObjectIDAtMinimapPos", "Get Tiled object ID at minimap position", I, *MINIMAP_XY)
+sub("Exploration")
+exp("TotalExploredPercent", "Get total explored percent", F)
+exp("SectionExploredPercent", "Get section explored percent", F, (T, "Section name (blank = current)"))
+exp("MapExploredPercent", "Get map explored percent", F, MAP_EXP)
+sep()
+exp("LastDiscoveredSection", "Get name of last discovered section", T)
+exp("LastDiscoveredMap", "Get name of last discovered map", T)
+sub("View")
+exp("CurrentZoom", "Get current zoom", F)
+sub("Positions")
+heading("Get minimap position from map")
+exp("MinimapXPosFromMap", "Get minimap X pos from map", I, (I, "X pos"))
+exp("MinimapYPosFromMap", "Get minimap Y pos from map", I, (I, "Y pos"))
+sep()
+heading("Get map position from minimap")
+exp("MapXPosFromMinimap", "Get map X pos from minimap", I, (I, "X pos on minimap"))
+exp("MapYPosFromMinimap", "Get map Y pos from minimap", I, (I, "Y pos on minimap"))
+sep()
+heading("Get name from minimap")
+exp("SectionNameFromMinimapPos", "Get section name from minimap X/Y pos", T, *MINIMAP_XY)
+exp("MapNameFromMinimapPos", "Get map name from minimap X/Y pos", T, *MINIMAP_XY)
+sub("Save")
+exp("ExploredAreaAsText", "Get explored area as text", T)
+sub("Debug minimap")
+exp("LastError", "Get last error", T)
+end()
 
-# ---------------------------------------------------------------- menus: function names, "---" separator, "(Text)" greyed heading, {"sub": name, "items": [...]}
-MENUS = {
-    # Each menu starts and ends with a separator, setting the extension's entries apart from Fusion's own
-    "actions": [
-        "---",
-        {"sub": "World", "items": ["LoadWorld", "SetCurrentMap"]},
-        # SetMarkerImage is left out (the Markers window sets pictures); it stays in the action list so old events still run
-        {"sub": "Markers", "items": [
-            "(Marker visibility)", "MakeMarkerInvisible", "MakeMarkerReappear", "---",
-            "(Markers on Tiled objects)", "ShowTiledObjects", "SetTiledObjectMarker", "---",
-            "(Markers on Fusion objects)", "SetPlayerObject", "ShowMarkerAtObject", "RemoveMarkerAtObject"]},
-        {"sub": "Exploration", "items": ["RevealMap", "RevealSection", "RevealAll", "---", "ResetExploration", "---", "SetRevealMode"]},
-        # SetShowWalls and SetBlockSize are left out (Set minimap detail does both, like the property); kept for old events
-        # SetMarkerVisibility is left out too (Make marker invisible / reappear; the Markers window sets the visibility)
-        {"sub": "Style", "items": ["SetMinimapDetail", "SetRoomBackground", "ShowFillColourOnly", "---", "SetColors", "SetSectionColors", "SetMapColors", "SetOpacity", "SetOutlineWidth", "SetKnownOpacity", "---", "SetMinimapBackground"]},
-        {"sub": "Tiled properties", "items": ["(Solids are the collisions/walls)", "SetCollisionLayers", "SetSolidObjectProperty", "SetTiledObjectSolid", "MakeTiledObjectOpen", "---", "(Assign Tiled properties)", "SetSectionProperty", "SetFillColourProperty", "SetOutlineColourProperty"]},
-        {"sub": "View", "items": ["SetZoom", "ZoomBy", "PanBy", "---", "CenterOn", "FollowPlayer", "StopFollowingPlayer", "FitWorld", "---", "SetViewLimits", "SetMinimapSize"]},
-        {"sub": "Save and load", "items": ["SaveExploration", "LoadExploration", "---", "LoadExplorationText"]},
-        "---",
-    ],
-    "conditions": ["---",
-                   {"sub": "Markers", "items": ["ObjectOverlapsMarker"]},
-                   {"sub": "Exploration", "items": [
-                       "(First time discovering area)", "OnSectionDiscovered", "OnMapDiscovered", "---",
-                       "(Entering area)", "OnSectionEntered", "OnMapEntered", "---",
-                       "(Check if area is discovered)", "IsSectionDiscovered", "IsMapVisited", "IsWorldDiscovered", "IsSectionRevealed", "IsDiscoveredAt"]},
-                   "---", "OnError", "---"],
-    "expressions": ["---",
-                    {"sub": "World", "items": ["CurrentWorld", "CurrentMap", "CurrentSection"]},
-                    {"sub": "Markers", "items": ["(Tiled objects)", "TiledObjectAt", "TiledObjectMarker", "TiledObjectX", "TiledObjectY", "---",
-                                                 "(Minimap)", "MarkerOnMinimapAt", "TiledObjectOnMinimapAt"]},
-                    {"sub": "Exploration", "items": ["ExploredPercent", "SectionExploredPercent", "MapExploredPercent", "---", "LastDiscoveredSection", "LastDiscoveredMap"]},
-                    {"sub": "View", "items": ["Zoom"]},
-                    {"sub": "Positions", "items": ["(Get minimap position from map)", "MinimapXOf", "MinimapYOf", "---",
-                                                   "(Get map position from minimap)", "MapXAt", "MapYAt", "---",
-                                                   "(Get name from minimap)", "SectionAt", "MapAt"]},
-                    {"sub": "Save", "items": ["ExplorationText"]},
-                    {"sub": "Debug", "items": ["Error", "DebugInfo"]}, "---"],
-}
+# ---------------------------------------------------------------- ids: released ones keep their numbers, new ones follow in menu order
+RELEASED_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "released_ids.json")
+RELEASED = json.load(open(RELEASED_PATH)) if os.path.exists(RELEASED_PATH) else {}
+
+
+def _apply_ids(kind, table):
+    released = RELEASED.get(kind, [])
+    by_fn = {row[1]: row for row in table}
+    missing = [fn for fn in released if fn not in by_fn]
+    if missing:
+        raise SystemExit(f"released_ids.json: the released {kind} {', '.join(missing)} must stay (events in MFAs use their numbers)")
+    table[:] = [by_fn[fn] for fn in released] + [row for row in table if row[1] not in released]
+
+
+for _kind, _table in (("actions", ACT), ("conditions", CON), ("expressions", EXP)):
+    _apply_ids(_kind, _table)
 
 # ---------------------------------------------------------------- properties
 def group(title, info=""): return {"Title": title, "Type": "Group", "Info": info}
@@ -311,5 +370,14 @@ def main():
     print(f"{len(ACT)} actions, {len(CON)} conditions, {len(EXP)} expressions")
 
 
+def freeze():
+    """Locks the current numbers: run when releasing a version."""
+    with open(RELEASED_PATH, "w") as f:
+        f.write(json.dumps(FNS, indent="\t") + "\n")
+    print("released_ids.json written")
+
+
 if __name__ == "__main__":   # the menu editor imports the tables above without writing anything
     main()
+    if "--freeze" in sys.argv[1:]:
+        freeze()

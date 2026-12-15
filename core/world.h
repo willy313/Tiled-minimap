@@ -1,6 +1,6 @@
 // The world: maps placed by a Tiled .world file, what each map says (static data), and the game's runtime state of each map
 // (what was discovered, solid objects switched on or off, markers of Tiled objects changed by the game; saved with save_state.h).
-// Plain C++17, no Fusion dependencies. In the code a "room" is one Tiled map of the world.
+// Plain C++17, no Fusion dependencies. The words follow the README: a map is one Tiled map, the world all of them.
 #pragma once
 #include <cstdint>
 #include <functional>
@@ -24,7 +24,7 @@ struct PropertyNames {
 	std::string section = "section";            // map property (string): groups maps into a section
 	std::string fillColor = "fill_color";       // map property (color): fill colour of this map
 	std::string outlineColor = "outline_color"; // map property (color): outline colour of this map
-	std::string backgroundLayers;               // tile layers of the "Tiled layers" map background (comma-separated); blank = every visible one
+	std::string backgroundLayers;               // tile layers of the room background (Tiled layers) (comma-separated); blank = every visible one
 };
 
 // A Tiled object of a map, as far as the minimap needs it.
@@ -38,7 +38,7 @@ struct TiledObject {
 };
 
 // Static data of one map. The parts below "read from the map" are only valid once `loaded` is true (see World::ensureLoaded).
-struct Room {
+struct Map {
 	std::string name;                     // file name without folder and extension ("map1" for "maps/map1.tmx")
 	std::string fileName, path;           // as written in the .world file, and resolved next to it
 	int x = 0, y = 0, width = 0, height = 0;   // world pixels
@@ -54,7 +54,7 @@ struct Room {
 	uint32_t fillColor = 0, outlineColor = 0;   // 0xRRGGBB
 	std::vector<TiledObject> objects;
 
-	// The "Tiled layers" map background: one colour per tile, 0xAARRGGBB (see World::ensurePicture)
+	// The room background (Tiled layers): one colour per tile, 0xAARRGGBB (see World::ensurePicture)
 	bool pictureRead = false;
 	std::string pictureError;
 	std::vector<uint32_t> picture;        // cols * rows, empty if it could not be made
@@ -65,7 +65,7 @@ struct Room {
 };
 
 // Runtime state of one map.
-struct RoomState {
+struct MapState {
 	std::vector<uint8_t> tiles;           // cols * rows Reveal values (empty until the map is loaded)
 	bool entered = false;                 // the player has been in the map
 	bool revealed = false;                // revealed by an action (reveal map / section / all)
@@ -74,8 +74,8 @@ struct RoomState {
 	std::map<int, std::string> objectMarkers;  // Tiled object ID -> marker set by the game (blank = none); replaces its rule's marker
 	unsigned version = 0;                 // changes whenever something the renderer draws changes
 
-	uint8_t at(const Room& r, int tx, int ty) const { return (tx < 0 || ty < 0 || tx >= r.cols || ty >= r.rows || tiles.empty()) ? Hidden : tiles[(size_t)ty * r.cols + tx]; }
-	bool raise(const Room& r, int tx, int ty, uint8_t level);   // sets the tile to `level` if it is lower; true if it changed
+	uint8_t at(const Map& r, int tx, int ty) const { return (tx < 0 || ty < 0 || tx >= r.cols || ty >= r.rows || tiles.empty()) ? Hidden : tiles[(size_t)ty * r.cols + tx]; }
+	bool raise(const Map& r, int tx, int ty, uint8_t level);   // sets the tile to `level` if it is lower; true if it changed
 	const std::string* objectMarker(int id) const;   // null if the game did not set one
 };
 
@@ -84,47 +84,48 @@ public:
 	using FileReader = std::function<bool(const std::string& path, std::string& text)>;
 
 	PropertyNames names;
-	std::vector<Room> rooms;
-	std::vector<RoomState> states;        // one per map, same order
+	std::vector<Map> maps;
+	std::vector<MapState> states;        // one per map, same order
 	unsigned mapsRead = 0;                // counts map reads, so caches of map contents know when to rebuild
-	unsigned picturesMade = 0;            // counts Room::picture changes (see ensurePicture), for the same reason
+	unsigned picturesMade = 0;            // counts Map::picture changes (see ensurePicture), for the same reason
 
 	// Reads a .world file (only the map list; maps are read later, when needed). Replaces the current world and its state.
 	bool load(const std::string& worldPath, const FileReader& reader, std::string& error);
 	// Same, from text already read. The path is only used to find the map files.
 	bool loadFromText(const std::string& text, const std::string& worldPath, const FileReader& reader, std::string& error);
 	void clear();
-	bool isLoaded() const { return !rooms.empty(); }
+	bool isLoaded() const { return !maps.empty(); }
 
-	// Reads the map if that has not happened yet. False if the map could not be read (see Room::loadError).
-	bool ensureLoaded(int room);
+	// Reads the map if that has not happened yet. False if the map could not be read (see Map::loadError).
+	bool ensureLoaded(int map);
 	void ensureAllLoaded();
-	// Makes the map's tile colour picture (Room::picture) from the layers in names.backgroundLayers, if that has not happened
-	// yet. Reads the map file and its tilesets again. False if it could not be made (see Room::pictureError).
-	bool ensurePicture(int room);
+	// Makes the map's tile colour picture (Map::picture) from the layers in names.backgroundLayers, if that has not happened
+	// yet. Reads the map file and its tilesets again. False if it could not be made (see Map::pictureError).
+	bool ensurePicture(int map);
 	// After names.backgroundLayers changed: pictures are made again when next needed
 	void forgetPictures();
 	// After the property names changed: maps are read again when next needed. The runtime state is kept.
 	void forgetMaps();
 
-	int findRoom(const std::string& name) const;           // by name, file name or path; any letter case. -1 if none
-	int roomAt(double wx, double wy) const;                 // map containing the world position, -1 if none
+	int findMap(const std::string& name) const;           // by name, file name or path; any letter case. -1 if none
+	int mapAt(double wx, double wy) const;                 // map containing the world position, -1 if none
 	// Tile of a world position: map index (-1 if none) and its tile; reads the map if needed.
 	int tileAt(double wx, double wy, int& tx, int& ty);
 	// True if the tile stops sight (it is solid).
-	bool blocksSight(int room, int tx, int ty) const { return rooms[room].isSolid(tx, ty); }
+	bool blocksSight(int map, int tx, int ty) const { return maps[map].isSolid(tx, ty); }
 	// The world rectangle covering every map.
 	bool bounds(double& x, double& y, double& w, double& h) const;
 
 	// Switches a Tiled object solid or open (any object with an area). Kept in the state, also for maps not read yet.
-	void setObjectSolid(int room, int objectId, bool solid);
-	void setObjectMarker(int room, int objectId, const std::string& marker);
-	// Works out Room::solid from the collision layers, the solid objects and the overrides.
-	void updateSolid(int room);
+	void setObjectSolid(int map, int objectId, bool solid);
+	void setObjectMarker(int map, int objectId, const std::string& marker);
+	// Works out Map::solid from the collision layers, the solid objects and the overrides.
+	void updateSolid(int map);
 
-	void touch(int room) { ++states[room].version; }
+	void touch(int map) { ++states[map].version; }
 
 private:
+	bool readWorld(const std::string& text, const std::string& worldPath, std::string& error);
 	FileReader reader_;
 	TileColors tileColors_;
 };

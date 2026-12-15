@@ -38,11 +38,6 @@ foreach ($f in "Extension.hpp","Extension.cpp","Actions.cpp","Conditions.cpp","E
 Copy-Item (Join-Path $repo "core") (Join-Path $dst "core") -Recurse -Force
 Copy-Item (Join-Path $repo "third_party") (Join-Path $dst "third_party") -Recurse -Force
 
-# Build id shown by DebugInfo$
-$sha = if ($env:GITHUB_SHA) { $env:GITHUB_SHA.Substring(0, 7) } else { "local" }
-$bid = "$sha " + (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm") + " UTC"
-Patch (Join-Path $dst "Extension.cpp") { param($t) $t.Replace("@BUILD_ID@", $bid) } ([regex]::Escape($sha))
-
 # Edittime.cpp: mute DarkEdif's update check (our extension is not in its database), replace the template's deliberate
 # '#error Add your drawing tech here' (the editor shows the extension icon only: DarkEdif's Draw* functions throw
 # 'Not implemented'), make the object resizable, and give it a sensible default size.

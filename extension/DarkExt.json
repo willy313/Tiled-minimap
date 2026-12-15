@@ -28,16 +28,16 @@
 			[
 				"Markers",
 				[
-					40,
+					2,
 					"Marker visibility",
 					true
 				],
 				[
-					40,
+					2,
 					"Make marker invisible"
 				],
 				[
-					41,
+					3,
 					"Make marker reappear"
 				],
 				"Separator",
@@ -101,144 +101,144 @@
 			[
 				"Style",
 				[
-					38,
+					14,
 					"Set minimap detail"
 				],
 				[
-					36,
+					15,
 					"Show Tiled layers as room background"
 				],
 				[
-					45,
+					16,
 					"Show fill colour only as room background"
 				],
 				"Separator",
 				[
-					16,
+					17,
 					"Set colours everywhere"
 				],
 				[
-					42,
+					18,
 					"Set section colours"
 				],
 				[
-					43,
+					19,
 					"Set map colours"
 				],
 				[
-					37,
+					20,
 					"Set opacity"
 				],
 				[
-					17,
+					21,
 					"Set outline width"
 				],
 				[
-					18,
+					22,
 					"Set unexplored opacity"
 				],
 				"Separator",
 				[
-					19,
+					23,
 					"Set minimap background"
 				]
 			],
 			[
 				"Tiled properties",
 				[
-					20,
+					24,
 					"Solids are the collisions/walls",
 					true
 				],
 				[
-					20,
+					24,
 					"Assign Tiled layers as solid"
 				],
 				[
-					21,
+					25,
 					"Assign Tiled objects as solid"
 				],
 				[
-					22,
+					26,
 					"Make Tiled object solid"
 				],
 				[
-					44,
+					27,
 					"Make Tiled object open"
 				],
 				"Separator",
 				[
-					23,
+					28,
 					"Assign Tiled properties",
 					true
 				],
 				[
-					23,
+					28,
 					"Assign Tiled section property"
 				],
 				[
-					24,
+					29,
 					"Assign Tiled fill colour property"
 				],
 				[
-					25,
+					30,
 					"Assign Tiled outline colour property"
 				]
 			],
 			[
 				"View",
 				[
-					26,
+					31,
 					"Set zoom"
 				],
 				[
-					27,
+					32,
 					"Zoom by"
 				],
 				[
-					28,
+					33,
 					"Pan by"
 				],
 				"Separator",
 				[
-					29,
+					34,
 					"Centre view on"
 				],
 				[
-					30,
+					35,
 					"Keep view centred on the player"
 				],
 				[
-					46,
+					36,
 					"Stop centring view on player"
 				],
 				[
-					31,
+					37,
 					"Fit whole world in view"
 				],
 				"Separator",
 				[
-					39,
+					38,
 					"Set view limits"
 				],
 				[
-					32,
+					39,
 					"Set minimap size"
 				]
 			],
 			[
 				"Save and load",
 				[
-					33,
+					40,
 					"Save exploration"
 				],
 				[
-					34,
+					41,
 					"Load exploration"
 				],
 				"Separator",
 				[
-					35,
+					42,
 					"Load exploration from text"
 				]
 			],
@@ -249,33 +249,33 @@
 			[
 				"Markers",
 				[
-					6,
+					0,
 					"Object overlaps marker on minimap"
 				]
 			],
 			[
 				"Exploration",
 				[
-					7,
+					1,
 					"First time discovering area",
 					true
 				],
 				[
-					7,
+					1,
 					"On section discovered"
 				],
 				[
-					5,
+					2,
 					"On map discovered"
 				],
 				"Separator",
 				[
-					8,
+					3,
 					"Entering area",
 					true
 				],
 				[
-					8,
+					3,
 					"On section entered"
 				],
 				[
@@ -284,35 +284,37 @@
 				],
 				"Separator",
 				[
-					9,
+					5,
 					"Check if area is discovered",
 					true
 				],
 				[
-					9,
+					5,
 					"Section has been discovered"
 				],
 				[
-					1,
+					6,
 					"Map has been discovered"
 				],
 				[
-					10,
+					7,
 					"All maps in world have been discovered"
 				],
 				[
-					2,
+					8,
 					"All maps in section have been discovered"
 				],
 				[
-					3,
+					9,
 					"Position has been discovered"
 				]
 			],
-			"Separator",
 			[
-				0,
-				"On error"
+				"Debug minimap",
+				[
+					10,
+					"On error"
+				]
 			],
 			"Separator"
 		],
@@ -321,147 +323,143 @@
 			[
 				"World",
 				[
-					17,
+					0,
 					"Get current world"
 				],
 				[
-					0,
+					1,
 					"Get current map"
 				],
 				[
-					23,
+					2,
 					"Get current section"
 				]
 			],
 			[
 				"Markers",
 				[
-					4,
+					3,
 					"Tiled objects",
 					true
 				],
 				[
-					4,
+					3,
 					"Get Tiled object ID at map position"
 				],
 				[
-					5,
+					4,
 					"Get marker name from Tiled object ID"
 				],
 				[
-					15,
+					5,
 					"Get Tiled object X pos from ID"
 				],
 				[
-					16,
+					6,
 					"Get Tiled object Y pos from ID"
 				],
 				"Separator",
 				[
-					13,
+					7,
 					"Minimap",
 					true
 				],
 				[
-					13,
+					7,
 					"Get marker name at minimap position"
 				],
 				[
-					14,
+					8,
 					"Get Tiled object ID at minimap position"
 				]
 			],
 			[
 				"Exploration",
 				[
-					1,
+					9,
 					"Get total explored percent"
 				],
 				[
-					19,
+					10,
 					"Get section explored percent"
 				],
 				[
-					18,
+					11,
 					"Get map explored percent"
 				],
 				"Separator",
 				[
-					22,
+					12,
 					"Get name of last discovered section"
 				],
 				[
-					21,
+					13,
 					"Get name of last discovered map"
 				]
 			],
 			[
 				"View",
 				[
-					2,
+					14,
 					"Get current zoom"
 				]
 			],
 			[
 				"Positions",
 				[
-					6,
+					15,
 					"Get minimap position from map",
 					true
 				],
 				[
-					6,
+					15,
 					"Get minimap X pos from map"
 				],
 				[
-					7,
+					16,
 					"Get minimap Y pos from map"
 				],
 				"Separator",
 				[
-					8,
+					17,
 					"Get map position from minimap",
 					true
 				],
 				[
-					8,
+					17,
 					"Get map X pos from minimap"
 				],
 				[
-					9,
+					18,
 					"Get map Y pos from minimap"
 				],
 				"Separator",
 				[
-					20,
+					19,
 					"Get name from minimap",
 					true
 				],
 				[
-					20,
+					19,
 					"Get section name from minimap X/Y pos"
 				],
 				[
-					10,
+					20,
 					"Get map name from minimap X/Y pos"
 				]
 			],
 			[
 				"Save",
 				[
-					3,
+					21,
 					"Get explored area as text"
 				]
 			],
 			[
-				"Debug",
+				"Debug minimap",
 				[
-					11,
+					22,
 					"Get last error"
-				],
-				[
-					12,
-					"Get debug info"
 				]
 			],
 			"Separator"
@@ -486,28 +484,20 @@
 				]
 			},
 			{
-				"Title": "Set marker %0 image from %1",
+				"Title": "Make marker %0 invisible",
 				"Parameters": [
 					[
 						"Text",
-						"Marker name (e.g. chest)"
-					],
-					[
-						"Object",
-						"Active object: its current image and hot spot are copied (replaces the picture from the Markers window)"
+						"Marker name. The marker is hidden everywhere until 'Make marker reappear'; saved with the exploration"
 					]
 				]
 			},
 			{
-				"Title": "Set visibility of marker %0 to %1",
+				"Title": "Make marker %0 reappear",
 				"Parameters": [
 					[
 						"Text",
-						"Marker name"
-					],
-					[
-						"Integer",
-						"0 = always, 1 = when its map is discovered, 2 = when its spot is discovered (default), 3 = always, kept at the edge of the minimap, 4 = hidden"
+						"Marker name. The marker is drawn again, with its visibility from the Markers window"
 					]
 				]
 			},
@@ -533,7 +523,7 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Tiled object ID (e.g. from an alterable value, or TiledObjectAt)"
+						"Tiled object ID (e.g. from an alterable value, or TiledObjectIDAtMapPos)"
 					],
 					[
 						"Text",
@@ -585,7 +575,7 @@
 				"Parameters": [
 					[
 						"Text",
-						"Map name (the Tiled map's file name, with or without folder and extension)"
+						"Map name (blank = the current map)"
 					]
 				]
 			},
@@ -614,22 +604,25 @@
 				]
 			},
 			{
-				"Title": "Set show walls to %0",
+				"Title": "Set minimap detail to %0",
 				"Parameters": [
 					[
-						"Integer",
-						"1 = draw walls (collision layers and solid objects), 0 = plain blocks; screen-sized blocks have no walls (overrides Minimap detail)"
+						"Text",
+						"Minimap detail: \"tiles with walls\", \"tiles without walls\" or \"screens\""
 					]
 				]
 			},
 			{
-				"Title": "Set block size to %0 tiles",
+				"Title": "Show Tiled layers %0 as room background",
 				"Parameters": [
 					[
-						"Integer",
-						"Block size in tiles, each way (1 = full detail, 0 = the Fusion window size) (overrides Minimap detail)"
+						"Text",
+						"Tile and image layer names, separated by commas (blank = every visible tile and image layer)"
 					]
 				]
+			},
+			{
+				"Title": "Show fill colour only as room background"
 			},
 			{
 				"Title": "Set colours everywhere: fill %0, outline %1",
@@ -641,6 +634,53 @@
 					[
 						"Integer",
 						"Outline colour (-1 = no outline)"
+					]
+				]
+			},
+			{
+				"Title": "Set colours of section %0: fill %1, outline %2",
+				"Parameters": [
+					[
+						"Text",
+						"Section name"
+					],
+					[
+						"Integer",
+						"Fill colour (-1 = no fill)"
+					],
+					[
+						"Integer",
+						"Outline colour (-1 = no outline)"
+					]
+				]
+			},
+			{
+				"Title": "Set colours of map %0: fill %1, outline %2",
+				"Parameters": [
+					[
+						"Text",
+						"Map name (blank = the current map)"
+					],
+					[
+						"Integer",
+						"Fill colour (-1 = no fill)"
+					],
+					[
+						"Integer",
+						"Outline colour (-1 = no outline)"
+					]
+				]
+			},
+			{
+				"Title": "Set fill opacity to %0, outline opacity to %1",
+				"Parameters": [
+					[
+						"Integer",
+						"Fill opacity 0 to 100 (0 = no fill)"
+					],
+					[
+						"Integer",
+						"Outline opacity 0 to 100 (0 = no outline)"
 					]
 				]
 			},
@@ -699,6 +739,19 @@
 					[
 						"Integer",
 						"Tiled object ID (an object marked with the solid object property, e.g. a door)"
+					],
+					[
+						"Text",
+						"Map name (blank = the current map)"
+					]
+				]
+			},
+			{
+				"Title": "Make Tiled object %0 in map %1 open",
+				"Parameters": [
+					[
+						"Integer",
+						"Tiled object ID (an object marked with the solid object property, e.g. a door). Sight passes and it is drawn as open space"
 					],
 					[
 						"Text",
@@ -781,7 +834,27 @@
 				"Title": "Keep view centred on the player"
 			},
 			{
+				"Title": "Stop centring view on player"
+			},
+			{
 				"Title": "Fit whole world in view"
+			},
+			{
+				"Title": "Set view limits: zoom from %0 to %1, keep view inside %2",
+				"Parameters": [
+					[
+						"Float",
+						"Minimum zoom, in minimap pixels per world pixel (0 = no limit)"
+					],
+					[
+						"Float",
+						"Maximum zoom (0 = no limit)"
+					],
+					[
+						"Text",
+						"Keep view inside: \"nothing\", \"world\" or \"explored area\". When the area is smaller than the minimap, it is centred"
+					]
+				]
 			},
 			{
 				"Title": "Set minimap size to %0 x %1",
@@ -819,134 +892,51 @@
 				"Parameters": [
 					[
 						"Text",
-						"Text from the ExplorationText$ expression (for games with their own save system); same contents as the file"
+						"Text from the ExploredAreaAsText$ expression (for games with their own save system); same contents as the file"
 					]
 				]
-			},
-			{
-				"Title": "Show Tiled layers %0 as room background",
-				"Parameters": [
-					[
-						"Text",
-						"Tile and image layer names, separated by commas (blank = every visible tile and image layer)"
-					]
-				]
-			},
-			{
-				"Title": "Set fill opacity to %0, outline opacity to %1",
-				"Parameters": [
-					[
-						"Integer",
-						"Fill opacity 0 to 100 (0 = no fill)"
-					],
-					[
-						"Integer",
-						"Outline opacity 0 to 100 (0 = no outline)"
-					]
-				]
-			},
-			{
-				"Title": "Set minimap detail to %0",
-				"Parameters": [
-					[
-						"Text",
-						"Minimap detail: \"tiles with walls\", \"tiles without walls\" or \"screens\""
-					]
-				]
-			},
-			{
-				"Title": "Set view limits: zoom from %0 to %1, keep view inside %2",
-				"Parameters": [
-					[
-						"Float",
-						"Minimum zoom, in minimap pixels per world pixel (0 = no limit)"
-					],
-					[
-						"Float",
-						"Maximum zoom (0 = no limit)"
-					],
-					[
-						"Text",
-						"Keep view inside: \"nothing\", \"world\" or \"explored area\". When the area is smaller than the minimap, it is centred"
-					]
-				]
-			},
-			{
-				"Title": "Make marker %0 invisible",
-				"Parameters": [
-					[
-						"Text",
-						"Marker name. The marker is hidden everywhere until 'Make marker reappear'; saved with the exploration"
-					]
-				]
-			},
-			{
-				"Title": "Make marker %0 reappear",
-				"Parameters": [
-					[
-						"Text",
-						"Marker name. The marker is drawn again, with its visibility from the Markers window"
-					]
-				]
-			},
-			{
-				"Title": "Set colours of section %0: fill %1, outline %2",
-				"Parameters": [
-					[
-						"Text",
-						"Section name"
-					],
-					[
-						"Integer",
-						"Fill colour (-1 = no fill)"
-					],
-					[
-						"Integer",
-						"Outline colour (-1 = no outline)"
-					]
-				]
-			},
-			{
-				"Title": "Set colours of map %0: fill %1, outline %2",
-				"Parameters": [
-					[
-						"Text",
-						"Map name (blank = the current map)"
-					],
-					[
-						"Integer",
-						"Fill colour (-1 = no fill)"
-					],
-					[
-						"Integer",
-						"Outline colour (-1 = no outline)"
-					]
-				]
-			},
-			{
-				"Title": "Make Tiled object %0 in map %1 open",
-				"Parameters": [
-					[
-						"Integer",
-						"Tiled object ID (an object marked with the solid object property, e.g. a door). Sight passes and it is drawn as open space"
-					],
-					[
-						"Text",
-						"Map name (blank = the current map)"
-					]
-				]
-			},
-			{
-				"Title": "Show fill colour only as room background"
-			},
-			{
-				"Title": "Stop centring view on player"
 			}
 		],
 		"Conditions": [
 			{
-				"Title": "%o : On error",
+				"Title": "%o : %0 overlaps marker %1 on the minimap",
+				"Triggered": false,
+				"Parameters": [
+					[
+						"Object",
+						"Object to test (e.g. a mouse pointer or cursor object); the instances that overlap a marker stay selected"
+					],
+					[
+						"Text",
+						"Marker name (blank = any marker). Only markers drawn on the minimap count"
+					]
+				]
+			},
+			{
+				"Title": "%o : On section discovered",
 				"Triggered": true
+			},
+			{
+				"Title": "%o : On map discovered",
+				"Triggered": true
+			},
+			{
+				"Title": "%o : On section entered",
+				"Triggered": true
+			},
+			{
+				"Title": "%o : On map entered",
+				"Triggered": true
+			},
+			{
+				"Title": "%o : Section %0 has been discovered",
+				"Triggered": false,
+				"Parameters": [
+					[
+						"Text",
+						"Section name (blank = the current map's section)"
+					]
+				]
 			},
 			{
 				"Title": "%o : Map %0 has been discovered",
@@ -957,6 +947,10 @@
 						"Map name (blank = the current map)"
 					]
 				]
+			},
+			{
+				"Title": "%o : All maps in the world have been discovered",
+				"Triggered": false
 			},
 			{
 				"Title": "%o : All maps in section %0 have been discovered",
@@ -983,226 +977,110 @@
 				]
 			},
 			{
-				"Title": "%o : On map entered",
+				"Title": "%o : On error",
 				"Triggered": true
-			},
-			{
-				"Title": "%o : On map discovered",
-				"Triggered": true
-			},
-			{
-				"Title": "%o : %0 overlaps marker %1 on the minimap",
-				"Triggered": false,
-				"Parameters": [
-					[
-						"Object",
-						"Object to test (e.g. a mouse pointer or cursor object); the instances that overlap a marker stay selected"
-					],
-					[
-						"Text",
-						"Marker name (blank = any marker). Only markers drawn on the minimap count"
-					]
-				]
-			},
-			{
-				"Title": "%o : On section discovered",
-				"Triggered": true
-			},
-			{
-				"Title": "%o : On section entered",
-				"Triggered": true
-			},
-			{
-				"Title": "%o : Section %0 has been discovered",
-				"Triggered": false,
-				"Parameters": [
-					[
-						"Text",
-						"Section name (blank = the current map's section)"
-					]
-				]
-			},
-			{
-				"Title": "%o : All maps in the world have been discovered",
-				"Triggered": false
 			}
 		],
 		"Expressions": [
-			{
-				"Title": "CurrentMap$(",
-				"Returns": "Text"
-			},
-			{
-				"Title": "ExploredPercent(",
-				"Returns": "Float"
-			},
-			{
-				"Title": "Zoom(",
-				"Returns": "Float"
-			},
-			{
-				"Title": "ExplorationText$(",
-				"Returns": "Text"
-			},
-			{
-				"Title": "TiledObjectAt(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"X pos"
-					],
-					[
-						"Integer",
-						"Y pos"
-					]
-				]
-			},
-			{
-				"Title": "TiledObjectMarker$(",
-				"Returns": "Text",
-				"Parameters": [
-					[
-						"Integer",
-						"Tiled object ID"
-					],
-					[
-						"Text",
-						"Map name (blank = current)"
-					]
-				]
-			},
-			{
-				"Title": "MinimapXOf(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"X pos"
-					]
-				]
-			},
-			{
-				"Title": "MinimapYOf(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"Y pos"
-					]
-				]
-			},
-			{
-				"Title": "MapXAt(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"X pos on minimap"
-					]
-				]
-			},
-			{
-				"Title": "MapYAt(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"Y pos on minimap"
-					]
-				]
-			},
-			{
-				"Title": "MapAt$(",
-				"Returns": "Text",
-				"Parameters": [
-					[
-						"Integer",
-						"X pos on minimap"
-					],
-					[
-						"Integer",
-						"Y pos on minimap"
-					]
-				]
-			},
-			{
-				"Title": "Error$(",
-				"Returns": "Text"
-			},
-			{
-				"Title": "DebugInfo$(",
-				"Returns": "Text"
-			},
-			{
-				"Title": "MarkerOnMinimapAt$(",
-				"Returns": "Text",
-				"Parameters": [
-					[
-						"Integer",
-						"X pos on minimap"
-					],
-					[
-						"Integer",
-						"Y pos on minimap"
-					]
-				]
-			},
-			{
-				"Title": "TiledObjectOnMinimapAt(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"X pos on minimap"
-					],
-					[
-						"Integer",
-						"Y pos on minimap"
-					]
-				]
-			},
-			{
-				"Title": "TiledObjectX(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"Tiled object ID"
-					],
-					[
-						"Text",
-						"Map name (blank = current)"
-					]
-				]
-			},
-			{
-				"Title": "TiledObjectY(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"Tiled object ID"
-					],
-					[
-						"Text",
-						"Map name (blank = current)"
-					]
-				]
-			},
 			{
 				"Title": "CurrentWorld$(",
 				"Returns": "Text"
 			},
 			{
-				"Title": "MapExploredPercent(",
-				"Returns": "Float",
+				"Title": "CurrentMap$(",
+				"Returns": "Text"
+			},
+			{
+				"Title": "CurrentSection$(",
+				"Returns": "Text"
+			},
+			{
+				"Title": "TiledObjectIDAtMapPos(",
+				"Returns": "Integer",
 				"Parameters": [
+					[
+						"Integer",
+						"X pos"
+					],
+					[
+						"Integer",
+						"Y pos"
+					]
+				]
+			},
+			{
+				"Title": "MarkerNameFromTiledObjectID$(",
+				"Returns": "Text",
+				"Parameters": [
+					[
+						"Integer",
+						"Tiled object ID"
+					],
 					[
 						"Text",
 						"Map name (blank = current)"
 					]
 				]
+			},
+			{
+				"Title": "TiledObjectXPos(",
+				"Returns": "Integer",
+				"Parameters": [
+					[
+						"Integer",
+						"Tiled object ID"
+					],
+					[
+						"Text",
+						"Map name (blank = current)"
+					]
+				]
+			},
+			{
+				"Title": "TiledObjectYPos(",
+				"Returns": "Integer",
+				"Parameters": [
+					[
+						"Integer",
+						"Tiled object ID"
+					],
+					[
+						"Text",
+						"Map name (blank = current)"
+					]
+				]
+			},
+			{
+				"Title": "MarkerNameAtMinimapPos$(",
+				"Returns": "Text",
+				"Parameters": [
+					[
+						"Integer",
+						"X pos on minimap"
+					],
+					[
+						"Integer",
+						"Y pos on minimap"
+					]
+				]
+			},
+			{
+				"Title": "TiledObjectIDAtMinimapPos(",
+				"Returns": "Integer",
+				"Parameters": [
+					[
+						"Integer",
+						"X pos on minimap"
+					],
+					[
+						"Integer",
+						"Y pos on minimap"
+					]
+				]
+			},
+			{
+				"Title": "TotalExploredPercent(",
+				"Returns": "Float"
 			},
 			{
 				"Title": "SectionExploredPercent(",
@@ -1215,7 +1093,69 @@
 				]
 			},
 			{
-				"Title": "SectionAt$(",
+				"Title": "MapExploredPercent(",
+				"Returns": "Float",
+				"Parameters": [
+					[
+						"Text",
+						"Map name (blank = current)"
+					]
+				]
+			},
+			{
+				"Title": "LastDiscoveredSection$(",
+				"Returns": "Text"
+			},
+			{
+				"Title": "LastDiscoveredMap$(",
+				"Returns": "Text"
+			},
+			{
+				"Title": "CurrentZoom(",
+				"Returns": "Float"
+			},
+			{
+				"Title": "MinimapXPosFromMap(",
+				"Returns": "Integer",
+				"Parameters": [
+					[
+						"Integer",
+						"X pos"
+					]
+				]
+			},
+			{
+				"Title": "MinimapYPosFromMap(",
+				"Returns": "Integer",
+				"Parameters": [
+					[
+						"Integer",
+						"Y pos"
+					]
+				]
+			},
+			{
+				"Title": "MapXPosFromMinimap(",
+				"Returns": "Integer",
+				"Parameters": [
+					[
+						"Integer",
+						"X pos on minimap"
+					]
+				]
+			},
+			{
+				"Title": "MapYPosFromMinimap(",
+				"Returns": "Integer",
+				"Parameters": [
+					[
+						"Integer",
+						"Y pos on minimap"
+					]
+				]
+			},
+			{
+				"Title": "SectionNameFromMinimapPos$(",
 				"Returns": "Text",
 				"Parameters": [
 					[
@@ -1229,15 +1169,25 @@
 				]
 			},
 			{
-				"Title": "LastDiscoveredMap$(",
+				"Title": "MapNameFromMinimapPos$(",
+				"Returns": "Text",
+				"Parameters": [
+					[
+						"Integer",
+						"X pos on minimap"
+					],
+					[
+						"Integer",
+						"Y pos on minimap"
+					]
+				]
+			},
+			{
+				"Title": "ExploredAreaAsText$(",
 				"Returns": "Text"
 			},
 			{
-				"Title": "LastDiscoveredSection$(",
-				"Returns": "Text"
-			},
-			{
-				"Title": "CurrentSection$(",
+				"Title": "LastError$(",
 				"Returns": "Text"
 			}
 		],

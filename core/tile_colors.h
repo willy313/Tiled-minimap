@@ -1,4 +1,4 @@
-// One colour per tile, for the "Tiled layers" map background: each tile of a tileset is reduced to the average colour of its
+// One colour per tile, for the room background (Tiled layers): each tile of a tileset is reduced to the average colour of its
 // picture, and a map becomes a small picture with one pixel per tile. Plain C++17, no Fusion dependencies.
 #pragma once
 #include <cstdint>

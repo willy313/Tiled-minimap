@@ -45,7 +45,7 @@ Other words:
   player. *Add marker on Tiled objects by class or name* is a rule: it also covers maps not read yet; running it again for the
   same class or name replaces the marker, and a blank marker name removes the rule.
 - *Change marker on one Tiled object* gives one Tiled object (by its ID) another marker: a chest shown as `chest closed` becomes
-  `chest open`, and a blank name hides it. `TiledObjectMarker$(` gives the marker an object shows.
+  `chest open`, and a blank name hides it. `MarkerNameFromTiledObjectID$(` gives the marker an object shows.
 - **Solid** tiles are walls: they stop sight and are drawn as walls. Static walls come from the solid Tiled layers; walls that can
   change (doors) are Tiled objects with the solid object property, switched with *Make Tiled object solid* and *Make Tiled object open*.
 
@@ -134,15 +134,15 @@ groups are found. Tilesets and their images are only read for *Show Tiled layers
   - Each map's colours are worked out the first time the map is drawn: a tileset is read once (its image is decoded, reduced to
     one colour per tile and dropped), then each map costs one pixel per tile. A 1024 x 1024 tileset image takes about 15 to 30 ms
     to decode; drawing costs about the same as the fill colour.
-  - A map whose tileset or image cannot be read fires **On error** once (`Error$(` names the file) and is drawn with the fill
+  - A map whose tileset or image cannot be read fires **On error** once (`LastError$(` names the file) and is drawn with the fill
     colour.
 - **Colours**: each part (fill, outline) comes from, in order of precedence, *Set map colours*, the map's Tiled colour
   properties, *Set section colours*, then everywhere (the Fill and Outline colour properties, or *Set colours everywhere*). -1 = none.
 - **Marker visibility**: Always, When its map is discovered, When its position is discovered (the default), Always, kept at the
   edge (of the minimap), or Hidden.
-- **Minimap positions** (`MinimapXOf(`, `MapXAt(`, `MapAt$(`, `SectionAt$(`) are Fusion frame coordinates on the layer of the
-  minimap object. Put your own Fusion object on the same layer at `MinimapXOf(x)`, `MinimapYOf(y)` to show it on the minimap;
-  use `MapXAt(XMouse)` to find the map position that was clicked. (`MapXAt(` and `MapYAt(` were called `GameXAt(` and `GameYAt(`.)
+- **Minimap positions** (`MinimapXPosFromMap(`, `MapXPosFromMinimap(`, `MapNameFromMinimapPos$(`, `SectionNameFromMinimapPos$(`) are Fusion frame coordinates on the layer of the
+  minimap object. Put your own Fusion object on the same layer at `MinimapXPosFromMap(x)`, `MinimapYPosFromMap(y)` to show it on the minimap;
+  use `MapXPosFromMinimap(XMouse)` to find the map position that was clicked. (`MapXPosFromMinimap(` and `MapYPosFromMinimap(` were called `GameXAt(` and `GameYAt(`.)
 
 ## View
 
@@ -167,15 +167,15 @@ last frame do not. Where markers overlap, the top one counts (the player's marke
 - **Object overlaps marker on minimap** (condition): the instances of an object (a cursor, a mouse pointer object, or any object
   on the minimap's layer) whose box overlaps a marker stay selected. Give a marker name, or leave it blank for any marker. Use it
   with any input: a mouse click, a key, a gamepad button.
-- `MarkerOnMinimapAt$(x, y)` gives the marker drawn at a point of the minimap (frame coordinates), blank if none.
-- `TiledObjectOnMinimapAt(x, y)` gives the Tiled object whose marker is drawn there, -1 if none. `MapAt$(x, y)` gives its map
-  (or the map of the point), and `TiledObjectX(id, map)`, `TiledObjectY(id, map)` its position in that map.
+- `MarkerNameAtMinimapPos$(x, y)` gives the marker drawn at a point of the minimap (frame coordinates), blank if none.
+- `TiledObjectIDAtMinimapPos(x, y)` gives the Tiled object whose marker is drawn there, -1 if none. `MapNameFromMinimapPos$(x, y)` gives its map
+  (or the map of the point), and `TiledObjectXPos(id, map)`, `TiledObjectYPos(id, map)` its position in that map.
 
-Fast travel to a save point: on a click where `TiledObjectOnMinimapAt(XMouse, YMouse)` is not -1, keep the ID and
-`MapAt$(XMouse, YMouse)` in values, jump to the frame of that map, and put the player at `TiledObjectX(id, map)`,
-`TiledObjectY(id, map)`.
+Fast travel to a save point: on a click where `TiledObjectIDAtMinimapPos(XMouse, YMouse)` is not -1, keep the ID and
+`MapNameFromMinimapPos$(XMouse, YMouse)` in values, jump to the frame of that map, and put the player at `TiledObjectXPos(id, map)`,
+`TiledObjectYPos(id, map)`.
 
-`TiledObjectAt(x, y)` gives the Tiled object at a map position (not a minimap one), -1 if none.
+`TiledObjectIDAtMapPos(x, y)` gives the Tiled object at a map position (not a minimap one), -1 if none.
 
 ## Events for maps
 
@@ -192,12 +192,12 @@ Fast travel to a save point: on a click where `TiledObjectOnMinimapAt(XMouse, YM
   discovered* or at any time later (they are cleared when the exploration is reset). In *On map entered* and *On section
   entered*, `CurrentMap$(` and `CurrentSection$(` give where the player is (with one map per frame).
 - `MapExploredPercent(map)` and `SectionExploredPercent(section)` give how much of a
-  map or section was visited (blank = the current map, or its section); `ExploredPercent(` gives it for the whole world, and
+  map or section was visited (blank = the current map, or its section); `TotalExploredPercent(` gives it for the whole world, and
   `CurrentWorld$(` the world file that is loaded.
 
 ## Saving
 
-*Save exploration* writes a file (folders are created); *Load exploration* reads it. `ExplorationText$(` gives the same
+*Save exploration* writes a file (folders are created); *Load exploration* reads it. `ExploredAreaAsText$(` gives the same
 contents as one line of text, for games with their own save system; *Load exploration from text* puts it back. It holds the
 discovered tiles, which maps were entered or revealed, the solid objects switched on or off, the markers given to Tiled objects,
 which Tiled objects are shown as which marker, the marker visibilities and the markers made invisible. Maps are stored by name and objects by Tiled object ID, so a save
@@ -205,7 +205,7 @@ still loads after you add maps. Markers of Fusion objects and the player are not
 
 ## Errors
 
-Actions with a bad argument, and maps that cannot be read, fire **On error**; `Error$(` (*Get last error*) gives the message.
+Actions with a bad argument, and maps that cannot be read, fire **On error**; `LastError$(` (*Get last error*) gives the message.
 Choices in action parameters are words (`"sight"`, `"class"`), matched ignoring letter case. `DebugInfo$(` shows the
 build, what was loaded, the view, and draw counters, which helps when something does not appear.
 

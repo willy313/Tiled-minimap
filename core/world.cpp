@@ -8,7 +8,7 @@
 
 namespace minimap {
 
-bool RoomState::raise(const Room& r, int tx, int ty, uint8_t level) {
+bool MapState::raise(const Map& r, int tx, int ty, uint8_t level) {
 	if (tx < 0 || ty < 0 || tx >= r.cols || ty >= r.rows || tiles.empty()) { return false; }
 	uint8_t& t = tiles[(size_t)ty * r.cols + tx];
 	if (t >= level) { return false; }
@@ -17,12 +17,12 @@ bool RoomState::raise(const Room& r, int tx, int ty, uint8_t level) {
 	return true;
 }
 
-const std::string* RoomState::objectMarker(int id) const {
+const std::string* MapState::objectMarker(int id) const {
 	const auto it = objectMarkers.find(id);
 	return it == objectMarkers.end() ? nullptr : &it->second;
 }
 
-const TiledObject* Room::findObject(int id) const {
+const TiledObject* Map::findObject(int id) const {
 	for (const TiledObject& o : objects) { if (o.id == id) { return &o; } }
 	return nullptr;
 }
@@ -50,7 +50,7 @@ static std::vector<std::string> splitNames(const std::string& list) {
 // World file
 // ------------------------------------------------------------------------------------------------
 void World::clear() {
-	rooms.clear();
+	maps.clear();
 	states.clear();
 	tileColors_.clear();
 }
@@ -65,37 +65,47 @@ bool World::load(const std::string& worldPath, const FileReader& reader, std::st
 bool World::loadFromText(const std::string& text, const std::string& worldPath, const FileReader& reader, std::string& error) {
 	clear();
 	reader_ = reader;
+	try {   // a value of an unexpected type must not crash the game
+		return readWorld(text, worldPath, error);
+	} catch (const std::exception& e) {
+		clear();
+		error = "Could not read the world file " + worldPath + ": " + e.what();
+		return false;
+	}
+}
+
+bool World::readWorld(const std::string& text, const std::string& worldPath, std::string& error) {
 	const nlohmann::json j = nlohmann::json::parse(text, nullptr, false);
 	if (j.is_discarded() || !j.is_object()) { error = "The world file is not valid JSON: " + worldPath; return false; }
 	const auto num = [](const nlohmann::json& o, const char* k) { return o.contains(k) && o[k].is_number() ? (int)std::lround(o[k].get<double>()) : 0; };
 	if (j.contains("maps") && j["maps"].is_array()) {
 		for (const auto& m : j["maps"]) {
 			if (!m.is_object() || !m.contains("fileName") || !m["fileName"].is_string()) { continue; }
-			Room r;
+			Map r;
 			r.fileName = m["fileName"].get<std::string>();
 			r.name = nameFromFile(r.fileName);
 			r.path = joinPath(folderOf(worldPath), r.fileName);
 			r.x = num(m, "x"); r.y = num(m, "y");
 			r.width = num(m, "width"); r.height = num(m, "height");
-			rooms.push_back(std::move(r));
+			maps.push_back(std::move(r));
 		}
 	}
-	if (rooms.empty()) {
+	if (maps.empty()) {
 		const bool patterns = j.contains("patterns") && j["patterns"].is_array() && !j["patterns"].empty();
 		error = patterns ? "The world file only places maps by pattern, which is not supported. Place the maps one by one in Tiled's world view: " + worldPath
 		                 : "The world file lists no maps. Add maps to the world in Tiled first: " + worldPath;
 		return false;
 	}
-	states.assign(rooms.size(), RoomState());
-	// Rooms with no size in the world file need their map now, or they could never be found by position.
-	for (size_t i = 0; i < rooms.size(); ++i) {
-		if (rooms[i].width <= 0 || rooms[i].height <= 0) { ensureLoaded((int)i); }
+	states.assign(maps.size(), MapState());
+	// Maps with no size in the world file are read now, or they could never be found by position.
+	for (size_t i = 0; i < maps.size(); ++i) {
+		if (maps[i].width <= 0 || maps[i].height <= 0) { ensureLoaded((int)i); }
 	}
 	return true;
 }
 
 // ------------------------------------------------------------------------------------------------
-// Reading a room's map
+// Reading a map file
 // ------------------------------------------------------------------------------------------------
 static bool insidePolygon(const std::vector<std::pair<double, double>>& pts, double px, double py) {
 	bool inside = false;
@@ -107,7 +117,7 @@ static bool insidePolygon(const std::vector<std::pair<double, double>>& pts, dou
 }
 
 // The tiles whose centre lies inside the object's shape. Bounding box in map pixels in minX..maxY.
-static std::vector<int> objectTiles(const MapObject& o, const Room& room, double& minX, double& minY, double& maxX, double& maxY) {
+static std::vector<int> objectTiles(const MapObject& o, const Map& map, double& minX, double& minY, double& maxX, double& maxY) {
 	std::vector<int> tiles;
 	minX = o.x; minY = o.y; maxX = o.x + o.width; maxY = o.y + o.height;
 	if (o.shape == MapObject::Shape::Polygon || o.shape == MapObject::Shape::Polyline) {
@@ -117,82 +127,82 @@ static std::vector<int> objectTiles(const MapObject& o, const Room& room, double
 	}
 	if (o.shape == MapObject::Shape::Point || o.shape == MapObject::Shape::Polyline) { return tiles; }   // no area
 	if (o.shape == MapObject::Shape::Polygon && o.points.size() < 3) { return tiles; }
-	const int tx0 = std::max(0, (int)std::floor(minX / room.tileW)), tx1 = std::min(room.cols - 1, (int)std::floor(maxX / room.tileW));
-	const int ty0 = std::max(0, (int)std::floor(minY / room.tileH)), ty1 = std::min(room.rows - 1, (int)std::floor(maxY / room.tileH));
+	const int tx0 = std::max(0, (int)std::floor(minX / map.tileW)), tx1 = std::min(map.cols - 1, (int)std::floor(maxX / map.tileW));
+	const int ty0 = std::max(0, (int)std::floor(minY / map.tileH)), ty1 = std::min(map.rows - 1, (int)std::floor(maxY / map.tileH));
 	for (int ty = ty0; ty <= ty1; ++ty) {
 		for (int tx = tx0; tx <= tx1; ++tx) {
-			const double cx = (tx + 0.5) * room.tileW, cy = (ty + 0.5) * room.tileH;
+			const double cx = (tx + 0.5) * map.tileW, cy = (ty + 0.5) * map.tileH;
 			bool inside = false;
 			if (o.shape == MapObject::Shape::Rectangle) { inside = cx >= minX && cx < maxX && cy >= minY && cy < maxY; }
 			else if (o.shape == MapObject::Shape::Ellipse) {
 				const double rx = o.width / 2, ry = o.height / 2;
 				if (rx > 0 && ry > 0) { const double dx = (cx - o.x - rx) / rx, dy = (cy - o.y - ry) / ry; inside = dx * dx + dy * dy <= 1.0; }
 			} else { inside = insidePolygon(o.points, cx, cy); }
-			if (inside) { tiles.push_back(ty * room.cols + tx); }
+			if (inside) { tiles.push_back(ty * map.cols + tx); }
 		}
 	}
 	return tiles;
 }
 
 bool World::ensureLoaded(int index) {
-	if (index < 0 || index >= (int)rooms.size()) { return false; }
-	Room& room = rooms[index];
-	if (room.loaded) { return true; }
-	if (!room.loadError.empty()) { return false; }   // failed before: don't retry every frame
+	if (index < 0 || index >= (int)maps.size()) { return false; }
+	Map& map = maps[index];
+	if (map.loaded) { return true; }
+	if (!map.loadError.empty()) { return false; }   // failed before: don't retry every frame
 
 	std::string text, error;
-	MapFile map;
-	if (!reader_ || !reader_(room.path, text)) { room.loadError = "Could not read the map file: " + room.path; return false; }
-	if (!parseMap(text, room.path, map, error)) { room.loadError = error; return false; }
+	MapFile file;
+	if (!reader_ || !reader_(map.path, text)) { map.loadError = "Could not read the map file: " + map.path; return false; }
+	if (!parseMap(text, map.path, file, error)) { map.loadError = error; return false; }
 
-	room.tileW = map.tileWidth; room.tileH = map.tileHeight;
-	room.cols = map.width; room.rows = map.height;
-	if (room.width <= 0 || room.height <= 0) { room.width = map.width * map.tileWidth; room.height = map.height * map.tileHeight; }
+	map.tileW = file.tileWidth; map.tileH = file.tileHeight;
+	map.cols = file.width; map.rows = file.height;
+	if (map.width <= 0 || map.height <= 0) { map.width = file.width * file.tileWidth; map.height = file.height * file.tileHeight; }
 
 	// Map properties
-	const auto prop = [&](const std::string& name) { return name.empty() ? nullptr : findProperty(map.properties, name); };
+	const auto prop = [&](const std::string& name) { return name.empty() ? nullptr : findProperty(file.properties, name); };
 	const std::string* p = prop(names.section);
-	room.section = p ? *p : std::string();
-	room.hasFillColor = (p = prop(names.fillColor)) && parseColor(*p, room.fillColor);
-	room.hasOutlineColor = (p = prop(names.outlineColor)) && parseColor(*p, room.outlineColor);
+	map.section = p ? *p : std::string();
+	map.hasFillColor = (p = prop(names.fillColor)) && parseColor(*p, map.fillColor);
+	map.hasOutlineColor = (p = prop(names.outlineColor)) && parseColor(*p, map.outlineColor);
 
 	// Solid tiles from the collision layers
-	room.layerSolid.assign((size_t)room.cols * room.rows, 0);
+	map.layerSolid.assign((size_t)map.cols * map.rows, 0);
 	const std::vector<std::string> layerNames = splitNames(names.collisionLayers);
-	for (const TileLayer& layer : map.tileLayers) {
+	for (const TileLayer& layer : file.tileLayers) {
 		if (std::find(layerNames.begin(), layerNames.end(), lowerCase(layer.name)) == layerNames.end()) { continue; }
-		for (int ty = 0; ty < room.rows; ++ty) {
-			for (int tx = 0; tx < room.cols; ++tx) {
-				if (layer.at(tx, ty) != 0) { room.layerSolid[(size_t)ty * room.cols + tx] = 1; }
+		for (int ty = 0; ty < map.rows; ++ty) {
+			for (int tx = 0; tx < map.cols; ++tx) {
+				if (layer.at(tx, ty) != 0) { map.layerSolid[(size_t)ty * map.cols + tx] = 1; }
 			}
 		}
 	}
 
 	// Objects
-	room.objects.clear();
-	for (const MapObject& o : map.objects) {
+	map.objects.clear();
+	for (const MapObject& o : file.objects) {
 		TiledObject t;
 		t.id = o.id;
 		t.name = o.name;
 		t.className = o.className;
 		double minX, minY, maxX, maxY;
-		t.tiles = objectTiles(o, room, minX, minY, maxX, maxY);
-		t.left = room.x + minX; t.top = room.y + minY;
-		t.right = room.x + maxX; t.bottom = room.y + maxY;
+		t.tiles = objectTiles(o, map, minX, minY, maxX, maxY);
+		t.left = map.x + minX; t.top = map.y + minY;
+		t.right = map.x + maxX; t.bottom = map.y + maxY;
 		t.x = (t.left + t.right) / 2;
 		t.y = (t.top + t.bottom) / 2;
 		const std::string* s = names.solidObject.empty() ? nullptr : findProperty(o.properties, names.solidObject);
 		t.solidAtStart = s && isTrue(*s);
-		room.objects.push_back(std::move(t));
+		map.objects.push_back(std::move(t));
 	}
-	room.solid.assign(room.layerSolid.size(), 0);
-	room.loaded = true;
+	map.solid.assign(map.layerSolid.size(), 0);
+	map.loaded = true;
 	updateSolid(index);
 	++mapsRead;
 
 	// Discovered tiles survive a re-read if the map still has the same size
-	RoomState& st = states[index];
-	if (st.tiles.size() != room.solid.size()) { st.tiles.assign(room.solid.size(), Hidden); }
+	MapState& st = states[index];
+	if (st.tiles.size() != map.solid.size()) { st.tiles.assign(map.solid.size(), Hidden); }
 	st.discovered = st.revealed || std::any_of(st.tiles.begin(), st.tiles.end(), [](uint8_t t) { return t != Hidden; });
 	if (st.revealed) { for (uint8_t& t : st.tiles) { t = std::max<uint8_t>(t, Known); } }
 	touch(index);
@@ -200,41 +210,41 @@ bool World::ensureLoaded(int index) {
 }
 
 void World::ensureAllLoaded() {
-	for (size_t i = 0; i < rooms.size(); ++i) { ensureLoaded((int)i); }
+	for (size_t i = 0; i < maps.size(); ++i) { ensureLoaded((int)i); }
 }
 
 void World::forgetMaps() {
-	for (size_t i = 0; i < rooms.size(); ++i) {
-		rooms[i].loaded = false;
-		rooms[i].loadError.clear();
+	for (size_t i = 0; i < maps.size(); ++i) {
+		maps[i].loaded = false;
+		maps[i].loadError.clear();
 		touch((int)i);
 	}
 }
 
 bool World::ensurePicture(int index) {
 	if (!ensureLoaded(index)) { return false; }
-	Room& room = rooms[index];
-	if (room.pictureRead) { return !room.picture.empty(); }
-	room.pictureRead = true;
-	room.pictureError.clear();
-	room.picture.clear();
+	Map& map = maps[index];
+	if (map.pictureRead) { return !map.picture.empty(); }
+	map.pictureRead = true;
+	map.pictureError.clear();
+	map.picture.clear();
 	std::string text, error;
-	MapFile map;
-	if (!reader_ || !reader_(room.path, text)) { room.pictureError = "Could not read the map file: " + room.path; return false; }
-	if (!parseMap(text, room.path, map, error)) { room.pictureError = error; return false; }
-	if (map.width != room.cols || map.height != room.rows) { room.pictureError = room.path + ": the map changed size while the game ran."; return false; }
+	MapFile file;
+	if (!reader_ || !reader_(map.path, text)) { map.pictureError = "Could not read the map file: " + map.path; return false; }
+	if (!parseMap(text, map.path, file, error)) { map.pictureError = error; return false; }
+	if (file.width != map.cols || file.height != map.rows) { map.pictureError = map.path + ": the map changed size while the game ran."; return false; }
 	std::vector<uint32_t> picture;
-	if (!tileColors_.mapPicture(map, room.path, names.backgroundLayers, reader_, picture, room.pictureError)) { return false; }
-	room.picture.swap(picture);
+	if (!tileColors_.mapPicture(file, map.path, names.backgroundLayers, reader_, picture, map.pictureError)) { return false; }
+	map.picture.swap(picture);
 	++picturesMade;
 	return true;
 }
 
 void World::forgetPictures() {   // the tilesets' colours are kept: they do not depend on the layers
-	for (size_t i = 0; i < rooms.size(); ++i) {
-		rooms[i].pictureRead = false;
-		rooms[i].pictureError.clear();
-		rooms[i].picture.clear();
+	for (size_t i = 0; i < maps.size(); ++i) {
+		maps[i].pictureRead = false;
+		maps[i].pictureError.clear();
+		maps[i].picture.clear();
 		touch((int)i);
 	}
 }
@@ -242,35 +252,35 @@ void World::forgetPictures() {   // the tilesets' colours are kept: they do not 
 // ------------------------------------------------------------------------------------------------
 // Lookups
 // ------------------------------------------------------------------------------------------------
-int World::findRoom(const std::string& name) const {
+int World::findMap(const std::string& name) const {
 	const std::string wanted = lowerCase(name), bare = lowerCase(nameFromFile(name));
-	for (size_t i = 0; i < rooms.size(); ++i) {
-		if (lowerCase(rooms[i].name) == bare || lowerCase(rooms[i].fileName) == wanted || lowerCase(rooms[i].path) == wanted) { return (int)i; }
+	for (size_t i = 0; i < maps.size(); ++i) {
+		if (lowerCase(maps[i].name) == bare || lowerCase(maps[i].fileName) == wanted || lowerCase(maps[i].path) == wanted) { return (int)i; }
 	}
 	return -1;
 }
 
-int World::roomAt(double wx, double wy) const {
-	for (size_t i = 0; i < rooms.size(); ++i) {
-		if (rooms[i].contains(wx, wy)) { return (int)i; }
+int World::mapAt(double wx, double wy) const {
+	for (size_t i = 0; i < maps.size(); ++i) {
+		if (maps[i].contains(wx, wy)) { return (int)i; }
 	}
 	return -1;
 }
 
 int World::tileAt(double wx, double wy, int& tx, int& ty) {
-	const int r = roomAt(wx, wy);
+	const int r = mapAt(wx, wy);
 	if (r < 0 || !ensureLoaded(r)) { return -1; }
-	tx = (int)std::floor((wx - rooms[r].x) / rooms[r].tileW);
-	ty = (int)std::floor((wy - rooms[r].y) / rooms[r].tileH);
-	if (tx < 0 || ty < 0 || tx >= rooms[r].cols || ty >= rooms[r].rows) { return -1; }   // world size bigger than the map
+	tx = (int)std::floor((wx - maps[r].x) / maps[r].tileW);
+	ty = (int)std::floor((wy - maps[r].y) / maps[r].tileH);
+	if (tx < 0 || ty < 0 || tx >= maps[r].cols || ty >= maps[r].rows) { return -1; }   // world size bigger than the map
 	return r;
 }
 
 bool World::bounds(double& x, double& y, double& w, double& h) const {
 	bool any = false;
 	double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-	for (size_t i = 0; i < rooms.size(); ++i) {
-		const Room& r = rooms[i];
+	for (size_t i = 0; i < maps.size(); ++i) {
+		const Map& r = maps[i];
 		if (!any) { x0 = r.x; y0 = r.y; x1 = r.x + r.width; y1 = r.y + r.height; any = true; continue; }
 		x0 = std::min(x0, (double)r.x); y0 = std::min(y0, (double)r.y);
 		x1 = std::max(x1, (double)r.x + r.width); y1 = std::max(y1, (double)r.y + r.height);
@@ -283,26 +293,26 @@ bool World::bounds(double& x, double& y, double& w, double& h) const {
 // Solid objects and object markers
 // ------------------------------------------------------------------------------------------------
 void World::updateSolid(int index) {
-	Room& room = rooms[index];
-	if (!room.loaded) { return; }
-	room.solid = room.layerSolid;
-	const RoomState& st = states[index];
-	for (const TiledObject& o : room.objects) {
+	Map& map = maps[index];
+	if (!map.loaded) { return; }
+	map.solid = map.layerSolid;
+	const MapState& st = states[index];
+	for (const TiledObject& o : map.objects) {
 		const auto over = st.solidOverrides.find(o.id);
 		if (over != st.solidOverrides.end() ? over->second : o.solidAtStart) {
-			for (int t : o.tiles) { room.solid[(size_t)t] = 1; }
+			for (int t : o.tiles) { map.solid[(size_t)t] = 1; }
 		}
 	}
 }
 
-void World::setObjectSolid(int room, int objectId, bool solid) {
-	states[room].solidOverrides[objectId] = solid;
-	updateSolid(room);
-	touch(room);
+void World::setObjectSolid(int map, int objectId, bool solid) {
+	states[map].solidOverrides[objectId] = solid;
+	updateSolid(map);
+	touch(map);
 }
 
-void World::setObjectMarker(int room, int objectId, const std::string& marker) {
-	states[room].objectMarkers[objectId] = marker;
+void World::setObjectMarker(int map, int objectId, const std::string& marker) {
+	states[map].objectMarkers[objectId] = marker;
 }
 
 }  // namespace minimap

@@ -5,13 +5,13 @@
 
 namespace minimap {
 
-Colors Style::colorsFor(const Room& room) const {
+Colors Style::colorsFor(const Map& map) const {
 	Colors c = everywhere;
-	const auto sec = sections.find(lowerCase(room.section));
-	if (!room.section.empty() && sec != sections.end()) { c = sec->second; }
-	if (room.hasFillColor) { c.fill = (int32_t)room.fillColor; }
-	if (room.hasOutlineColor) { c.outline = (int32_t)room.outlineColor; }
-	const auto own = maps.find(lowerCase(room.name));
+	const auto sec = sections.find(lowerCase(map.section));
+	if (!map.section.empty() && sec != sections.end()) { c = sec->second; }
+	if (map.hasFillColor) { c.fill = (int32_t)map.fillColor; }
+	if (map.hasOutlineColor) { c.outline = (int32_t)map.outlineColor; }
+	const auto own = maps.find(lowerCase(map.name));
 	if (own != maps.end()) { c = own->second; }
 	return c;
 }
@@ -25,9 +25,9 @@ void View::fit(double x, double y, double w, double h) {
 // ------------------------------------------------------------------------------------------------
 // Map shape on the block grid
 // ------------------------------------------------------------------------------------------------
-void Renderer::buildShape(World& world, int room, const Style& style, bool tiles, RoomShape& shape) {
-	const Room& r = world.rooms[room];
-	const RoomState& st = world.states[room];
+void Renderer::buildShape(World& world, int map, const Style& style, bool tiles, RoomShape& shape) {
+	const Map& r = world.maps[map];
+	const MapState& st = world.states[map];
 	shape.pieces.clear();
 	// Block size in world pixels (set by the caller): a number of tiles, or a fixed pixel size (the Fusion window)
 	shape.cols = (r.width + shape.blockW - 1) / shape.blockW;
@@ -129,7 +129,7 @@ void Renderer::buildShape(World& world, int room, const Style& style, bool tiles
 void Renderer::build(World& world, const Style& style, const View& view, std::vector<DrawRect>& out) {
 	out.clear();
 	if (view.width <= 0 || view.height <= 0 || view.zoom <= 0) { return; }
-	cache_.resize(world.rooms.size());
+	cache_.resize(world.maps.size());
 	std::vector<DrawRect> edges;
 	const int t = style.outlineWidth;
 
@@ -141,8 +141,8 @@ void Renderer::build(World& world, const Style& style, const View& view, std::ve
 		return true;
 	};
 
-	for (size_t i = 0; i < world.rooms.size(); ++i) {
-		const Room& r = world.rooms[i];
+	for (size_t i = 0; i < world.maps.size(); ++i) {
+		const Map& r = world.maps[i];
 		// Skip maps outside the minimap before reading them
 		if (view.toScreenX(r.x + r.width) < 0 || view.toScreenY(r.y + r.height) < 0 || view.toScreenX(r.x) >= view.width || view.toScreenY(r.y) >= view.height) { continue; }
 		if (!world.ensureLoaded((int)i)) { continue; }
@@ -152,14 +152,14 @@ void Renderer::build(World& world, const Style& style, const View& view, std::ve
 		RoomShape& shape = cache_[i];
 		const int blockW = style.blockTiles > 0 ? style.blockTiles * r.tileW : std::max(1, style.blockW);
 		const int blockH = style.blockTiles > 0 ? style.blockTiles * r.tileH : std::max(1, style.blockH);
-		if (shape.roomVersion != world.states[i].version || shape.showWalls != style.showWalls || shape.tileBackground != tiles
+		if (shape.mapVersion != world.states[i].version || shape.showWalls != style.showWalls || shape.tileBackground != tiles
 		    || shape.blockW != blockW || shape.blockH != blockH) {
 			shape.blockW = blockW;
 			shape.blockH = blockH;
 			shape.showWalls = style.showWalls;
 			shape.tileBackground = tiles;
 			buildShape(world, (int)i, style, tiles, shape);
-			shape.roomVersion = world.states[i].version;
+			shape.mapVersion = world.states[i].version;
 		}
 		const Colors c = style.colorsFor(r);
 		const int32_t outline = t > 0 ? c.outline : -1;
@@ -176,7 +176,7 @@ void Renderer::build(World& world, const Style& style, const View& view, std::ve
 				break;
 			case Tiles:   // over the fill (pieces come after the fills): see-through tiles show it
 				if (add(out, X(p.x0), Y(p.y0), X(p.x1), Y(p.y1), 0, op)) {
-					out.back().room = (int)i;
+					out.back().map = (int)i;
 					out.back().mapX = view.toScreenX(r.x);
 					out.back().mapY = view.toScreenY(r.y);
 				}

@@ -30,7 +30,7 @@ static World loadTestWorld() {
 	return w;
 }
 
-static int solidCount(const Room& r) { int n = 0; for (uint8_t s : r.solid) { n += s; } return n; }
+static int solidCount(const Map& r) { int n = 0; for (uint8_t s : r.solid) { n += s; } return n; }
 
 // The rectangle that ends up on top at a minimap pixel (null = nothing drawn)
 static const DrawRect* top(const std::vector<DrawRect>& rects, int x, int y) {
@@ -45,18 +45,18 @@ static bool colorAt(const std::vector<DrawRect>& rects, int x, int y, int32_t co
 
 static void testLoading() {
 	World w = loadTestWorld();
-	CHECK(w.rooms.size() == 5);
-	const int a = w.findRoom("a"), b = w.findRoom("B.TMX"), c = w.findRoom("c"), d = w.findRoom("d"), e = w.findRoom("e");
+	CHECK(w.maps.size() == 5);
+	const int a = w.findMap("a"), b = w.findMap("B.TMX"), c = w.findMap("c"), d = w.findMap("d"), e = w.findMap("e");
 	CHECK(a == 0 && b == 1 && c == 2 && d == 3 && e == 4);
-	CHECK(w.findRoom("nope") == -1);
-	CHECK(w.rooms[d].x == -80);
+	CHECK(w.findMap("nope") == -1);
+	CHECK(w.maps[d].x == -80);
 	// e has no size in the world file, so its map was read straight away
-	CHECK(w.rooms[e].loaded && w.rooms[e].width == 80 && w.rooms[e].height == 40);
-	CHECK(!w.rooms[a].loaded);   // the others are read lazily
-	CHECK(w.roomAt(-1, 5) == d && w.roomAt(0, 0) == a && w.roomAt(239, 79) == b && w.roomAt(240, 0) == -1);
+	CHECK(w.maps[e].loaded && w.maps[e].width == 80 && w.maps[e].height == 40);
+	CHECK(!w.maps[a].loaded);   // the others are read lazily
+	CHECK(w.mapAt(-1, 5) == d && w.mapAt(0, 0) == a && w.mapAt(239, 79) == b && w.mapAt(240, 0) == -1);
 
-	for (int i = 0; i < 5; ++i) { CHECK(w.ensureLoaded(i)); CHECK(w.rooms[i].loadError.empty()); }
-	const Room& ra = w.rooms[a];
+	for (int i = 0; i < 5; ++i) { CHECK(w.ensureLoaded(i)); CHECK(w.maps[i].loadError.empty()); }
+	const Map& ra = w.maps[a];
 	CHECK(ra.cols == 20 && ra.rows == 10 && ra.tileW == 8);
 	CHECK(ra.section == "castle");
 	CHECK(ra.isSolid(0, 0) && ra.isSolid(10, 1) && !ra.isSolid(19, 4));
@@ -73,19 +73,19 @@ static void testLoading() {
 	CHECK(save && save->className == "save" && save->x == 40 && save->y == 40 && save->tiles.empty() && !save->solidAtStart);
 	CHECK(ra.findObject(9) && ra.findObject(9)->className == "chest" && ra.findObject(9)->x == 68 && !ra.findObject(42));
 
-	CHECK(w.rooms[b].hasFillColor && w.rooms[b].fillColor == 0x112233 && !w.rooms[b].hasOutlineColor);   // zlib
-	CHECK(solidCount(w.rooms[d]) == 36);                                                                    // gzip
-	CHECK(w.rooms[c].section == "caves");                                                                   // tmj, group layer
-	CHECK(solidCount(w.rooms[c]) == 46 + 6);   // border + polygon (offset by its layer) with property Collision=true
-	CHECK(w.rooms[c].isSolid(5, 1) && w.rooms[c].isSolid(7, 2) && !w.rooms[c].isSolid(4, 1) && !w.rooms[c].isSolid(8, 1));
-	CHECK(solidCount(w.rooms[e]) == 0);        // its layer is called "Walls"
+	CHECK(w.maps[b].hasFillColor && w.maps[b].fillColor == 0x112233 && !w.maps[b].hasOutlineColor);   // zlib
+	CHECK(solidCount(w.maps[d]) == 36);                                                                    // gzip
+	CHECK(w.maps[c].section == "caves");                                                                   // tmj, group layer
+	CHECK(solidCount(w.maps[c]) == 46 + 6);   // border + polygon (offset by its layer) with property Collision=true
+	CHECK(w.maps[c].isSolid(5, 1) && w.maps[c].isSolid(7, 2) && !w.maps[c].isSolid(4, 1) && !w.maps[c].isSolid(8, 1));
+	CHECK(solidCount(w.maps[e]) == 0);        // its layer is called "Walls"
 
 	// Custom names: several collision layers, and no solid objects
 	w.names.collisionLayers = "Collision, walls";
 	w.names.solidObject = "";
 	w.forgetMaps();
-	CHECK(w.ensureLoaded(e) && solidCount(w.rooms[e]) == 26);
-	CHECK(w.ensureLoaded(a) && !w.rooms[a].isSolid(2, 2) && !w.rooms[a].isSolid(10, 5));
+	CHECK(w.ensureLoaded(e) && solidCount(w.maps[e]) == 26);
+	CHECK(w.ensureLoaded(a) && !w.maps[a].isSolid(2, 2) && !w.maps[a].isSolid(10, 5));
 
 	std::string err;
 	World empty;
@@ -136,20 +136,20 @@ static void testSolidObjects() {
 	const int a = 0;
 	// Switched before the map is read: applied when it is read
 	w.setObjectSolid(a, 5, false);
-	CHECK(w.ensureLoaded(a) && !w.rooms[a].isSolid(10, 5));
+	CHECK(w.ensureLoaded(a) && !w.maps[a].isSolid(10, 5));
 	w.setObjectSolid(a, 5, true);
-	CHECK(w.rooms[a].isSolid(10, 5));
+	CHECK(w.maps[a].isSolid(10, 5));
 	w.setObjectSolid(a, 8, true);   // any object with an area can be switched on
-	CHECK(w.rooms[a].isSolid(18, 2) && w.rooms[a].isSolid(18, 3));
+	CHECK(w.maps[a].isSolid(18, 2) && w.maps[a].isSolid(18, 3));
 	w.setObjectSolid(a, 6, false);
-	CHECK(!w.rooms[a].isSolid(2, 2));
+	CHECK(!w.maps[a].isSolid(2, 2));
 	// A collision layer tile stays solid
 	w.names.collisionLayers = "Collision";
 	w.setObjectSolid(a, 8, false);
-	CHECK(w.rooms[a].isSolid(19, 2) && !w.rooms[a].isSolid(18, 2));
+	CHECK(w.maps[a].isSolid(19, 2) && !w.maps[a].isSolid(18, 2));
 	// Kept when the maps are read again
 	w.forgetMaps();
-	CHECK(w.ensureLoaded(a) && !w.rooms[a].isSolid(2, 2) && w.rooms[a].isSolid(10, 5));
+	CHECK(w.ensureLoaded(a) && !w.maps[a].isSolid(2, 2) && w.maps[a].isSolid(10, 5));
 
 	w.setObjectMarker(a, 9, "Chest open");
 	CHECK(w.states[a].objectMarker(9) && *w.states[a].objectMarker(9) == "Chest open" && !w.states[a].objectMarker(5));
@@ -162,28 +162,28 @@ static void testSight() {
 	const int a = 0, b = 1;
 	const WorldRect wholeWorld{ -100, -100, 500, 300 };
 	CHECK(revealBySight(w, 44, 44, wholeWorld) > 0);
-	const Room& ra = w.rooms[a];
-	const RoomState& sa = w.states[a];
+	const Map& ra = w.maps[a];
+	const MapState& sa = w.states[a];
 	CHECK(sa.at(ra, 5, 5) == Visited && sa.at(ra, 1, 1) == Visited);
 	CHECK(sa.at(ra, 10, 3) == Visited && sa.at(ra, 10, 5) == Visited);   // the wall and the closed door, seen from the left
 	CHECK(sa.at(ra, 0, 0) == Visited);                                     // corner, reached diagonally
 	CHECK(sa.at(ra, 2, 2) == Visited && sa.at(ra, 3, 3) == Visited);     // solid object, seen from all round
 	CHECK(sa.at(ra, 15, 5) == Hidden && sa.at(ra, 11, 5) == Hidden);     // behind the door
-	CHECK(w.states[b].at(w.rooms[b], 5, 5) == Hidden && sa.discovered && !w.states[b].discovered);
+	CHECK(w.states[b].at(w.maps[b], 5, 5) == Hidden && sa.discovered && !w.states[b].discovered);
 
 	// Opening the door lets sight through, out of the map and into b
 	w.setObjectSolid(a, 5, false);
 	CHECK(!w.blocksSight(a, 10, 5));
 	revealBySight(w, 44, 44, wholeWorld);
 	CHECK(sa.at(ra, 15, 5) == Visited);
-	CHECK(w.states[b].at(w.rooms[b], 5, 5) == Visited && w.states[b].discovered);
-	CHECK(w.states[w.findRoom("c")].at(w.rooms[2], 5, 0) == Hidden);    // a's bottom wall hides c
+	CHECK(w.states[b].at(w.maps[b], 5, 5) == Visited && w.states[b].discovered);
+	CHECK(w.states[w.findMap("c")].at(w.maps[2], 5, 0) == Hidden);    // a's bottom wall hides c
 
 	// Only the visible area is revealed
 	World w2 = loadTestWorld();
 	revealBySight(w2, 44, 44, WorldRect{ 24, 24, 40, 40 });   // tiles 3..7
-	CHECK(w2.states[a].at(w2.rooms[a], 5, 5) == Visited && w2.states[a].at(w2.rooms[a], 3, 7) == Visited);
-	CHECK(w2.states[a].at(w2.rooms[a], 8, 5) == Hidden && w2.states[a].at(w2.rooms[a], 1, 1) == Hidden);
+	CHECK(w2.states[a].at(w2.maps[a], 5, 5) == Visited && w2.states[a].at(w2.maps[a], 3, 7) == Visited);
+	CHECK(w2.states[a].at(w2.maps[a], 8, 5) == Hidden && w2.states[a].at(w2.maps[a], 1, 1) == Hidden);
 	CHECK(revealBySight(w2, 500, 500, wholeWorld) == 0);   // outside the world
 
 	// Explorer only works when something changed, and sight follows a door opening after invalidate()
@@ -198,7 +198,7 @@ static void testSight() {
 	w3.setObjectSolid(a, 5, false);
 	ex.invalidate();
 	ex.update(w3, 45, 45, wholeWorld);
-	CHECK(w3.states[a].at(w3.rooms[a], 15, 5) == Visited);
+	CHECK(w3.states[a].at(w3.maps[a], 15, 5) == Visited);
 }
 
 static void testAsVisitedAndActions() {
@@ -207,34 +207,34 @@ static void testAsVisitedAndActions() {
 	Explorer ex;
 	ex.mode = RevealMode::AsVisited;
 	ex.update(w, 44, 44, WorldRect{ 0, 40, 80, 40 });   // tiles whose centre is inside: x 0..9, y 5..9
-	CHECK(w.states[a].at(w.rooms[a], 0, 5) == Visited && w.states[a].at(w.rooms[a], 9, 9) == Visited);
-	CHECK(w.states[a].at(w.rooms[a], 10, 9) == Hidden && w.states[a].at(w.rooms[a], 0, 4) == Hidden);
+	CHECK(w.states[a].at(w.maps[a], 0, 5) == Visited && w.states[a].at(w.maps[a], 9, 9) == Visited);
+	CHECK(w.states[a].at(w.maps[a], 10, 9) == Hidden && w.states[a].at(w.maps[a], 0, 4) == Hidden);
 	CHECK(w.states[a].entered && w.states[a].discovered);
 	{
 		World w2 = loadTestWorld();   // the area crosses from map a into map b
-		CHECK(revealArea(w2, WorldRect{ 150, 0, 20, 8 }) == 1 + 1 && w2.states[b].at(w2.rooms[b], 0, 0) == Visited && !w2.states[b].entered);
+		CHECK(revealArea(w2, WorldRect{ 150, 0, 20, 8 }) == 1 + 1 && w2.states[b].at(w2.maps[b], 0, 0) == Visited && !w2.states[b].entered);
 	}
 
 	{
 		World w2 = loadTestWorld();   // no player: the visible area, and the map at its centre is entered
 		Explorer ex2;
 		ex2.updateWithoutPlayer(w2, WorldRect{ 0, 0, 40, 40 });
-		CHECK(w2.states[a].at(w2.rooms[a], 4, 4) == Visited && w2.states[a].entered && !w2.states[b].entered);
+		CHECK(w2.states[a].at(w2.maps[a], 4, 4) == Visited && w2.states[a].entered && !w2.states[b].entered);
 		ex2.mode = RevealMode::Sight;
 		ex2.updateWithoutPlayer(w2, WorldRect{ 0, 40, 40, 40 });
-		CHECK(w2.states[a].at(w2.rooms[a], 4, 6) == Hidden);
+		CHECK(w2.states[a].at(w2.maps[a], 4, 6) == Hidden);
 	}
 
 	ex.mode = RevealMode::ActionOnly;
 	ex.update(w, 100, 10, WorldRect{ 0, 0, 640, 480 });
-	CHECK(w.states[a].at(w.rooms[a], 12, 1) == Hidden);
+	CHECK(w.states[a].at(w.maps[a], 12, 1) == Hidden);
 
 	CHECK(!isSectionRevealed(w, "castle"));   // a was entered, b was not
 	revealSection(w, "Castle");
 	CHECK(isSectionRevealed(w, "castle") && !isSectionRevealed(w, "caves") && !isSectionRevealed(w, "nothing"));
 	CHECK(isSectionDiscovered(w, "Castle") && !isSectionDiscovered(w, "caves") && !isSectionDiscovered(w, "nothing") && !isWorldDiscovered(w));
-	CHECK(w.states[b].at(w.rooms[b], 3, 3) == Known && w.states[a].at(w.rooms[a], 0, 5) == Visited && w.states[b].discovered);
-	CHECK(w.states[c].at(w.rooms[c], 3, 3) == Hidden && !w.states[c].discovered);
+	CHECK(w.states[b].at(w.maps[b], 3, 3) == Known && w.states[a].at(w.maps[a], 0, 5) == Visited && w.states[b].discovered);
+	CHECK(w.states[c].at(w.maps[c], 3, 3) == Hidden && !w.states[c].discovered);
 	CHECK(isRevealedAt(w, 200, 40) && !isRevealedAt(w, 20, 90));
 
 	long long visited = 0, total = 0;
@@ -277,7 +277,7 @@ static void testAsVisitedAndActions() {
 		CHECK(isWorldDiscovered(w2));
 	}
 	CHECK(!isRevealedAt(w, 44, 44) && !w.states[a].entered && !w.states[a].discovered && !w.states[b].revealed);
-	CHECK(w.rooms[a].isSolid(10, 5) && !w.states[a].objectMarker(9));
+	CHECK(w.maps[a].isSolid(10, 5) && !w.states[a].objectMarker(9));
 }
 
 static void testMarkers() {
@@ -287,27 +287,27 @@ static void testMarkers() {
 	view.width = 400; view.height = 200; view.zoom = 1; view.centerX = 200; view.centerY = 100;   // screen = world
 	std::vector<MarkerToDraw> out;
 	m.collect(w, view, 16, {}, out);
-	CHECK(out.empty() && !w.rooms[0].loaded);   // no rules: maps are not read for markers
+	CHECK(out.empty() && !w.maps[0].loaded);   // no rules: maps are not read for markers
 
 	m.setRule(MarkerRule::Class, "CHEST", "Chest");
 	CHECK(m.rules.size() == 1 && m.rules[0].marker == "Chest");
 	m.collect(w, view, 16, {}, out);
-	CHECK(out.empty() && w.rooms[0].loaded && w.rooms[2].loaded);   // not discovered yet (default visibility); every map read
+	CHECK(out.empty() && w.maps[0].loaded && w.maps[2].loaded);   // not discovered yet (default visibility); every map read
 	m.visibility["chest"] = MarkerVisibility::Always;
 	m.collect(w, view, 16, {}, out);
 	CHECK(out.size() == 1 && out[0].marker == "chest" && out[0].x == 68 && out[0].y == 20 && !out[0].keepAtEdge);
-	CHECK(out[0].name == "Chest" && out[0].room == 0 && out[0].objectId == 9);   // the name as the rule gives it; the Tiled object
-	CHECK(m.shownMarker(w, 0, *w.rooms[0].findObject(9)) == "Chest");
+	CHECK(out[0].name == "Chest" && out[0].map == 0 && out[0].objectId == 9);   // the name as the rule gives it; the Tiled object
+	CHECK(m.shownMarker(w, 0, *w.maps[0].findObject(9)) == "Chest");
 	// The game gives the chest another marker; blank hides it
 	w.setObjectMarker(0, 9, "Chest OPEN");
 	m.collect(w, view, 16, {}, out);
 	CHECK(out.empty());   // "chest open" is not discovered (default visibility)
 	m.visibility["chest open"] = MarkerVisibility::Always;
 	m.collect(w, view, 16, {}, out);
-	CHECK(out.size() == 1 && out[0].marker == "chest open" && m.shownMarker(w, 0, *w.rooms[0].findObject(9)) == "Chest OPEN");
+	CHECK(out.size() == 1 && out[0].marker == "chest open" && m.shownMarker(w, 0, *w.maps[0].findObject(9)) == "Chest OPEN");
 	w.setObjectMarker(0, 9, "");
 	m.collect(w, view, 16, {}, out);
-	CHECK(out.empty() && m.shownMarker(w, 0, *w.rooms[0].findObject(9)).empty());
+	CHECK(out.empty() && m.shownMarker(w, 0, *w.maps[0].findObject(9)).empty());
 	// An object no rule matches can be given a marker too
 	w.setObjectMarker(0, 9, "chest");
 	w.setObjectMarker(0, 7, "chest");
@@ -349,7 +349,7 @@ static void testMarkers() {
 	CHECK(out.size() == 1 && out[0].marker == "enemy");   // the player is far outside the minimap (and not discovered)
 	m.visibility["player"] = MarkerVisibility::AlwaysAtEdge;
 	m.collect(w, view, 16, placed, out);
-	CHECK(out.size() == 2 && out[1].marker == "player" && out[1].keepAtEdge && out[1].room == -1);
+	CHECK(out.size() == 2 && out[1].marker == "player" && out[1].keepAtEdge && out[1].map == -1);
 	CHECK(m.visibilityOf("enemy") == MarkerVisibility::SpotDiscovered);
 }
 
@@ -361,7 +361,7 @@ static void testSaveLoad() {
 	w.setObjectSolid(0, 5, false);
 	w.setObjectMarker(0, 9, "open, really;");
 	w.setObjectMarker(0, 6, "");
-	revealRoom(w, 3);
+	revealMap(w, 3);
 	m.setRule(MarkerRule::Name, "door", "door");
 	m.visibility["player"] = MarkerVisibility::AlwaysAtEdge;
 	m.invisible.insert("enemy, big");
@@ -380,7 +380,7 @@ static void testSaveLoad() {
 	std::string warning;
 	CHECK(loadState(w2, m2, saved, warning) && warning.empty());
 	for (int i = 0; i < 5; ++i) { w.ensureLoaded(i); w2.ensureLoaded(i); CHECK(w.states[i].tiles == w2.states[i].tiles); }
-	CHECK(w2.states[0].entered && !w2.rooms[0].isSolid(10, 5) && *w2.states[0].objectMarker(9) == "open, really;");
+	CHECK(w2.states[0].entered && !w2.maps[0].isSolid(10, 5) && *w2.states[0].objectMarker(9) == "open, really;");
 	CHECK(w2.states[0].objectMarker(6) && w2.states[0].objectMarker(6)->empty() && !w2.states[0].objectMarker(5));
 	CHECK(w2.states[3].revealed && w2.states[3].discovered && !w2.states[1].discovered);
 	CHECK(m2.rules.size() == 2 && m2.visibilityOf("player") == MarkerVisibility::AlwaysAtEdge && m2.invisible.count("enemy, big"));
@@ -392,7 +392,7 @@ static void testSaveLoad() {
 	CHECK(w2.states[0].entered);   // unchanged by the bad text
 	CHECK(loadState(w2, m2, "TMM2;R,gone,1x1,1,AA;R,a,5x5,1,AA", warning));
 	CHECK(warning.find("'gone'") != std::string::npos && warning.find("changed size") != std::string::npos);
-	CHECK(w2.states[0].entered && w2.states[0].at(w2.rooms[0], 5, 5) == Hidden && w2.rooms[0].isSolid(10, 5));
+	CHECK(w2.states[0].entered && w2.states[0].at(w2.maps[0], 5, 5) == Hidden && w2.maps[0].isSolid(10, 5));
 }
 
 static void testRenderer() {
@@ -424,7 +424,7 @@ static void testRenderer() {
 	style.fillOpacity = style.outlineOpacity = 100;
 
 	// b known by action: its own fill colour (map property) at the known opacity
-	revealRoom(w, 1);
+	revealMap(w, 1);
 	renderer.build(w, style, view, rects);
 	for (const DrawRect& r : rects) { CHECK(r.x >= 0 && r.y >= 0 && r.x + r.w <= 200 && r.y + r.h <= 100); }   // clipped to the minimap
 	CHECK(colorAt(rects, 180, 40, 0x112233, 50));
@@ -484,8 +484,8 @@ static void testTileColors() {
 	std::string err;
 	CHECK(w.load("data/tiles/tiles.world", readFile, err));
 	CHECK(w.ensurePicture(0));
-	const Room& t1 = w.rooms[0];
-	const auto px = [](const Room& r, int x, int y) { return r.picture[(size_t)y * r.cols + x]; };
+	const Map& t1 = w.maps[0];
+	const auto px = [](const Map& r, int x, int y) { return r.picture[(size_t)y * r.cols + x]; };
 	CHECK(t1.picture.size() == 8);
 	CHECK(px(t1, 0, 0) == 0xFFFF0000u);   // red
 	CHECK(px(t1, 1, 0) == 0x8000FF00u);   // green on half the tile: half see-through
@@ -498,26 +498,26 @@ static void testTileColors() {
 	// The hidden layer is left out unless named; layer names ignore letter case
 	w.names.backgroundLayers = "hidden";
 	w.forgetPictures();
-	CHECK(w.ensurePicture(0) && px(w.rooms[0], 0, 0) == 0xFF0000FFu && px(w.rooms[0], 1, 0) == 0 && px(w.rooms[0], 3, 1) == 0);
+	CHECK(w.ensurePicture(0) && px(w.maps[0], 0, 0) == 0xFF0000FFu && px(w.maps[0], 1, 0) == 0 && px(w.maps[0], 3, 1) == 0);
 	w.names.backgroundLayers = "Top, Ground";   // drawn in the map's order, not the list's
 	w.forgetPictures();
-	CHECK(w.ensurePicture(0) && px(w.rooms[0], 3, 1) == 0x80FF0000u && px(w.rooms[0], 0, 0) == 0xFFFF0000u);
+	CHECK(w.ensurePicture(0) && px(w.maps[0], 3, 1) == 0x80FF0000u && px(w.maps[0], 0, 0) == 0xFFFF0000u);
 	w.names.backgroundLayers = "Nope";
 	w.forgetPictures();
-	CHECK(!w.ensurePicture(0) && w.rooms[0].pictureError.find("Nope") != std::string::npos && w.rooms[0].picture.empty());
+	CHECK(!w.ensurePicture(0) && w.maps[0].pictureError.find("Nope") != std::string::npos && w.maps[0].picture.empty());
 	w.names.backgroundLayers.clear();
 	w.forgetPictures();
 	// JSON map and tileset
 	CHECK(w.ensurePicture(1));
-	CHECK(px(w.rooms[1], 0, 0) == 0xFF0000FFu && px(w.rooms[1], 1, 0) == 0xFFFFFFFFu);   // ext.tsj tile 4: animated, first frame white
+	CHECK(px(w.maps[1], 0, 0) == 0xFF0000FFu && px(w.maps[1], 1, 0) == 0xFFFFFFFFu);   // ext.tsj tile 4: animated, first frame white
 	w.names.backgroundLayers = "top";   // the hidden image layer, repeated across
 	w.forgetPictures();
-	CHECK(w.ensurePicture(1) && px(w.rooms[1], 0, 0) == 0xFF00FF00u && px(w.rooms[1], 1, 0) == 0xFF00FF00u);
+	CHECK(w.ensurePicture(1) && px(w.maps[1], 0, 0) == 0xFF00FF00u && px(w.maps[1], 1, 0) == 0xFF00FF00u);
 	w.names.backgroundLayers.clear();
 	w.forgetPictures();
 	// Image layers, and tiles bigger than a cell, animated, flipped and grid-sized
 	CHECK(w.ensurePicture(3));
-	const Room& t4 = w.rooms[3];
+	const Map& t4 = w.maps[3];
 	const uint32_t K = 0xFF000000u, Wt = 0xFFFFFFFFu, Gr = 0xFF00FF00u, Bl = 0xFF0000FFu;
 	const uint32_t want[3][6] = {
 		{ 0x80FF0000u, 0, 0, 0, Wt, Bl },     // half a cell of red (Overlay); animated: first frame; grid-sized: one cell
@@ -532,12 +532,12 @@ static void testTileColors() {
 	}
 	w.names.backgroundLayers = "Things";   // without the image layers
 	w.forgetPictures();
-	CHECK(w.ensurePicture(3) && px(w.rooms[3], 0, 0) == 0 && px(w.rooms[3], 0, 1) == 0 && px(w.rooms[3], 4, 0) == Wt);
+	CHECK(w.ensurePicture(3) && px(w.maps[3], 0, 0) == 0 && px(w.maps[3], 0, 1) == 0 && px(w.maps[3], 4, 0) == Wt);
 	w.names.backgroundLayers.clear();
 	w.forgetPictures();
 	// A missing image: an error naming it, no picture
-	CHECK(!w.ensurePicture(2) && w.rooms[2].pictureError.find("missing.png") != std::string::npos);
-	CHECK(w.rooms[2].loaded);   // the map itself is fine
+	CHECK(!w.ensurePicture(2) && w.maps[2].pictureError.find("missing.png") != std::string::npos);
+	CHECK(w.maps[2].loaded);   // the map itself is fine
 
 	// Renderer: fills of t1 point at its picture; t3, whose picture failed, has its fill colour
 	Renderer renderer;
@@ -550,19 +550,19 @@ static void testTileColors() {
 	std::vector<DrawRect> rects;
 	renderer.build(w, style, view, rects);
 	const DrawRect* r = top(rects, 28, 12);   // tile (3,1)
-	CHECK(r && r->room == 0 && tileColorAt(w.rooms[0], *r, view.zoom, 28, 12) == 0x80FF0000u);
+	CHECK(r && r->map == 0 && tileColorAt(w.maps[0], *r, view.zoom, 28, 12) == 0x80FF0000u);
 	r = top(rects, 34, 2);
-	CHECK(r && r->room < 0 && (int32_t)r->color == style.everywhere.fill);
+	CHECK(r && r->map < 0 && (int32_t)r->color == style.everywhere.fill);
 	// Walls are filled too, with their tiles; with the fill colour they are left out
 	w.names.collisionLayers = "Ground";
 	w.forgetMaps();
 	renderer.build(w, style, view, rects);
 	r = top(rects, 4, 4);   // tile (0,0): now a wall
-	CHECK(r && r->room == 0 && tileColorAt(w.rooms[0], *r, view.zoom, 4, 4) == 0xFFFF0000u);
+	CHECK(r && r->map == 0 && tileColorAt(w.maps[0], *r, view.zoom, 4, 4) == 0xFFFF0000u);
 	// ...but the fill colour stays inside: no fill rectangle on the wall, one on the open tile (1,1)
 	bool fillOnWall = false, fillOnOpen = false;
 	for (const DrawRect& d : rects) {
-		if (d.room >= 0 || d.color != (uint32_t)style.everywhere.fill) { continue; }
+		if (d.map >= 0 || d.color != (uint32_t)style.everywhere.fill) { continue; }
 		fillOnWall |= d.x <= 4 && d.y <= 4 && d.x + d.w > 4 && d.y + d.h > 4;
 		fillOnOpen |= d.x <= 12 && d.y <= 12 && d.x + d.w > 12 && d.y + d.h > 12;
 	}
@@ -570,7 +570,7 @@ static void testTileColors() {
 	style.tileBackground = false;
 	renderer.build(w, style, view, rects);
 	r = top(rects, 4, 4);
-	CHECK(!r || r->room < 0);
+	CHECK(!r || r->map < 0);
 	CHECK(!top(rects, 4, 12) || top(rects, 4, 12)->color != (uint32_t)style.everywhere.fill);   // tile (0,1), a wall: not filled
 }
 

@@ -32,7 +32,7 @@ struct Style {
 
 	// A map's colours. Each part, in order of precedence: the map's colours set by the game, the map's Tiled colour
 	// properties, its section's colours, everywhere.
-	Colors colorsFor(const Room& room) const;
+	Colors colorsFor(const Map& map) const;
 };
 
 struct View {
@@ -52,18 +52,18 @@ struct DrawRect {
 	int x = 0, y = 0, w = 0, h = 0;   // minimap pixels
 	uint32_t color = 0;               // 0xRRGGBB
 	int opacity = 100;                // 0..100
-	// >= 0: filled with that map's tile colours (Room::picture) instead of `color`. The map's top-left corner is at
+	// >= 0: filled with that map's tile colours (Map::picture) instead of `color`. The map's top-left corner is at
 	// (mapX, mapY) in minimap pixels; see tileColorAt.
-	int room = -1;
+	int map = -1;
 	double mapX = 0, mapY = 0;
 
 	bool operator==(const DrawRect& o) const {
-		return x == o.x && y == o.y && w == o.w && h == o.h && color == o.color && opacity == o.opacity && room == o.room && mapX == o.mapX && mapY == o.mapY;
+		return x == o.x && y == o.y && w == o.w && h == o.h && color == o.color && opacity == o.opacity && map == o.map && mapX == o.mapX && mapY == o.mapY;
 	}
 };
 
 // The colour (0xAARRGGBB) of a minimap pixel inside a DrawRect filled with a map's tile colours
-inline uint32_t tileColorAt(const Room& r, const DrawRect& d, double zoom, int px, int py) {
+inline uint32_t tileColorAt(const Map& r, const DrawRect& d, double zoom, int px, int py) {
 	const int tx = (int)std::floor((px + 0.5 - d.mapX) / zoom / r.tileW), ty = (int)std::floor((py + 0.5 - d.mapY) / zoom / r.tileH);
 	if (tx < 0 || ty < 0 || tx >= r.cols || ty >= r.rows || r.picture.empty()) { return 0; }
 	return r.picture[(size_t)ty * r.cols + tx];
@@ -83,14 +83,14 @@ private:
 		uint8_t state;                // Known / Visited
 	};
 	struct RoomShape {
-		unsigned roomVersion = ~0u;
+		unsigned mapVersion = ~0u;
 		bool showWalls = false, tileBackground = false;
 		int blockW = 0, blockH = 0, cols = 0, rows = 0;
 		std::vector<Piece> pieces;
 	};
 	std::vector<RoomShape> cache_;
 
-	static void buildShape(World& world, int room, const Style& style, bool tiles, RoomShape& shape);
+	static void buildShape(World& world, int map, const Style& style, bool tiles, RoomShape& shape);
 };
 
 }  // namespace minimap

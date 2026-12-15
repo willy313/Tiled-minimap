@@ -239,7 +239,7 @@ bool TileColors::mapPicture(const MapFile& map, const std::string& mapPath, cons
 	for (const ImageLayer& l : map.imageLayers) { if (wanted(l.name, l.visible, l.opacity) && !l.image.empty()) { layers.push_back({ l.order, nullptr, &l }); } }
 	std::sort(layers.begin(), layers.end(), [](const Layer& a, const Layer& b) { return a.order < b.order; });
 	if (!names.empty() && layers.empty()) {
-		error = mapPath + ": none of the map background layers (" + layerNames + ") is a tile or image layer of this map.";
+		error = mapPath + ": none of the room background layers (" + layerNames + ") is a tile or image layer of this map.";
 		return false;
 	}
 

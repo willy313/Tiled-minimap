@@ -99,8 +99,17 @@ static bool inflate(const std::string& compression, const std::string& in, size_
 	return n == expected;
 }
 
+// Tile layers are allocated as width * height: sizes Tiled cannot make (negative, or billions of tiles) are refused before that
+static constexpr long long kMaxTiles = 64ll * 1024 * 1024;
+static bool checkLayerSize(const TileLayer& layer, std::string& error) {
+	if (layer.width > 0 && layer.height > 0 && (long long)layer.width * layer.height <= kMaxTiles) { return true; }
+	error = "Layer '" + layer.name + "' has a size the minimap cannot use (" + std::to_string(layer.width) + " x " + std::to_string(layer.height) + " tiles).";
+	return false;
+}
+
 static bool decodeLayerData(const std::string& text, const std::string& encoding, const std::string& compression,
                             TileLayer& layer, std::string& error) {
+	if (!checkLayerSize(layer, error)) { return false; }
 	const size_t count = (size_t)layer.width * layer.height;
 	layer.gids.assign(count, 0);
 	if (encoding == "csv") {
@@ -200,6 +209,7 @@ static bool readXmlLayers(const pugi::xml_node& parent, const std::string& folde
 			if (data.attribute("encoding")) {
 				if (!decodeLayerData(data.text().as_string(), data.attribute("encoding").as_string(), data.attribute("compression").as_string(), layer, error)) { return false; }
 			} else {   // oldest format: one <tile gid="..."/> element per tile
+				if (!checkLayerSize(layer, error)) { return false; }
 				layer.gids.assign((size_t)layer.width * layer.height, 0);
 				size_t i = 0;
 				for (const auto& t : data.children("tile")) { if (i < layer.gids.size()) { layer.gids[i++] = t.attribute("gid").as_uint(); } }
@@ -232,8 +242,8 @@ static void readXmlTileset(const pugi::xml_node& node, const std::string& folder
 	ts.name = node.attribute("name").as_string();
 	ts.tileWidth = node.attribute("tilewidth").as_int();
 	ts.tileHeight = node.attribute("tileheight").as_int();
-	ts.spacing = node.attribute("spacing").as_int();
-	ts.margin = node.attribute("margin").as_int();
+	ts.spacing = std::max(0, node.attribute("spacing").as_int());
+	ts.margin = std::max(0, node.attribute("margin").as_int());
 	ts.tileCount = node.attribute("tilecount").as_int();
 	ts.offsetX = node.child("tileoffset").attribute("x").as_int();
 	ts.offsetY = node.child("tileoffset").attribute("y").as_int();
@@ -354,6 +364,7 @@ static bool readJsonLayers(const json& parent, const std::string& folder, double
 			if (!node.contains("data")) { continue; }
 			const json& data = node["data"];
 			if (data.is_array()) {
+				if (!checkLayerSize(layer, error)) { return false; }
 				layer.gids.assign((size_t)layer.width * layer.height, 0);
 				for (size_t i = 0; i < data.size() && i < layer.gids.size(); ++i) { layer.gids[i] = data[i].is_number() ? data[i].get<uint32_t>() : 0; }
 			} else if (data.is_string()) {
@@ -387,8 +398,8 @@ static void readJsonTileset(const json& node, const std::string& folder, Tileset
 	ts.name = str(node, "name");
 	ts.tileWidth = (int)num(node, "tilewidth");
 	ts.tileHeight = (int)num(node, "tileheight");
-	ts.spacing = (int)num(node, "spacing");
-	ts.margin = (int)num(node, "margin");
+	ts.spacing = std::max(0, (int)num(node, "spacing"));
+	ts.margin = std::max(0, (int)num(node, "margin"));
 	ts.tileCount = (int)num(node, "tilecount");
 	if (node.contains("tileoffset") && node["tileoffset"].is_object()) {
 		ts.offsetX = (int)num(node["tileoffset"], "x");
@@ -436,13 +447,23 @@ static bool parseTmj(const std::string& text, const std::string& path, MapFile& 
 	return readJsonLayers(root, folder, 0, 0, true, 1, map, error);
 }
 
+static bool endsWith(const std::string& lowerPath, const char* ext) {
+	const size_t n = std::char_traits<char>::length(ext);
+	return lowerPath.size() >= n && lowerPath.compare(lowerPath.size() - n, n, ext) == 0;
+}
+
 bool parseMap(const std::string& text, const std::string& path, MapFile& out, std::string& error) {
 	out = MapFile();
 	const std::string lower = lowerCase(path);
-	const auto endsWith = [&](const char* ext) { const size_t n = std::char_traits<char>::length(ext); return lower.size() >= n && lower.compare(lower.size() - n, n, ext) == 0; };
-	bool ok = (endsWith(".tmj") || endsWith(".json")) ? parseTmj(text, path, out, error) : parseTmx(text, path, out, error);
-	if (ok && (out.width <= 0 || out.height <= 0 || out.tileWidth <= 0 || out.tileHeight <= 0)) {
-		error = "The map has no size or tile size.";
+	bool ok = false;
+	try {   // a value of an unexpected type in a JSON map, or a map too big for memory, must not crash the game
+		ok = (endsWith(lower, ".tmj") || endsWith(lower, ".json")) ? parseTmj(text, path, out, error) : parseTmx(text, path, out, error);
+	} catch (const std::exception& e) {
+		error = std::string("Could not read it: ") + e.what();
+		ok = false;
+	}
+	if (ok && (out.width <= 0 || out.height <= 0 || out.tileWidth <= 0 || out.tileHeight <= 0 || (long long)out.width * out.height > kMaxTiles)) {
+		error = "The map has no size or tile size, or is too big (" + std::to_string(out.width) + " x " + std::to_string(out.height) + " tiles).";
 		ok = false;
 	}
 	if (!ok) { error = path + ": " + error; }
@@ -457,11 +478,11 @@ bool parseTileset(const std::string& text, const std::string& path, Tileset& out
 	out.firstGid = firstGid;
 	out.source = source;
 	const std::string lower = lowerCase(path);
-	const bool isJson = (lower.size() >= 4 && lower.compare(lower.size() - 4, 4, ".tsj") == 0) || (lower.size() >= 5 && lower.compare(lower.size() - 5, 5, ".json") == 0);
-	if (isJson) {
+	if (endsWith(lower, ".tsj") || endsWith(lower, ".json")) {
 		const json root = json::parse(text, nullptr, false);
 		if (root.is_discarded() || !root.is_object()) { error = path + ": not valid JSON."; return false; }
-		readJsonTileset(root, folderOf(path), out);
+		try { readJsonTileset(root, folderOf(path), out); }
+		catch (const std::exception& e) { error = path + ": could not read it: " + e.what(); return false; }
 	} else {
 		pugi::xml_document doc;
 		const auto result = doc.load_buffer(text.data(), text.size());

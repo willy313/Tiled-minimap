@@ -31,7 +31,7 @@ static int Choice(const TCHAR* text, std::initializer_list<const char*> words)
 ///
 
 // The same world file as the one already loaded (by this frame or an earlier one) keeps everything that was discovered.
-void Extension::LoadWorld(const TCHAR* path)
+void Extension::LoadWorldFile(const TCHAR* path)
 {
 	const std::string p = U8(path);
 	if (session->world.isLoaded() && session->worldPath == p)
@@ -68,7 +68,7 @@ void Extension::SetCurrentMap(const TCHAR* name)
 		currentMapName = n;   // found when the world is loaded
 		return;
 	}
-	const int r = world().findRoom(n);
+	const int r = world().findMap(n);
 	if (r < 0)
 		return SetError("Set current map: there is no map called '" + n + "' in the world.");
 	SetCurrentMapIndex(r);
@@ -77,33 +77,6 @@ void Extension::SetCurrentMap(const TCHAR* name)
 ///
 /// MARKERS
 ///
-
-// Copies the Active object's current image (animation frame).
-void Extension::SetMarkerImage(const TCHAR* name, RunObject* object)
-{
-	const std::string marker = lowerCase(U8(name));
-	if (marker.empty())
-		return SetError("Set marker image: give the marker a name.");
-	if (!object || !object->get_roc())
-		return SetError("Set marker image '" + marker + "': the object has no image (use an Active object).");
-	const int imageId = object->get_roc()->get_image();
-	// The object's hot spot, if it belongs to this image; else the image's own
-	HeaderObject* ho = object->get_rHo();
-	const int hx = ho->get_ImgXSpot(), hy = ho->get_ImgYSpot(), w = ho->get_ImgWidth(), h = ho->get_ImgHeight();
-	const bool hotSpotFits = w > 0 && h > 0 && hx >= 0 && hy >= 0 && hx <= w && hy <= h;
-	if (!SetPicture(marker, (std::uint16_t)imageId, hotSpotFits ? hx : -1, hotSpotFits ? hy : -1))
-		return SetError("Set marker image '" + marker + "': could not copy image " + std::to_string(imageId) + " of the object.");
-	Session::Picture& pic = session->pictures[marker];
-	if (hotSpotFits && (pic.w != w || pic.h != h))
-		pic.hotX = pic.w / 2, pic.hotY = pic.h / 2;   // the object's size is not this image's
-}
-
-void Extension::SetMarkerVisibility(const TCHAR* name, int visibility)
-{
-	if (visibility < 0 || visibility > 4)
-		return SetError("Set marker visibility: use 0 (always), 1 (when its map is discovered), 2 (when its position is discovered), 3 (always, kept at the edge) or 4 (hidden).");
-	session->markers.visibility[lowerCase(U8(name))] = (minimap::MarkerVisibility)visibility;
-}
 
 void Extension::MakeMarkerInvisible(const TCHAR* name)
 {
@@ -115,7 +88,7 @@ void Extension::MakeMarkerInvisible(const TCHAR* name)
 
 void Extension::MakeMarkerReappear(const TCHAR* name) { session->markers.invisible.erase(lowerCase(U8(name))); }
 
-void Extension::ShowTiledObjects(const TCHAR* matchBy, const TCHAR* value, const TCHAR* marker)
+void Extension::AddMarkerOnTiledObjects(const TCHAR* matchBy, const TCHAR* value, const TCHAR* marker)
 {
 	const int by = Choice(matchBy, { "class", "name" });
 	if (by < 0)
@@ -125,7 +98,7 @@ void Extension::ShowTiledObjects(const TCHAR* matchBy, const TCHAR* value, const
 	session->markers.setRule(by, U8(value), U8(marker));
 }
 
-void Extension::SetTiledObjectMarker(int id, const TCHAR* marker, const TCHAR* map)
+void Extension::ChangeTiledObjectMarker(int id, const TCHAR* marker, const TCHAR* map)
 {
 	const int r = MapParam(map, "Change marker on Tiled object");
 	if (r >= 0 && CheckObject(r, id, "Change marker on Tiled object"))
@@ -135,13 +108,13 @@ void Extension::SetTiledObjectMarker(int id, const TCHAR* marker, const TCHAR* m
 void Extension::SetPlayerObject(RunObject* object, const TCHAR* marker)
 {
 	playerFixed = object ? Runtime.FixedFromRunObjPtr(object) : 0;
-	playerMarker = U8(marker);   // as given (MarkerOnMinimapAt$ gives it back); matched ignoring letter case
+	playerMarker = U8(marker);   // as given (MarkerNameAtMinimapPos$ gives it back); matched ignoring letter case
 	explorer.invalidate();
 	UpdateObjects();   // conditions and expressions of the same event see the new position
 }
 
 // Fusion runs an action with an object parameter once for each selected instance: one marker per instance.
-void Extension::ShowMarkerAtObject(const TCHAR* marker, RunObject* object)
+void Extension::AddMarkerOnFusionObject(const TCHAR* marker, RunObject* object)
 {
 	if (!object)
 		return;
@@ -155,7 +128,7 @@ void Extension::ShowMarkerAtObject(const TCHAR* marker, RunObject* object)
 	UpdateObjects();
 }
 
-void Extension::RemoveMarkerAtObject(RunObject* object)
+void Extension::RemoveMarkerFromFusionObject(RunObject* object)
 {
 	if (!object)
 		return;
@@ -171,11 +144,11 @@ void Extension::RevealMap(const TCHAR* map)
 {
 	const int r = MapParam(map, "Reveal map");
 	if (r >= 0)
-		minimap::revealRoom(world(), r);
+		minimap::revealMap(world(), r);
 }
 
 void Extension::RevealSection(const TCHAR* section) { minimap::revealSection(world(), U8(section)); }
-void Extension::RevealAll() { minimap::revealAll(world()); }
+void Extension::RevealWholeWorld() { minimap::revealAll(world()); }
 
 void Extension::ResetExploration()
 {
@@ -199,12 +172,9 @@ void Extension::SetRevealMode(const TCHAR* text)
 /// STYLE
 ///
 
-void Extension::SetShowWalls(int show) { style.showWalls = show != 0; }
-void Extension::SetBlockSize(int tiles) { blockTiles = style.blockTiles = std::max(0, tiles); }
+void Extension::SetColoursEverywhere(int fill, int outline) { style.everywhere = { FromFusionColor(fill), FromFusionColor(outline) }; }
 
-void Extension::SetColors(int fill, int outline) { style.everywhere = { FromFusionColor(fill), FromFusionColor(outline) }; }
-
-void Extension::SetSectionColors(const TCHAR* section, int fill, int outline)
+void Extension::SetSectionColours(const TCHAR* section, int fill, int outline)
 {
 	const std::string n = lowerCase(U8(section));
 	if (n.empty())
@@ -212,19 +182,19 @@ void Extension::SetSectionColors(const TCHAR* section, int fill, int outline)
 	style.sections[n] = { FromFusionColor(fill), FromFusionColor(outline) };
 }
 
-void Extension::SetMapColors(const TCHAR* map, int fill, int outline)
+void Extension::SetMapColours(const TCHAR* map, int fill, int outline)
 {
 	const int r = MapParam(map, "Set map colours");
 	if (r >= 0)
-		style.maps[lowerCase(world().rooms[r].name)] = { FromFusionColor(fill), FromFusionColor(outline) };
+		style.maps[lowerCase(world().maps[r].name)] = { FromFusionColor(fill), FromFusionColor(outline) };
 }
 
 void Extension::SetOutlineWidth(int width) { style.outlineWidth = std::max(0, width); }
-void Extension::SetKnownOpacity(int opacity) { style.knownOpacity = std::clamp(opacity, 0, 100); }
+void Extension::SetUnexploredOpacity(int opacity) { style.knownOpacity = std::clamp(opacity, 0, 100); }
 
 void Extension::ShowFillColourOnly() { style.tileBackground = false; }
 
-void Extension::SetRoomBackground(const TCHAR* layers)
+void Extension::ShowTiledLayersAsRoomBackground(const TCHAR* layers)
 {
 	style.tileBackground = true;
 	const std::string names = U8(layers);
@@ -271,11 +241,11 @@ void Extension::TiledNamesChanged()
 	explorer.invalidate();
 }
 
-void Extension::SetCollisionLayers(const TCHAR* names) { world().names.collisionLayers = U8(names); TiledNamesChanged(); }
-void Extension::SetSolidObjectProperty(const TCHAR* name) { world().names.solidObject = U8(name); TiledNamesChanged(); }
-void Extension::SetSectionProperty(const TCHAR* name) { world().names.section = U8(name); TiledNamesChanged(); }
-void Extension::SetFillColourProperty(const TCHAR* name) { world().names.fillColor = U8(name); TiledNamesChanged(); }
-void Extension::SetOutlineColourProperty(const TCHAR* name) { world().names.outlineColor = U8(name); TiledNamesChanged(); }
+void Extension::AssignTiledLayersAsSolid(const TCHAR* names) { world().names.collisionLayers = U8(names); TiledNamesChanged(); }
+void Extension::AssignTiledObjectsAsSolid(const TCHAR* name) { world().names.solidObject = U8(name); TiledNamesChanged(); }
+void Extension::AssignSectionProperty(const TCHAR* name) { world().names.section = U8(name); TiledNamesChanged(); }
+void Extension::AssignFillColourProperty(const TCHAR* name) { world().names.fillColor = U8(name); TiledNamesChanged(); }
+void Extension::AssignOutlineColourProperty(const TCHAR* name) { world().names.outlineColor = U8(name); TiledNamesChanged(); }
 
 void Extension::SetObjectSolid(int id, const TCHAR* map, bool solid, const char* what)
 {
@@ -286,7 +256,7 @@ void Extension::SetObjectSolid(int id, const TCHAR* map, bool solid, const char*
 	explorer.invalidate();   // sight may now reach further
 }
 
-void Extension::SetTiledObjectSolid(int id, const TCHAR* map) { SetObjectSolid(id, map, true, "Make Tiled object solid"); }
+void Extension::MakeTiledObjectSolid(int id, const TCHAR* map) { SetObjectSolid(id, map, true, "Make Tiled object solid"); }
 void Extension::MakeTiledObjectOpen(int id, const TCHAR* map) { SetObjectSolid(id, map, false, "Make Tiled object open"); }
 
 ///
@@ -315,16 +285,16 @@ void Extension::PanBy(int dx, int dy)
 	ClampView();
 }
 
-void Extension::CenterOn(int x, int y)
+void Extension::CentreViewOn(int x, int y)
 {
 	ToWorld(x, y, view.centerX, view.centerY);
 	ClampView();
 }
 
-void Extension::FollowPlayer() { followPlayer = true; }
-void Extension::StopFollowingPlayer() { followPlayer = false; }
+void Extension::KeepViewCentredOnPlayer() { followPlayer = true; }
+void Extension::StopCentringViewOnPlayer() { followPlayer = false; }
 
-void Extension::FitWorld()
+void Extension::FitWholeWorldInView()
 {
 	double x, y, w, h;
 	view.width = viewW;
@@ -381,14 +351,14 @@ void Extension::LoadExploration(const TCHAR* path)
 	std::string text;
 	if (!ReadFile(U8(path), text))
 		return SetError("Load exploration: could not read the file " + U8(path) + ".");
-	LoadExplorationText(DarkEdif::UTF8ToTString(text).c_str());
+	LoadExplorationFromText(DarkEdif::UTF8ToTString(text).c_str());
 }
 
-void Extension::LoadExplorationText(const TCHAR* text)
+void Extension::LoadExplorationFromText(const TCHAR* text)
 {
 	std::string warning;
 	if (!minimap::loadState(world(), session->markers, U8(text), warning))
-		return SetError("Load exploration: this is not a saved exploration (from Save exploration or ExplorationText$).");
+		return SetError("Load exploration: this is not a saved exploration (from Save exploration or ExploredAreaAsText$).");
 	if (!warning.empty())
 		SetError("Load exploration: " + warning);
 	explorer.invalidate();

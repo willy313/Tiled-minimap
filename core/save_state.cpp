@@ -61,9 +61,9 @@ static std::vector<std::string> split(const std::string& s, char sep) {   // kee
 
 std::string saveState(World& world, const Markers& markers) {
 	std::string out = "TMM2";
-	for (size_t i = 0; i < world.rooms.size(); ++i) {
-		const Room& r = world.rooms[i];
-		const RoomState& st = world.states[i];
+	for (size_t i = 0; i < world.maps.size(); ++i) {
+		const Map& r = world.maps[i];
+		const MapState& st = world.states[i];
 		std::vector<uint8_t> runs;
 		bool anyTile = false;
 		for (size_t t = 0; t < st.tiles.size();) {
@@ -105,20 +105,20 @@ bool loadState(World& world, Markers& markers, const std::string& text, std::str
 			continue;
 		}
 		if (f.size() < 4) { continue; }
-		const int room = world.findRoom(unescape(f[1]));
-		if (room < 0) { warning += "Map '" + unescape(f[1]) + "' is not in the world. "; continue; }
-		RoomState& st = world.states[room];
+		const int map = world.findMap(unescape(f[1]));
+		if (map < 0) { warning += "Map '" + unescape(f[1]) + "' is not in the world. "; continue; }
+		MapState& st = world.states[map];
 		if (f[0] == "S") {
-			world.setObjectSolid(room, std::atoi(f[2].c_str()), f[3] == "1");
+			world.setObjectSolid(map, std::atoi(f[2].c_str()), f[3] == "1");
 		} else if (f[0] == "O") {
-			world.setObjectMarker(room, std::atoi(f[2].c_str()), unescape(f[3]));
+			world.setObjectMarker(map, std::atoi(f[2].c_str()), unescape(f[3]));
 		} else if (f[0] == "R") {
 			const int flags = std::atoi(f[3].c_str());
 			st.entered = (flags & 1) != 0;
 			st.revealed = (flags & 2) != 0;
 			std::vector<uint8_t> runs;
-			if (f.size() >= 5 && !f[4].empty() && world.ensureLoaded(room) && fromBase64(f[4], runs)) {
-				const Room& r = world.rooms[room];
+			if (f.size() >= 5 && !f[4].empty() && world.ensureLoaded(map) && fromBase64(f[4], runs)) {
+				const Map& r = world.maps[map];
 				std::vector<uint8_t> tiles;
 				for (uint8_t b : runs) { tiles.insert(tiles.end(), (size_t)(b >> 2) + 1, (uint8_t)(b & 3)); }
 				if (f[2] == std::to_string(r.cols) + "x" + std::to_string(r.rows) && tiles.size() == st.tiles.size()) { st.tiles = tiles; }
@@ -127,7 +127,7 @@ bool loadState(World& world, Markers& markers, const std::string& text, std::str
 			if (st.revealed && !st.tiles.empty()) { for (uint8_t& t : st.tiles) { t = std::max<uint8_t>(t, Known); } }
 			st.discovered = st.revealed || std::any_of(st.tiles.begin(), st.tiles.end(), [](uint8_t t) { return t != Hidden; });
 		}
-		world.touch(room);
+		world.touch(map);
 	}
 	return true;
 }

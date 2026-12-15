@@ -3,9 +3,20 @@
 #include <algorithm>
 #include <cmath>
 #include <deque>
-#include <set>
+#include <map>
 
 namespace minimap {
+
+// The box around the tiles of a map that changed, so only that part of the minimap is drawn again (World::touch)
+struct ChangedTiles {
+	int tx0 = 0, ty0 = 0, tx1 = 0, ty1 = 0;   // the ends excluded
+	bool any = false;
+	void add(int tx, int ty) {
+		if (!any) { tx0 = tx; ty0 = ty; tx1 = tx + 1; ty1 = ty + 1; any = true; return; }
+		tx0 = std::min(tx0, tx); ty0 = std::min(ty0, ty); tx1 = std::max(tx1, tx + 1); ty1 = std::max(ty1, ty + 1);
+	}
+	void touch(World& world, int map) const { if (any) { world.touch(map, tx0, ty0, tx1, ty1); } }
+};
 
 // ------------------------------------------------------------------------------------------------
 // Sight-based reveal
@@ -38,9 +49,9 @@ int revealBySight(World& world, double wx, double wy, const WorldRect& view) {
 	};
 
 	int changed = 0;
-	std::set<int> touched;
+	std::map<int, ChangedTiles> touched;
 	const auto mark = [&](const Tile& t) {
-		if (world.states[t.map].raise(world.maps[t.map], t.tx, t.ty, Visited)) { ++changed; touched.insert(t.map); }
+		if (world.states[t.map].raise(world.maps[t.map], t.tx, t.ty, Visited)) { ++changed; touched[t.map].add(t.tx, t.ty); }
 	};
 
 	std::vector<uint8_t> queued((size_t)gw * gh, 0);
@@ -66,7 +77,7 @@ int revealBySight(World& world, double wx, double wy, const WorldRect& view) {
 			}
 		}
 	}
-	for (int r : touched) { world.touch(r); }
+	for (const auto& [map, tiles] : touched) { tiles.touch(world, map); }
 	return changed;
 }
 
@@ -87,11 +98,13 @@ int revealArea(World& world, const WorldRect& view) {
 		const int ty0 = std::max(0, (int)std::ceil((view.y - r.y) / r.tileH - 0.5));
 		const int tx1 = std::min(r.cols, (int)std::ceil((view.x + view.w - r.x) / r.tileW - 0.5));   // exclusive
 		const int ty1 = std::min(r.rows, (int)std::ceil((view.y + view.h - r.y) / r.tileH - 0.5));
-		int mapChanged = 0;
+		ChangedTiles tiles;
 		for (int ty = ty0; ty < ty1; ++ty) {
-			for (int tx = tx0; tx < tx1; ++tx) { mapChanged += world.states[i].raise(r, tx, ty, Visited) ? 1 : 0; }
+			for (int tx = tx0; tx < tx1; ++tx) {
+				if (world.states[i].raise(r, tx, ty, Visited)) { tiles.add(tx, ty); ++changed; }
+			}
 		}
-		if (mapChanged) { world.touch((int)i); changed += mapChanged; }
+		tiles.touch(world, (int)i);
 	}
 	return changed;
 }

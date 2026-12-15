@@ -11,6 +11,7 @@
 #include "core/render.h"
 #include "core/reveal.h"
 #include "core/save_state.h"
+#include "core/scroll_canvas.h"
 #include "core/world.h"
 
 class Extension final
@@ -121,35 +122,33 @@ public:
 	int viewW = 200, viewH = 150;   // minimap size (the object's size)
 	std::uint32_t background = 0;   // 0xRRGGBB
 	int backgroundOpacity = 0;
-	std::vector<std::uint32_t> canvas;                // the minimap's pixels, 0xAARRGGBB, drawn into the frame in one blit
-	std::unique_ptr<DarkEdif::Surface> canvasSurf;    // its software surface (Windows)
-	std::vector<minimap::DrawRect> rects;
+	// The minimap's pixels, kept between frames: Display() only paints the areas that changed (see minimap::ScrollCanvas)
+	minimap::ScrollCanvas canvas;
+	std::unique_ptr<DarkEdif::Surface> canvasSurf;    // its software surface (Windows), put on the frame in one blit
+	bool canvasSurfBehind = true;                   // canvasSurf must be copied from the canvas in full
+	std::vector<minimap::DrawRect> rects;           // the minimap's rectangles, for the canvas's view (kept while it is still)
 	std::vector<minimap::MarkerToDraw> markersToDraw;   // as drawn by the last Display(), bottom first
+	std::vector<minimap::PixelBox> markerBoxes;     // where they are in the canvas, as drawn
+	unsigned markerPictures = ~0u;                  // Session::pictureVersion when they were drawn
 	long long handleCalls = 0;
 	long long lastDisplayHandle = -1;               // handleCalls at the last Display(): markers are only "drawn" if it was recent
-	long long redraws = 0;                          // times the canvas was drawn again (the tests check it is not every frame)
-	// What the canvas shows: Display() only draws it again (and sends it to the GPU) when one of these changed
-	struct Drawn {
-		bool valid = false, worldLoaded = false;
-		int w = 0, h = 0, backgroundOpacity = 0;
+	long long redraws = 0;                          // frames in which the canvas was painted (the tests check it is not every frame)
+	// What the whole picture depends on, besides the view and the world: a change paints all of it again
+	struct Look {
+		minimap::Style style;
 		std::uint32_t background = 0;
-		double zoom = 0;
-		unsigned picturesMade = 0, markerPictures = 0;
-		std::vector<minimap::DrawRect> rects;
-		std::vector<minimap::MarkerToDraw> markers;
-	} drawn;
-	std::vector<int> tileCols, tileRows;            // FillTiles: the tile of each pixel column and row
-
-	void FillRect(int x, int y, int w, int h, std::uint32_t rgb, int opacity);   // into the canvas, minimap coordinates
-	void FillTiles(const minimap::DrawRect& r);
+		int backgroundOpacity = -1;
+		bool operator==(const Look& o) const { return style == o.style && background == o.background && backgroundOpacity == o.backgroundOpacity; }
+	} drawnLook;
 	void DrawMarker(const minimap::MarkerToDraw& marker);
 	const Session::Picture& PictureOf(const minimap::MarkerToDraw& marker);
 	// Where a marker's picture is drawn, in minimap pixels, cut to the minimap. False if none of it is inside.
 	bool MarkerBox(const minimap::MarkerToDraw& marker, int& x0, int& y0, int& x1, int& y1);
 	bool MarkersShown();                         // markersToDraw is what the minimap shows now (drawn in the last frame)
 	const minimap::MarkerToDraw* MarkerAt(int frameX, int frameY, bool tiledObjectsOnly);   // the top one drawn there
-	void Present(DarkEdif::Surface& frame, int left, int top, bool changed);
-	bool CopyCanvas();                           // Windows: the canvas into canvasSurf
+	// Puts the canvas on the frame; `changed`: the areas of the canvas that changed since the last time
+	void Present(DarkEdif::Surface& frame, int left, int top, const std::vector<minimap::PixelBox>& changed);
+	bool CopyCanvas(const minimap::PixelBox& area);   // Windows: an area of the canvas into canvasSurf
 	void ClampView();                            // applies the view limits
 	void GetWindowPosition(int& wx, int& wy);    // top-left of the window in the frame
 	void GetWindowSize(int& w, int& h);

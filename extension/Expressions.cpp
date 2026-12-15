@@ -66,14 +66,14 @@ int Extension::MinimapXPosFromMap(int x)
 {
 	double ox, oy;
 	MapOrigin(ox, oy);
-	return MapOriginX() + Floor(view.toScreenX(x + ox));
+	return MapOriginX() + view.pixelX(x + ox);
 }
 
 int Extension::MinimapYPosFromMap(int y)
 {
 	double ox, oy;
 	MapOrigin(ox, oy);
-	return MapOriginY() + Floor(view.toScreenY(y + oy));
+	return MapOriginY() + view.pixelY(y + oy);
 }
 
 int Extension::MapXPosFromMinimap(int x)

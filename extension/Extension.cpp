@@ -380,6 +380,7 @@ std::uint16_t DarkEdifExt_CreatePinImage(mv* mV)
 void Extension::AttachWorld(bool fit)
 {
 	renderer.clear();
+	canvas.repaintAll();
 	exploredBounds.clear();
 	explorer.invalidate();
 	if (mapMode == MapMode::WholeWorld)
@@ -616,8 +617,8 @@ REFLAG Extension::Handle()
 			Runtime.GenerateEvent(CondId::OnError);
 		}
 	}
-	// Manual display: Fusion calls Display() when the frame is redrawn. Ask for that every frame: Display() only draws the
-	// minimap again when something on it changed, else it puts the same picture on the frame.
+	// Manual display: Fusion calls Display() when the frame is redrawn. Ask for that every frame: Display() only paints the
+	// parts of the minimap that changed, else it puts the same picture on the frame.
 	return REFLAG::DISPLAY;
 }
 
@@ -653,65 +654,7 @@ void Extension::ClampView()
 // ignored, and marker pixels with alpha 0 drawn over the minimap's own rectangles showed their colour.
 
 using minimap::over;   // `src` (0xAARRGGBB) over `dst`, both straight alpha
-
-void Extension::FillRect(int x, int y, int w, int h, std::uint32_t rgb, int opacity)
-{
-	const int x0 = std::max(x, 0), y0 = std::max(y, 0), x1 = std::min(x + w, viewW), y1 = std::min(y + h, viewH);
-	if (x1 <= x0 || y1 <= y0 || opacity <= 0)
-		return;
-	const std::uint32_t src = ((std::uint32_t)(std::min(opacity, 100) * 255 + 50) / 100 << 24) | (rgb & 0xFFFFFF);
-	for (int py = y0; py < y1; ++py)
-	{
-		std::uint32_t* row = &canvas[(std::size_t)py * viewW];
-		if (src >> 24 == 255)
-			std::fill(row + x0, row + x1, src);
-		else
-			for (int px = x0; px < x1; ++px)
-				row[px] = over(row[px], src);
-	}
-}
-
-// A rectangle filled with a map's tile colours ("Show Tiled layers as room background")
-void Extension::FillTiles(const minimap::DrawRect& r)
-{
-	const int x0 = std::max(r.x, 0), y0 = std::max(r.y, 0), x1 = std::min(r.x + r.w, viewW), y1 = std::min(r.y + r.h, viewH);
-	if (x1 <= x0 || y1 <= y0 || r.opacity <= 0 || r.map < 0 || r.map >= (int)world().maps.size())
-		return;
-	const minimap::Map& map = world().maps[r.map];
-	if (map.picture.empty() || map.tileW <= 0 || map.tileH <= 0)
-		return;
-	const std::uint32_t scale = (std::uint32_t)(std::min(r.opacity, 100) * 255 + 50) / 100;
-	// The tile of each pixel column and row (as minimap::tileColorAt works it out), -1 outside the map
-	tileCols.resize((std::size_t)(x1 - x0));
-	for (int px = x0; px < x1; ++px)
-	{
-		const int tx = (int)std::floor((px + 0.5 - r.mapX) / view.zoom / map.tileW);
-		tileCols[px - x0] = tx >= 0 && tx < map.cols ? tx : -1;
-	}
-	tileRows.resize((std::size_t)(y1 - y0));
-	for (int py = y0; py < y1; ++py)
-	{
-		const int ty = (int)std::floor((py + 0.5 - r.mapY) / view.zoom / map.tileH);
-		tileRows[py - y0] = ty >= 0 && ty < map.rows ? ty : -1;
-	}
-	for (int py = y0; py < y1; ++py)
-	{
-		if (tileRows[py - y0] < 0)
-			continue;
-		const std::size_t rowStart = (std::size_t)tileRows[py - y0] * map.cols;
-		std::uint32_t* row = &canvas[(std::size_t)py * viewW];
-		for (int px = x0; px < x1; ++px)
-		{
-			const int tx = tileCols[px - x0];
-			if (tx < 0)
-				continue;
-			std::uint32_t c = map.picture.at(rowStart + tx);
-			if (scale < 255)
-				c = (c & 0xFFFFFF) | ((((c >> 24) * scale + 127) / 255) << 24);
-			row[px] = over(row[px], c);
-		}
-	}
-}
+using minimap::PixelBox;
 
 const Extension::Session::Picture& Extension::PictureOf(const minimap::MarkerToDraw& marker)
 {
@@ -753,7 +696,7 @@ void Extension::DrawMarker(const minimap::MarkerToDraw& marker)
 	PictureCorner(marker, pic, viewW, viewH, dx, dy);
 	for (int y = y0; y < y1; ++y)
 	{
-		std::uint32_t* row = &canvas[(std::size_t)y * viewW];
+		std::uint32_t* row = &canvas.pixels[(std::size_t)y * canvas.width];
 		const std::uint32_t* src = &pic.px[(std::size_t)(y - dy) * pic.w];
 		for (int x = x0; x < x1; ++x)
 			row[x] = over(row[x], src[x - dx]);
@@ -776,20 +719,35 @@ const minimap::MarkerToDraw* Extension::MarkerAt(int frameX, int frameY, bool ti
 	return nullptr;
 }
 
-// Puts the canvas on the frame at (left, top), clipped to the frame. `changed`: the canvas was drawn again since the last time.
-void Extension::Present(DarkEdif::Surface& frame, int left, int top, bool changed)
+// Puts the canvas on the frame at (left, top), clipped to the frame
+void Extension::Present(DarkEdif::Surface& frame, int left, int top, const std::vector<PixelBox>& changed)
 {
+#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
+	// A software surface with an alpha channel, the one kind of blit into the frame that is drawn see-through correctly.
+	// Only the areas of the canvas that changed are copied into it again (all of it when it is new or a copy failed), also
+	// when the minimap is outside the frame, so it never falls behind the canvas.
+	if (!canvasSurf || (int)canvasSurf->GetWidth() != viewW || (int)canvasSurf->GetHeight() != viewH)
+	{
+		canvasSurf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, viewW, viewH, true);
+		canvasSurfBehind = true;
+	}
+	if (canvasSurfBehind)
+		canvasSurfBehind = !CopyCanvas({ 0, 0, viewW, viewH });
+	else
+		for (const PixelBox& area : changed)
+			if (!CopyCanvas(area))
+			{
+				canvasSurfBehind = true;
+				break;
+			}
+	if (canvasSurfBehind)
+		return;
+#endif
 	const int x0 = std::max(left, 0), y0 = std::max(top, 0);
 	const int x1 = std::min(left + viewW, (int)frame.GetWidth()), y1 = std::min(top + viewH, (int)frame.GetHeight());
 	if (x1 <= x0 || y1 <= y0)
 		return;
 #if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
-	// A software surface with an alpha channel, the one kind of blit into the frame that is drawn see-through correctly.
-	// Its pixels are only copied again when the canvas changed.
-	if (!canvasSurf || (int)canvasSurf->GetWidth() != viewW || (int)canvasSurf->GetHeight() != viewH)
-		canvasSurf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, viewW, viewH, true), changed = true;
-	if (changed && !CopyCanvas())
-		return;
 	canvasSurf->CopySection(DarkEdif::Rect(x0 - left, y0 - top, x1 - left, y1 - top), frame,
 		DarkEdif::Rect(x0, y0, x1, y1), true, DarkEdif::BlitOptions::None, BlitOperation::Copy, 0);
 #else
@@ -798,7 +756,7 @@ void Extension::Present(DarkEdif::Surface& frame, int left, int top, bool change
 	for (int y = y0; y < y1; ++y)
 		for (int x = x0; x < x1; ++x)
 		{
-			const std::uint32_t c = canvas[(std::size_t)(y - top) * viewW + x - left], a = c >> 24;
+			const std::uint32_t c = canvas.pixels[(std::size_t)(y - top) * viewW + x - left], a = c >> 24;
 			if (a == 0)
 				continue;
 			std::uint32_t& t = frame.px[(std::size_t)y * frame.w + x];
@@ -810,19 +768,19 @@ void Extension::Present(DarkEdif::Surface& frame, int left, int top, bool change
 }
 
 #if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
-// The canvas into its software surface: colours, then alpha
-bool Extension::CopyCanvas()
+// An area of the canvas into its software surface: colours, then alpha
+bool Extension::CopyCanvas(const PixelBox& area)
 {
 	cSurface& s = *canvasSurf->surf;
 	LPBYTE buf = s.LockBuffer();
 	if (!buf)
 		return false;
 	const int pitch = s.GetPitch(), bytes = std::max(3, s.GetDepth() / 8);   // pitch < 0: rows stored bottom-up
-	for (int y = 0; y < viewH; ++y)
+	for (int y = area.y0; y < area.y1; ++y)
 	{
 		std::uint8_t* row = buf + (std::ptrdiff_t)y * pitch;
-		const std::uint32_t* src = &canvas[(std::size_t)y * viewW];
-		for (int x = 0; x < viewW; ++x)
+		const std::uint32_t* src = &canvas.pixels[(std::size_t)y * canvas.width];
+		for (int x = area.x0; x < area.x1; ++x)
 		{
 			std::uint8_t* p = row + x * bytes;
 			p[0] = src[x] & 255;           // B
@@ -835,11 +793,11 @@ bool Extension::CopyCanvas()
 	if (!a)
 		return false;
 	const int alphaPitch = s.GetAlphaPitch();
-	for (int y = 0; y < viewH; ++y)
+	for (int y = area.y0; y < area.y1; ++y)
 	{
 		std::uint8_t* row = a + (std::ptrdiff_t)y * alphaPitch;
-		const std::uint32_t* src = &canvas[(std::size_t)y * viewW];
-		for (int x = 0; x < viewW; ++x)
+		const std::uint32_t* src = &canvas.pixels[(std::size_t)y * canvas.width];
+		for (int x = area.x0; x < area.x1; ++x)
 			row[x] = (std::uint8_t)(src[x] >> 24);
 	}
 	s.UnlockAlpha();
@@ -849,6 +807,12 @@ bool Extension::CopyCanvas()
 #endif
 
 #if DARKEDIF_DISPLAY_TYPE == DARKEDIF_DISPLAY_MANUAL
+// The canvas keeps the last frame's picture. Each frame only what changed is painted again (see minimap::ScrollCanvas):
+//   1. the canvas follows the view: shifted when it moved, and it lists the areas that came into view or changed;
+//   2. the rectangles are placed again only when some area must be painted;
+//   3. the markers are drawn over the minimap: when anything moved, the areas under them (where they were and where they
+//      are) are painted again first, then all of them are drawn;
+//   4. the areas that changed go to the frame.
 void Extension::Display()
 {
 	if (!rhPtr || !rdPtr)
@@ -859,64 +823,60 @@ void Extension::Display()
 	const int left = MapOriginX() - lx, top = MapOriginY() - ly;
 	view.width = viewW;
 	view.height = viewH;
-
 	if (viewW <= 0 || viewH <= 0)
 		return;
 	lastDisplayHandle = handleCalls;
-	if (!world().isLoaded())
-	{
-		// No world yet: only the background
-		const bool changed = !drawn.valid || drawn.worldLoaded || drawn.w != viewW || drawn.h != viewH
-			|| drawn.background != background || drawn.backgroundOpacity != backgroundOpacity;
-		if (changed)
-		{
-			canvas.assign((std::size_t)viewW * viewH, 0);
-			FillRect(0, 0, viewW, viewH, background, backgroundOpacity);
-			drawn = Drawn();
-			drawn.valid = true;
-			drawn.w = viewW;
-			drawn.h = viewH;
-			drawn.background = background;
-			drawn.backgroundOpacity = backgroundOpacity;
-			++redraws;
-		}
-		markersToDraw.clear();
-		return Present(frame, left, top, changed);
-	}
-	renderer.build(world(), style, view, rects);   // makes the maps' tile colours when needed (World::picturesMade)
-	// Markers: Tiled objects, Fusion objects, then the player on top
-	std::vector<minimap::PlacedMarker> placed;
-	for (const ObjectMarker& m : objectMarkers)
-		placed.push_back({ m.marker, m.x, m.y });
-	if (hasPlayerPos && !playerMarker.empty())
-		placed.push_back({ playerMarker, playerX, playerY });
-	session->markers.collect(world(), view, 64, placed, markersToDraw);
 
-	// Drawn again only when something on it changed
-	const bool changed = !drawn.valid || !drawn.worldLoaded || drawn.w != viewW || drawn.h != viewH || drawn.background != background
-		|| drawn.backgroundOpacity != backgroundOpacity || drawn.zoom != view.zoom || drawn.picturesMade != world().picturesMade
-		|| drawn.markerPictures != session->pictureVersion || drawn.rects != rects || drawn.markers != markersToDraw;
-	if (changed)
+	// 1. What must be painted again
+	const Look look{ style, background, backgroundOpacity };
+	if (!(look == drawnLook))
 	{
-		canvas.assign((std::size_t)viewW * viewH, 0);
-		FillRect(0, 0, viewW, viewH, background, backgroundOpacity);
-		for (const minimap::DrawRect& r : rects)
-			r.map >= 0 ? FillTiles(r) : FillRect(r.x, r.y, r.w, r.h, r.color, r.opacity);
-		for (const minimap::MarkerToDraw& m : markersToDraw)
-			DrawMarker(m);
-		drawn.valid = drawn.worldLoaded = true;
-		drawn.w = viewW;
-		drawn.h = viewH;
-		drawn.background = background;
-		drawn.backgroundOpacity = backgroundOpacity;
-		drawn.zoom = view.zoom;
-		drawn.picturesMade = world().picturesMade;
-		drawn.markerPictures = session->pictureVersion;
-		drawn.rects = rects;
-		drawn.markers = markersToDraw;
-		++redraws;
+		drawnLook = look;
+		canvas.repaintAll();
 	}
-	Present(frame, left, top, changed);
+	canvas.update(view, world(), renderer, style);
+
+	// 2. The rectangles; placing them may read maps and make their tile colours, which also counts as a change
+	if (canvas.painting())
+	{
+		renderer.build(world(), style, view, rects);
+		canvas.addChanges(view, world(), renderer, style);
+	}
+
+	// 3. Markers: Tiled objects, Fusion objects, then the player on top
+	std::vector<minimap::MarkerToDraw> markers;
+	if (world().isLoaded())
+	{
+		std::vector<minimap::PlacedMarker> placed;
+		for (const ObjectMarker& m : objectMarkers)
+			placed.push_back({ m.marker, m.x, m.y });
+		if (hasPlayerPos && !playerMarker.empty())
+			placed.push_back({ playerMarker, playerX, playerY });
+		session->markers.collect(world(), view, 64, placed, markers);
+	}
+	if (canvas.painting() || markers != markersToDraw || markerPictures != session->pictureVersion)
+	{
+		for (const PixelBox& box : markerBoxes)
+			canvas.add(canvas.shifted(box));   // where the old markers are now
+		markersToDraw = std::move(markers);
+		markerPictures = session->pictureVersion;
+		markerBoxes.clear();
+		for (const minimap::MarkerToDraw& m : markersToDraw)
+		{
+			PixelBox box;
+			if (MarkerBox(m, box.x0, box.y0, box.x1, box.y1))
+				markerBoxes.push_back(box), canvas.add(box);
+		}
+	}
+	if (!canvas.painting())
+		return Present(frame, left, top, {});
+	canvas.paint(world(), view, rects, background, backgroundOpacity);
+	for (const minimap::MarkerToDraw& m : markersToDraw)
+		DrawMarker(m);
+	++redraws;
+
+	// 4. To the frame: everything if the canvas was shifted, else the areas painted
+	Present(frame, left, top, canvas.scrolled() ? std::vector<PixelBox>{ { 0, 0, viewW, viewH } } : canvas.areas());
 }
 
 void Extension::GetZoneInfos() {}

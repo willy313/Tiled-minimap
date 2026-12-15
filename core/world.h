@@ -85,9 +85,17 @@ struct MapState {
 	mutable unsigned countedVersion = ~0u;
 	mutable long long walkable = 0, visited = 0;
 
-	uint8_t at(const Map& r, int tx, int ty) const { return (tx < 0 || ty < 0 || tx >= r.cols || ty >= r.rows || tiles.empty()) ? Hidden : tiles.get((size_t)ty * r.cols + tx); }
+	uint8_t at(const Map& r, int tx, int ty) const { return (tx < 0 || ty < 0 || tx >= r.cols || ty >= r.rows || tiles.empty()) ? (uint8_t)Hidden : tiles.get((size_t)ty * r.cols + tx); }
 	bool raise(const Map& r, int tx, int ty, uint8_t level);   // sets the tile to `level` if it is lower; true if it changed
 	const std::string* objectMarker(int id) const;   // null if the game did not set one
+};
+
+// A change to what a map shows: some of its tiles (tx0..tx1, ty0..ty1, the ends excluded), or all of it. Used to draw again
+// only what changed (see World::changesSince).
+struct MapChange {
+	int map = 0;
+	int tx0 = 0, ty0 = 0, tx1 = 0, ty1 = 0;
+	bool wholeMap = true;
 };
 
 // The tiles (index ty * cols + tx) whose centre is inside the object's area
@@ -139,13 +147,21 @@ public:
 	// Works out Map::solid from the collision layers, the solid objects and the overrides.
 	void updateSolid(int map);
 
-	void touch(int map) { ++states[map].version; ++changes; }
-	unsigned changes = 0;                 // counts touch(): something of some map changed
+	// Something the minimap shows changed: the whole map, or only these tiles (the ends excluded)
+	void touch(int map);
+	void touch(int map, int tx0, int ty0, int tx1, int ty1);
+	// The changes made since `seen` (an earlier value of `changes`). False if they are not all kept any more (too many, or
+	// another world was loaded): then count everything as changed.
+	bool changesSince(unsigned long long seen, std::vector<MapChange>& out) const;
+	unsigned long long changes = 0;       // counts every change since this World was made
 
 private:
 	bool readWorld(const std::string& text, const std::string& worldPath, std::string& error);
 	bool readMap(int map);                // ensureLoaded without the out-of-memory guard
 	bool makePicture(int map, const MapFile& file);
+	void remember(const MapChange& change);
+	static constexpr size_t kChangesKept = 256;
+	std::vector<MapChange> recentChanges_;   // the last kChangesKept changes, oldest first
 	FileReader reader_;
 	TileColors tileColors_;
 };

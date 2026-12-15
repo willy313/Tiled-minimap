@@ -42,6 +42,8 @@ void World::clear() {
 	maps.clear();
 	states.clear();
 	warnings.clear();
+	recentChanges_.clear();
+	++changes;   // what was drawn of the old world is out of date
 	tileColors_.clear();
 }
 
@@ -270,6 +272,7 @@ bool World::makePicture(int index, const MapFile& file) {
 		std::vector<uint32_t> picture;
 		if (!tileColors_.mapPicture(file, map.path, names.backgroundLayers, reader_, picture, map.pictureError)) { return false; }
 		map.picture.set(std::move(picture), compressPictures);
+		touch(index);
 	} catch (const std::bad_alloc&) {
 		map.picture.clear();
 		map.pictureError = "Not enough memory for the Tiled background of " + map.path + ".";
@@ -347,7 +350,35 @@ void World::updateSolid(int index) {
 void World::setObjectSolid(int map, int objectId, bool solid) {
 	states[map].solidOverrides[objectId] = solid;
 	updateSolid(map);
-	touch(map);
+	// Only the object's tiles changed (all of the map if it was not read yet)
+	const Map& m = maps[map];
+	const TiledObject* o = m.loaded ? m.findObject(objectId) : nullptr;
+	if (!o || m.tileW <= 0 || m.tileH <= 0) { touch(map); return; }
+	const auto tile = [](double px, int size) { return (int)std::floor(px / size); };
+	touch(map, tile(o->left - m.x, m.tileW), tile(o->top - m.y, m.tileH), tile(o->right - m.x, m.tileW) + 1, tile(o->bottom - m.y, m.tileH) + 1);
+}
+
+void World::touch(int map) {
+	++states[map].version;
+	remember(MapChange{ map });
+}
+
+void World::touch(int map, int tx0, int ty0, int tx1, int ty1) {
+	++states[map].version;
+	remember(MapChange{ map, tx0, ty0, tx1, ty1, false });
+}
+
+void World::remember(const MapChange& change) {
+	++changes;
+	if (recentChanges_.size() == kChangesKept) { recentChanges_.erase(recentChanges_.begin()); }
+	recentChanges_.push_back(change);
+}
+
+bool World::changesSince(unsigned long long seen, std::vector<MapChange>& out) const {
+	out.clear();
+	if (seen > changes || changes - seen > recentChanges_.size()) { return false; }
+	out.assign(recentChanges_.end() - (long)(changes - seen), recentChanges_.end());
+	return true;
 }
 
 void World::setObjectMarker(int map, int objectId, const std::string& marker) {

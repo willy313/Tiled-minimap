@@ -104,6 +104,7 @@ def main():
     open(os.path.join(OUT, "empty.world"), "w").write('{"onlyShowAdjacentMaps": false, "type": "world"}')
     open(os.path.join(OUT, "zstd.tmx"), "w").write(tmx(walls(4, 4), "zlib").replace('compression="zlib"', 'compression="zstd"'))
     tiles_world()
+    maze_world()
 
 
 def png(w, h, pixels):
@@ -190,6 +191,50 @@ def tiles_world():
                                          {"fileName": "t3.tmx", "x": 16, "y": 0, "width": 4, "height": 4},
                                          {"fileName": "t4.tmx", "x": 100, "y": 0, "width": 24, "height": 12}]},
               open(os.path.join(out, "tiles.world"), "w"))
+
+
+
+def maze_world():
+    """data/maze/: six maps of random walls (the same every run) in a 3 x 2 grid with gaps, for the drawing tests.
+
+    tiles8.png, tiles16.png: 2 x 2 tiles (red, green, blue, half see-through white). Each map has a "Ground" layer of random tiles
+    and a "Collision" layer (its walls, also drawn); maps 2 and 5 use 16 px tiles. Walls have openings; every map has doors,
+    solid objects with ids 1..4 on wall tiles of its middle column.
+    """
+    import random
+    rnd = random.Random(7)
+    out = os.path.join(OUT, "maze")
+    os.makedirs(out, exist_ok=True)
+    colours = [(255, 0, 0, 255), (0, 255, 0, 255), (0, 0, 255, 255), (255, 255, 255, 128)]
+    for t in (8, 16):
+        img = [[colours[(y // t) * 2 + x // t] for x in range(2 * t)] for y in range(2 * t)]
+        open(os.path.join(out, f"tiles{t}.png"), "wb").write(png(2 * t, 2 * t, img))
+    maps = []
+    for i in range(6):
+        t = 16 if i in (2, 5) else 8
+        w, h = (30, 20) if t == 8 else (15, 10)
+        grid = walls(w, h, [(0, h // 2), (w - 1, h // 2), (w // 2, 0), (w // 2, h - 1)])
+        for _ in range(w * h // 6):
+            grid[rnd.randrange(1, h - 1)][rnd.randrange(1, w - 1)] = 1
+        doors = ""
+        for d in range(1, 5):
+            y = d * (h - 1) // 5
+            grid[y][w // 2] = 1
+            # door 4 is off the tile grid: it covers the centres of tiles (w/2, y) and (w/2 + 1, y)
+            x, size = (w // 2 * t - t / 4, t * 1.85) if d == 4 else (w // 2 * t, t)
+            doors += (f'  <object id="{d}" name="door" x="{x}" y="{y * t}" width="{size}" height="{t}">'
+                      + props_xml([("Collision", "bool", "true")]) + '</object>\n')
+        ground = [[rnd.randrange(1, 5) for _ in range(w)] for _ in range(h)]
+        csv = lambda g: ",".join(str(v) for row in g for v in row)
+        open(os.path.join(out, f"m{i}.tmx"), "w").write(
+            f'<?xml version="1.0" encoding="UTF-8"?>\n<map version="1.10" orientation="orthogonal" width="{w}" height="{h}" '
+            f'tilewidth="{t}" tileheight="{t}" infinite="0">\n'
+            f' <tileset firstgid="1" name="t" tilewidth="{t}" tileheight="{t}" tilecount="4" columns="2"><image source="tiles{t}.png" width="{2 * t}" height="{2 * t}"/></tileset>\n'
+            f' <layer id="1" name="Ground" width="{w}" height="{h}"><data encoding="csv">{csv(ground)}</data></layer>\n'
+            f' <layer id="2" name="Collision" width="{w}" height="{h}"><data encoding="csv">{csv([[v * 3 for v in row] for row in grid])}</data></layer>\n'
+            f' <objectgroup id="3" name="Doors">\n{doors} </objectgroup>\n</map>\n')
+        maps.append({"fileName": f"m{i}.tmx", "x": (i % 3) * 260, "y": (i // 3) * 180, "width": w * t, "height": h * t})
+    json.dump({"type": "world", "maps": maps}, open(os.path.join(out, "maze.world"), "w"))
 
 
 if __name__ == "__main__":

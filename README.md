@@ -156,8 +156,7 @@ The **View** group of the Properties panel limits it, and *Set view limits* chan
   area* at the edge of the box around the discovered places (no limit until something is discovered); *Nothing* lets the view go
   anywhere. An area smaller than the minimap is centred in it.
 
-The minimap is only drawn again when something on it changed (the view, what was discovered, colours, markers, pictures);
-otherwise the same picture is put on the frame. Until a world is loaded, only the minimap background is drawn.
+Until a world is loaded, only the minimap background is drawn.
 
 ## Clicking the minimap and fast travel
 
@@ -219,6 +218,32 @@ shape, not a list of tiles. A world of 64 maps of 400 x 400 tiles (10 million ti
 Tiled background. While a map file is read, its tile layers briefly take 4 bytes a tile each. A map too big for the memory
 left fires **On error** instead of stopping the game.
 
+## Drawing
+
+The minimap keeps its picture from frame to frame, the way a 2D game scrolls. When the view moves, the picture is shifted and
+only the strips that came into view are painted. When something changes (a place is discovered, a door opens, a map is read),
+only that part is painted again. Markers are drawn on top: when one moves, the minimap under where it was and where it is now
+is painted again. Zooming, resizing and changing colours or style paint everything again. A frame where nothing changed
+paints nothing and puts the same picture on the frame.
+
+Zoomed far out, tiles smaller than a minimap pixel are joined into blocks of 2, 4, 8... tiles a side, so a large world is not
+drawn as millions of rectangles nobody can see. Each map keeps the shapes for the last 8 block sizes it was drawn at, so
+zooming back and forth does not work them out again.
+
+The picture takes 4 bytes a minimap pixel (3.5 MB at 1280 x 720); on Windows its copy for Fusion takes as much again.
+
+Time to draw one frame on a world of 64 maps of 400 x 400 tiles (10 million tiles) with the Tiled background, every map
+read and revealed (`tools/bench/run.sh`; markers and the copy into Fusion's frame left out):
+
+| | Earlier versions | Now |
+| --- | --- | --- |
+| Pause map 1280 x 720, whole world, nothing moves | 30 ms | 0 ms |
+| Pause map 1280 x 720, panning | 19 ms | 0.4 ms (worst 2 ms) |
+| Pause map 1280 x 720, zooming in | 29 ms (worst 52 ms) | 13 ms (worst 45 ms, the first time a block size is used) |
+| HUD minimap 800 x 600 following the player | 0.4 to 0.8 ms | 0.25 to 0.3 ms |
+| First picture of the whole world | 264 ms | 27 ms |
+| Memory for the picture, pause map | 23 to 26 MB | 3.5 to 6.6 MB |
+
 ## Errors
 
 Actions with a bad argument, and maps that cannot be read, fire **On error**; `LastError$(` (*Get last error*) gives the message.
@@ -239,7 +264,10 @@ tests/run.sh
 tests/run_ext.sh
 ```
 
-`run.sh` tests the core against a generated world (`tests/gen_data.py`). `run_ext.sh` compiles the real `extension/*.cpp` against a
+`run.sh` tests the core against a generated world (`tests/gen_data.py`). One test moves, zooms and resizes the view, walks the
+player, opens doors and changes the style at random for 60000 frames, and checks after each that the minimap painted only
+where something changed is exactly the one painted from scratch; `MINIMAP_LONG_TESTS=1 tests/run.sh` runs it 20 times longer.
+`run_ext.sh` compiles the real `extension/*.cpp` against a
 small DarkEdif mock (`tests/mock/`), checks every C++ signature against `DarkExt.json`, and draws into a mock frame.
 `extension/DarkExt.json`, `extension/LinkIds.hpp` and the `Link...` lines in `extension/Extension.cpp` are generated: edit the tables in
 `extension/gen_ext_json.py` and run it. Ids follow the menu order. When a version is released, `python3 extension/gen_ext_json.py --freeze`
@@ -252,6 +280,13 @@ CI runs both test suites a second time built with GCC's address, undefined-behav
 CXX="g++ -fsanitize=address,undefined -Wno-changes-meaning" CC="gcc -fsanitize=address,undefined" tests/run_ext.sh
 ```
 
+The drawing benchmark generates a large world (64 maps of 400 x 400 tiles by default; give other sizes as arguments) and times
+the drawing of earlier versions against the drawing now:
+
+```bash
+tools/bench/run.sh
+```
+
 ## Layout
 
 | Folder | What |
@@ -260,11 +295,13 @@ CXX="g++ -fsanitize=address,undefined -Wno-changes-meaning" CC="gcc -fsanitize=a
 | `core/world` | Maps from the `.world` file (static data) and their runtime state |
 | `core/reveal` | Reveal modes, sight flood fill, reveal actions |
 | `core/save_state` | Save / load as one line of text |
-| `core/render` | Map shapes cached as merged rectangles; colours; view (pan, zoom) |
+| `core/render` | Map shapes cached as merged rectangles; colours; view (pan, zoom); which part of the minimap a change alters |
+| `core/scroll_canvas` | The minimap's picture kept between frames: scrolled, and painted only where something changed |
 | `core/tile_colors` | One colour per tile for *Show Tiled layers as room background* (images decoded with `third_party/stb`) |
 | `core/tile_grid` | Compact per-tile storage: 2 bits a tile (walls, exploration), 256-colour pictures |
 | `core/markers` | Markers of Tiled objects, Fusion objects and the player: what is visible, and where |
 | `extension/` | DarkEdif glue: actions, conditions, expressions, drawing; `MarkersDialog.cpp` is the Markers window, `MarkerSlots.hpp` its list |
+| `tools/bench/` | Drawing benchmark on a generated large world |
 
 ## Menu editor
 

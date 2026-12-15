@@ -1,5 +1,6 @@
 // Tests of the portable core against the generated world in tests/data (see gen_data.py). Run with tests/run.sh.
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 
@@ -7,6 +8,7 @@
 #include "../core/render.h"
 #include "../core/reveal.h"
 #include "../core/save_state.h"
+#include "../core/scroll_canvas.h"
 #include "../core/world.h"
 
 using namespace minimap;
@@ -583,7 +585,7 @@ static void testTileColors() {
 	std::vector<DrawRect> rects;
 	renderer.build(w, style, view, rects);
 	const DrawRect* r = top(rects, 28, 12);   // tile (3,1)
-	CHECK(r && r->map == 0 && tileColorAt(w.maps[0], *r, view.zoom, 28, 12) == 0x80FF0000u);
+	CHECK(r && r->map == 0 && tileColorAt(w.maps[0], view, 28, 12) == 0x80FF0000u);
 	r = top(rects, 34, 2);
 	CHECK(r && r->map < 0 && (int32_t)r->color == style.everywhere.fill);
 	// Walls are filled too, with their tiles; with the fill colour they are left out
@@ -591,7 +593,7 @@ static void testTileColors() {
 	w.forgetMaps();
 	renderer.build(w, style, view, rects);
 	r = top(rects, 4, 4);   // tile (0,0): now a wall
-	CHECK(r && r->map == 0 && tileColorAt(w.maps[0], *r, view.zoom, 4, 4) == 0xFFFF0000u);
+	CHECK(r && r->map == 0 && tileColorAt(w.maps[0], view, 4, 4) == 0xFFFF0000u);
 	// ...but the fill colour stays inside: no fill rectangle on the wall, one on the open tile (1,1)
 	bool fillOnWall = false, fillOnOpen = false;
 	for (const DrawRect& d : rects) {
@@ -647,6 +649,120 @@ static void testCompactStorage() {
 	CHECK(p.empty() && p.memory() == 0);
 }
 
+// The minimap picture kept between frames, scrolled and painted only where something changed (ScrollCanvas), must be exactly
+// the picture painted from scratch, after every frame: random moves by whole and part pixels, zooms (coarser detail when
+// zoomed out), sizes, sight and "as visited" reveals, doors, reveal actions, maps read again, and look changes.
+// (data/maze: see gen_data.py)
+static void testScrollCanvas(unsigned firstSeed, int frames) {
+	World world;
+	std::string err;
+	CHECK(world.load("data/maze/maze.world", readFile, err));
+	Renderer renderer, freshRenderer;
+	Style style;
+	style.showWalls = firstSeed % 3 != 2;        // each seed starts with another look: walls, plain blocks, screen-sized blocks
+	style.blockTiles = firstSeed % 3 == 0 ? 0 : 1;
+	style.blockW = 100; style.blockH = 70;
+	style.outlineWidth = 1 + (int)firstSeed % 3;
+	View view;
+	view.width = 160; view.height = 100; view.zoom = 0.5; view.centerX = 120; view.centerY = 80;
+	uint32_t background = 0x101010;
+	int backgroundOpacity = 60;
+	ScrollCanvas canvas;
+	std::vector<DrawRect> rects, freshRects;
+	unsigned seed = firstSeed;
+	const auto random = [&](int n) { seed = seed * 1103515245u + 12345u; return (int)((seed >> 16) % (unsigned)n); };
+	// Some zooms make positions that land a hair below a whole pixel (0.1 x 8 x 7 = 5.6000000000000005, 1/3 x 9...)
+	const double zooms[] = { 0.013, 0.04, 0.09, 0.1, 0.2, 1 / 3.0, 0.37, 0.5, 0.7, 1, 1.6, 3 };
+	double px = 40, py = 80;   // the player, world pixels
+	int painted = 0, partly = 0, mismatches = 0;
+	for (int frame = 0; frame < frames && mismatches == 0; ++frame) {
+		const int what = random(24);
+		const Style before = style;
+		const char* did = "";
+		if (what < 9) {
+			view.centerX += (random(61) - 30) / 4.0 / view.zoom;
+			view.centerY += (random(61) - 30) / 4.0 / view.zoom;
+			did = "pan";
+		} else if (what == 9) {
+			view.zoom = zooms[random(12)] * (random(2) ? 1 : 1 + random(3) / 7.0);
+			did = "zoom";
+		} else if (what == 10) {
+			view.centerX = random(900) - 100; view.centerY = random(500) - 100;
+			did = "jump";
+		} else if (what == 11) {
+			view.width = 1 + random(250); view.height = 1 + random(150);
+			did = "size";
+		} else if (what < 16) {
+			px = std::clamp(px + random(41) - 20, -20.0, 780.0);
+			py = std::clamp(py + random(41) - 20, -20.0, 340.0);
+			const WorldRect seen{ px - 60, py - 40, 120, 80 };
+			random(3) ? revealBySight(world, px, py, seen) : revealArea(world, seen);
+			did = "walk";
+		} else if (what == 16) {
+			world.setObjectSolid(random(6), random(2) ? 4 : 1 + random(4), random(2) == 0);   // door 4 is off the tile grid
+			did = "door";
+		} else if (what == 17) {
+			const int r = random(10);
+			r < 6 ? revealMap(world, r) : r < 9 ? revealSection(world, "") : resetReveal(world);
+			did = "reveal";
+		} else if (what == 18) {
+			const int r = random(4);
+			if (r == 0) { world.names.backgroundLayers = random(2) ? "Ground" : ""; world.forgetPictures(); }
+			if (r == 1) { world.forgetMaps(); }
+			if (r == 2) { world.compressPictures = random(2) == 0; world.forgetPictures(); }
+			if (r == 3) { world.names.collisionLayers = random(2) ? "Collision" : "Ground"; world.forgetMaps(); }
+			did = "maps";
+		} else if (what == 19) {
+			const int r = random(7);
+			if (r == 0) { style.tileBackground = !style.tileBackground; }
+			if (r == 1) { style.showWalls = !style.showWalls; }
+			if (r == 2) { style.outlineWidth = random(5); }
+			if (r == 3) { style.fillOpacity = random(101); style.outlineOpacity = random(101); }
+			if (r == 4) { style.knownOpacity = random(101); }
+			if (r == 5) { style.blockTiles = random(3) ? 1 : 0; style.blockW = 40 + random(200); style.blockH = 30 + random(150); }
+			if (r == 6) { style.maps["m" + std::to_string(random(6))] = Colors{ (int32_t)(random(0x1000000)), -1 }; }
+			did = "style";
+		} else if (what == 20 && random(4) == 0) {   // more changes than the world keeps between two frames
+			const unsigned long long start = world.changes;
+			resetReveal(world);
+			while (world.changes - start < 300) { revealArea(world, WorldRect{ (double)random(780), (double)random(340), 12, 12 }); }
+			did = "many changes";
+		} else if (what == 20) {
+			background = (uint32_t)random(0x1000000); backgroundOpacity = random(101);
+			canvas.repaintAll();   // the extension's "look" holds the background
+			did = "background";
+		} else {
+			did = "still";
+		}
+		world.wantPictures = style.tileBackground;
+		if (!(style == before)) { canvas.repaintAll(); }
+
+		canvas.update(view, world, renderer, style);
+		if (canvas.painting()) {
+			renderer.build(world, style, view, rects);
+			canvas.addChanges(view, world, renderer, style);
+			const bool all = canvas.areas().size() == 1 && canvas.areas()[0].size() == (long long)view.width * view.height;
+			++painted;
+			partly += !all;
+		}
+		canvas.paint(world, view, rects, background, backgroundOpacity);
+
+		ScrollCanvas fresh;
+		fresh.update(view, world, freshRenderer, style);
+		freshRenderer.build(world, style, view, freshRects);
+		fresh.paint(world, view, freshRects, background, backgroundOpacity);
+		if (canvas.pixels != fresh.pixels) {
+			++mismatches;
+			size_t i = 0;
+			while (canvas.pixels[i] == fresh.pixels[i]) { ++i; }
+			std::printf("  seed %u, frame %d (%s, zoom %g, %dx%d): pixel (%d,%d) is %08X, painted from scratch %08X\n", firstSeed, frame, did, view.zoom,
+				view.width, view.height, (int)(i % view.width), (int)(i / view.width), canvas.pixels[i], fresh.pixels[i]);
+		}
+	}
+	CHECK(mismatches == 0);
+	CHECK(painted < frames * 19 / 20 && partly > frames / 4);   // still frames paint nothing; most frames paint only a part
+}
+
 int main() {
 	testCompactStorage();
 	testLoading();
@@ -657,6 +773,9 @@ int main() {
 	testSaveLoad();
 	testRenderer();
 	testTileColors();
+	// MINIMAP_LONG_TESTS=1 tests/run.sh: 30 runs of 40000 frames instead of 6 of 10000
+	const bool longTests = std::getenv("MINIMAP_LONG_TESTS") != nullptr;
+	for (unsigned seed = 1; seed <= (longTests ? 30u : 6u); ++seed) { testScrollCanvas(seed, longTests ? 40000 : 10000); }
 	std::printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

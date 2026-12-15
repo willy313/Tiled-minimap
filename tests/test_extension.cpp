@@ -206,9 +206,9 @@ static void testFrameMap() {
 	Extension ext(&obj, &ed, nullptr);
 	CHECK(ext.explorer.mode == minimap::RevealMode::Sight && ext.world().maps.size() == 5);
 	CHECK(std::string(ext.CurrentMap()) == "a");
-	// Fit: the world is 320 x 120 from (-80,0); the minimap is 200 x 100, so the zoom is 200/320 and the world is centred vertically
+	// Fit: the world is 320 x 120 from (-80,0); the minimap is 200 x 100, so the zoom is 200/320 and the world is centred vertically (the view snaps to whole pixels: 12.5 rounds to 13)
 	CHECK(std::abs(ext.CurrentZoom() - 0.625f) < 1e-4f);
-	CHECK(ext.MinimapXPosFromMap(-80) == 10 && ext.MinimapXPosFromMap(240) == 210 && ext.MinimapYPosFromMap(0) == 20 + 12);
+	CHECK(ext.MinimapXPosFromMap(-80) == 10 && ext.MinimapXPosFromMap(240) == 210 && ext.MinimapYPosFromMap(0) == 20 + 13);
 	CHECK(std::abs(ext.MapXPosFromMinimap(ext.MinimapXPosFromMap(120)) - 120) <= 2);
 	CHECK(std::string(ext.MapNameFromMinimapPos(ext.MinimapXPosFromMap(170), ext.MinimapYPosFromMap(10))).empty());   // b: not discovered yet
 
@@ -1047,16 +1047,127 @@ static void testWorldExpressions() {
 	CHECK(ext.redraws == r + 3);
 	RunObject green;
 	makeImage(green, 3, 0x00FF00);
-	setPicture(ext, "anything", green);   // a marker picture changed
+	setPicture(ext, "anything", green);   // a marker picture changed, but no marker shown uses it
 	ext.Display();
-	CHECK(ext.redraws == r + 4);
+	CHECK(ext.redraws == r + 3 && ext.markersToDraw.empty());
 	ext.MakeTiledObjectOpen(5, _T(""));   // the door opens: more is discovered
 	ext.Handle();
 	ext.Display();
-	CHECK(ext.redraws == r + 5);
+	CHECK(ext.redraws == r + 4);
 	ext.Display();
-	CHECK(ext.redraws == r + 5);
+	CHECK(ext.redraws == r + 4);
 	Edif::Runtime::Objects().erase(1);
+}
+
+// The minimap keeps its picture between frames and paints only what changed (minimap::ScrollCanvas). Random frames move
+// the view by whole and part pixels, zoom, resize, walk the player (sight reveal), open and close a door, reveal maps and
+// change the look and the markers. After each frame the picture must be exactly the one painted from scratch.
+static void testPaintsOnlyWhatChanged() {
+	for (const char* worldFile : { "data/test.world", "data/tiles/tiles.world" }) {
+		newApp("a");
+		EDITDATA ed = newObject(120, 80);
+		ed.Props.values["World file"] = worldFile;
+		ed.Props.values["Reveal mode"] = "Sight";
+		ed.Props.values["Keep view inside"] = "Nothing";
+		RunObject objA, objB, player, thing;
+		player.fixed = 1;
+		thing.fixed = 2;
+		Edif::Runtime::Objects()[1] = &player;
+		Edif::Runtime::Objects()[2] = &thing;
+		makeImage(player, 1, 0xFF00FF);
+		makeImage(thing, 2, 0x00FFFF);
+		Extension scrolled(&objA, &ed, nullptr), fresh(&objB, &ed, nullptr);
+		Extension* both[] = { &scrolled, &fresh };
+		for (Extension* e : both) {
+			e->SetCurrentMap(_T(""));
+			e->SetPlayerObject(&player, _T("Player"));
+			e->AddMarkerOnFusionObject(_T("Thing"), &thing);
+			e->AddMarkerOnTiledObjects(_T("class"), _T("chest"), _T("Chest"));
+			setPicture(*e, "player", player);
+			setPicture(*e, "thing", thing);
+			setVisibility(*e, "chest", 3);   // kept at the edge when out of view
+		}
+		const double zooms[] = { 0.03, 0.11, 0.25, 0.5, 0.7, 1, 1.3, 2, 3.7 };
+		unsigned seed = 12345;
+		const auto random = [&](int n) { seed = seed * 1103515245u + 12345u; return (int)((seed >> 16) % (unsigned)n); };
+		player.ho.x = 44; player.ho.y = 44;
+		thing.ho.x = 100; thing.ho.y = 30;
+		int painted = 0, mismatches = 0;
+		for (int frame = 0; frame < 1500 && mismatches == 0; ++frame) {
+			const int what = random(20);
+			std::string did;
+			if (what < 8) {   // the view moves a little (whole and part minimap pixels)
+				const double dx = (random(41) - 20) / 4.0, dy = (random(41) - 20) / 4.0;
+				for (Extension* e : both) { e->view.centerX += dx / e->view.zoom; e->view.centerY += dy / e->view.zoom; }
+				did = "pan";
+			} else if (what == 8) {
+				const double z = zooms[random(9)];
+				for (Extension* e : both) { e->SetZoom((float)z); }
+				did = "zoom";
+			} else if (what == 9) {   // jumps far
+				const int x = random(400) - 100, y = random(160) - 20;
+				for (Extension* e : both) { e->view.centerX = x; e->view.centerY = y; }
+				did = "jump";
+			} else if (what == 10) {
+				const int w = 20 + random(140), h = 10 + random(100);
+				for (Extension* e : both) { e->SetMinimapSize(w, h); }
+				did = "size";
+			} else if (what < 14) {   // the player walks
+				player.ho.x = std::clamp(player.ho.x + random(17) - 8, -80, 250);
+				player.ho.y = std::clamp(player.ho.y + random(17) - 8, 0, 120);
+				thing.ho.x = std::clamp(thing.ho.x + random(9) - 4, -80, 250);
+				did = "walk";
+			} else if (what == 14) {
+				random(2) ? scrolled.MakeTiledObjectOpen(5, _T("a")) : scrolled.MakeTiledObjectSolid(5, _T("a"));
+				did = "door";
+			} else if (what == 15) {
+				const TCHAR* maps[] = { _T("a"), _T("b"), _T("c"), _T("d"), _T("t1"), _T("t4") };
+				scrolled.RevealMap(maps[random(6)]);
+				did = "reveal";
+			} else if (what == 16) {
+				const int c = random(3), colour = bgr(0x102030 * (1 + random(5))), fill = random(101), outline = random(101);
+				for (Extension* e : both) {
+					if (c == 0) { e->SetColoursEverywhere(colour, -1); }
+					if (c == 1) { e->SetOpacity(fill, outline); }
+					if (c == 2) { e->SetMinimapBackground(bgr(0x101010), fill); }
+				}
+				did = "look";
+			} else if (what == 17) {
+				const int t = random(4), walls = random(2), width = random(4);
+				for (Extension* e : both) {
+					if (t == 0) { e->ShowTiledLayersAsRoomBackground(_T("")); }
+					if (t == 1) { e->ShowFillColourOnly(); }
+					if (t == 2) { e->SetMinimapDetail(walls ? _T("tiles with walls") : _T("tiles without walls")); }
+					if (t == 3) { e->SetOutlineWidth(width); }
+				}
+				did = "style";
+			} else if (what == 18) {
+				const int m = random(3), opacity = random(101);
+				for (Extension* e : both) { m == 0 ? e->MakeMarkerInvisible(_T("Thing")) : m == 1 ? e->MakeMarkerReappear(_T("Thing")) : e->SetUnexploredOpacity(opacity); }
+				did = "markers";
+			} else {
+				if (random(8) == 0) { scrolled.ResetExploration(); }
+				did = "still";
+			}
+			for (Extension* e : both) { e->Handle(); }
+			const long long before = scrolled.redraws;
+			scrolled.Display();
+			painted += scrolled.redraws != before;
+			fresh.canvas.repaintAll();
+			fresh.Display();
+			if (scrolled.canvas.pixels != fresh.canvas.pixels) {
+				++mismatches;
+				size_t i = 0;
+				while (scrolled.canvas.pixels[i] == fresh.canvas.pixels[i]) { ++i; }
+				std::printf("  %s frame %d (%s, zoom %g, %dx%d): pixel (%d,%d) is %08X, painted from scratch %08X\n", worldFile, frame, did.c_str(),
+					scrolled.view.zoom, scrolled.canvas.width, scrolled.canvas.height, (int)(i % scrolled.canvas.width), (int)(i / scrolled.canvas.width),
+					scrolled.canvas.pixels[i], fresh.canvas.pixels[i]);
+			}
+		}
+		CHECK(mismatches == 0);
+		CHECK(painted > 300 && painted < 1500);   // not every frame: still frames paint nothing
+		Edif::Runtime::Objects().clear();
+	}
 }
 
 int main() {
@@ -1074,6 +1185,7 @@ int main() {
 	testMapTriggers();
 	testMarkersOnMinimap();
 	testWorldExpressions();
+	testPaintsOnlyWhatChanged();
 	newApp("");   // frees the last shared world
 	std::printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;

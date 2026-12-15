@@ -36,6 +36,13 @@ def spec(table):   # the editor's menu format: function names, "---", "(heading)
     return root
 
 
+def in_menu(items):   # every function name in a menu, submenus included
+    out = set()
+    for it in items:
+        out |= in_menu(it["items"]) if isinstance(it, dict) else {it}
+    return out
+
+
 props = []
 for p in PROPERTIES:
     if p["Type"] == "FolderEnd":   # closes the folder above; nothing to show
@@ -50,11 +57,19 @@ data = {
     "conditions": [entry(fn, t, ps, m, trigger=trig) for m, fn, t, ps, trig in g.CON],
     "expressions": [entry(fn, t, ps, m, ret=r) for m, fn, t, r, ps in g.EXP],
     "menus": getattr(g, "MENUS", None) or {"actions": spec(g.ACT), "conditions": spec(g.CON), "expressions": spec(g.EXP)},
-    "hidden": {"actions": []},
+    # Kept for old events but left out of the menu (see MENUS in gen_ext_json.py)
+    "hidden": {k: [fn for fn in g.FNS[k] if fn not in in_menu(g.MENUS[k])] for k in ("actions", "conditions", "expressions")},
     "props": props,
 }
-for e in data["expressions"]:   # expressions show their Fusion name in the menu
-    e["label"] = e["title"].rstrip("(")
+# Suggestions not yet in the extension (proposals.json): the editor opens with them as pending changes
+proposals_path = os.path.join(here, "proposals.json")
+proposals = json.load(open(proposals_path, encoding="utf-8")) if os.path.exists(proposals_path) else {}
+for kind, labels in proposals.get("labels", {}).items():
+    names = {e["fn"] for e in data[kind]}
+    for fn in labels:
+        if fn not in names:
+            raise SystemExit(f"proposals.json: no {kind} entry called {fn}")
+data["proposed"] = {k: proposals.get(k, {}) for k in ("labels", "notes", "menus")}
 
 template = open(os.path.join(here, "template.html"), encoding="utf-8").read()
 marker = "const DATA = /*DATA*/null;"

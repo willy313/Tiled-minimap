@@ -143,6 +143,7 @@ const nid = () => "n" + (uid++);
 
 function fromSpec(list) {
   return list.map(n => {
+    if (typeof n !== "string" && "new" in n) return { id: nid(), t: "new", label: n.new, note: n.note || "" };
     if (typeof n !== "string") return { id: nid(), t: "sub", name: n.sub, items: fromSpec(n.items) };
     if (n === "---") return { id: nid(), t: "sep" };
     if (/^\(.*\)$/.test(n)) return { id: nid(), t: "head", text: n.slice(1, -1) };
@@ -153,9 +154,13 @@ function freshMenus() { const m = {}; for (const k of ["actions", "conditions", 
 // Entries already hidden in the extension (replaced or retired) are left out of the editor altogether.
 const RETIRED = { actions: new Set(DATA.hidden.actions || []), conditions: new Set(), expressions: new Set() };
 function freshHidden() { return { actions: [], conditions: [], expressions: [] }; }
+// A fresh start: the extension as it is, with the suggestions of proposals.json (DATA.proposed) on top as pending changes
 function fresh() {
-  return { tab: "actions", sel: null, open: [], cur: { actions: clone(DATA.actions), conditions: clone(DATA.conditions), expressions: clone(DATA.expressions), props: clone(DATA.props) },
-    menus: freshMenus(), hidden: freshHidden(), notes: {}, general: "", textMode: false, uid: 0 };
+  const P = DATA.proposed || {}, s = { tab: "actions", sel: null, open: [], cur: { actions: clone(DATA.actions), conditions: clone(DATA.conditions), expressions: clone(DATA.expressions), props: clone(DATA.props) },
+    menus: freshMenus(), hidden: freshHidden(), notes: clone(P.notes || {}), general: "", textMode: false, uid: 0 };
+  for (const k in P.labels || {}) for (const x of s.cur[k]) if (P.labels[k][x.fn]) x.label = P.labels[k][x.fn];
+  for (const k in P.menus || {}) s.menus[k] = fromSpec(P.menus[k]);
+  return s;
 }
 let st = fresh();
 const ORIG = { menus: freshMenus(), hidden: freshHidden() };

@@ -1,0 +1,25 @@
+{
+	"_about": "Suggested menu changes not yet made in the extension. build.py puts them in Menu_editor.html on top of the extension's current tables: the editor opens with them as pending changes. Remove an entry once the extension has it.",
+	"labels": {
+		"conditions": {
+			"IsMapVisited": "Map has been discovered",
+			"IsDiscoveredAt": "Position has been discovered"
+		}
+	},
+	"notes": {
+		"conditions:IsSectionRevealed": "Do we need this one? We got similar expressions for checking how much the map and section has been discovered"
+	},
+	"menus": {
+		"conditions": [
+			"---",
+			{"sub": "Markers", "items": ["ObjectOverlapsMarker"]},
+			{"sub": "Exploration", "items": [
+				"(First time discovering area)", {"new": "On section discovered"}, "OnMapDiscovered", "---",
+				"(Entering area)", {"new": "On section entered"}, "OnMapEntered", "---",
+				"(Check if explored)", {"new": "Section has been discovered"}, "IsMapVisited", "IsDiscoveredAt", "IsSectionRevealed"]},
+			"---",
+			"OnError",
+			"---"
+		]
+	}
+}

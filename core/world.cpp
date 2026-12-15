@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <new>
 
 #include "../third_party/json/json.hpp"
 
@@ -9,9 +10,9 @@ namespace minimap {
 
 bool MapState::raise(const Map& r, int tx, int ty, uint8_t level) {
 	if (tx < 0 || ty < 0 || tx >= r.cols || ty >= r.rows || tiles.empty()) { return false; }
-	uint8_t& t = tiles[(size_t)ty * r.cols + tx];
-	if (t >= level) { return false; }
-	t = level;
+	const size_t i = (size_t)ty * r.cols + tx;
+	if (tiles.get(i) >= level) { return false; }
+	tiles.set(i, level);
 	if (level != Hidden) { discovered = true; }
 	return true;
 }
@@ -96,7 +97,7 @@ bool World::readWorld(const std::string& text, const std::string& worldPath, std
 // ------------------------------------------------------------------------------------------------
 // Reading a map file
 // ------------------------------------------------------------------------------------------------
-static bool insidePolygon(const std::vector<std::pair<double, double>>& pts, double px, double py) {
+static bool insidePolygon(const std::vector<std::pair<float, float>>& pts, double px, double py) {
 	bool inside = false;
 	for (size_t i = 0, j = pts.size() - 1; i < pts.size(); j = i++) {
 		const double xi = pts[i].first, yi = pts[i].second, xj = pts[j].first, yj = pts[j].second;
@@ -105,38 +106,71 @@ static bool insidePolygon(const std::vector<std::pair<double, double>>& pts, dou
 	return inside;
 }
 
-// The tiles whose centre lies inside the object's shape. Bounding box in map pixels in minX..maxY.
-static std::vector<int> objectTiles(const MapObject& o, const Map& map, double& minX, double& minY, double& maxX, double& maxY) {
+std::vector<int> coveredTiles(const Map& map, const TiledObject& o) {
 	std::vector<int> tiles;
-	minX = o.x; minY = o.y; maxX = o.x + o.width; maxY = o.y + o.height;
-	if (o.shape == MapObject::Shape::Polygon || o.shape == MapObject::Shape::Polyline) {
-		if (o.points.empty()) { return tiles; }
-		minX = maxX = o.points[0].first; minY = maxY = o.points[0].second;
-		for (const auto& p : o.points) { minX = std::min(minX, p.first); maxX = std::max(maxX, p.first); minY = std::min(minY, p.second); maxY = std::max(maxY, p.second); }
-	}
-	if (o.shape == MapObject::Shape::Point || o.shape == MapObject::Shape::Polyline) { return tiles; }   // no area
-	if (o.shape == MapObject::Shape::Polygon && o.points.size() < 3) { return tiles; }
+	if (o.area == TiledObject::Area::None || map.tileW <= 0 || map.tileH <= 0) { return tiles; }
+	// The box in map pixels
+	const double minX = o.left - map.x, minY = o.top - map.y, maxX = o.right - map.x, maxY = o.bottom - map.y;
 	const int tx0 = std::max(0, (int)std::floor(minX / map.tileW)), tx1 = std::min(map.cols - 1, (int)std::floor(maxX / map.tileW));
 	const int ty0 = std::max(0, (int)std::floor(minY / map.tileH)), ty1 = std::min(map.rows - 1, (int)std::floor(maxY / map.tileH));
+	const double rx = (maxX - minX) / 2, ry = (maxY - minY) / 2;
 	for (int ty = ty0; ty <= ty1; ++ty) {
 		for (int tx = tx0; tx <= tx1; ++tx) {
 			const double cx = (tx + 0.5) * map.tileW, cy = (ty + 0.5) * map.tileH;
 			bool inside = false;
-			if (o.shape == MapObject::Shape::Rectangle) { inside = cx >= minX && cx < maxX && cy >= minY && cy < maxY; }
-			else if (o.shape == MapObject::Shape::Ellipse) {
-				const double rx = o.width / 2, ry = o.height / 2;
-				if (rx > 0 && ry > 0) { const double dx = (cx - o.x - rx) / rx, dy = (cy - o.y - ry) / ry; inside = dx * dx + dy * dy <= 1.0; }
-			} else { inside = insidePolygon(o.points, cx, cy); }
+			switch (o.area) {
+			case TiledObject::Area::Rectangle: inside = cx >= minX && cx < maxX && cy >= minY && cy < maxY; break;
+			case TiledObject::Area::Ellipse:
+				if (rx > 0 && ry > 0) { const double dx = (cx - minX - rx) / rx, dy = (cy - minY - ry) / ry; inside = dx * dx + dy * dy <= 1.0; }
+				break;
+			case TiledObject::Area::Polygon: inside = insidePolygon(o.polygon, cx, cy); break;
+			case TiledObject::Area::None: break;
+			}
 			if (inside) { tiles.push_back(ty * map.cols + tx); }
 		}
 	}
 	return tiles;
 }
 
+// The object's box in map pixels, and its area
+static void readArea(const MapObject& o, TiledObject& t, double& minX, double& minY, double& maxX, double& maxY) {
+	minX = o.x; minY = o.y; maxX = o.x + o.width; maxY = o.y + o.height;
+	if (o.shape == MapObject::Shape::Polygon || o.shape == MapObject::Shape::Polyline) {
+		if (!o.points.empty()) {
+			minX = maxX = o.points[0].first; minY = maxY = o.points[0].second;
+			for (const auto& p : o.points) { minX = std::min(minX, p.first); maxX = std::max(maxX, p.first); minY = std::min(minY, p.second); maxY = std::max(maxY, p.second); }
+		}
+	}
+	switch (o.shape) {
+	case MapObject::Shape::Rectangle: t.area = TiledObject::Area::Rectangle; break;
+	case MapObject::Shape::Ellipse: t.area = TiledObject::Area::Ellipse; break;
+	case MapObject::Shape::Polygon:
+		if (o.points.size() >= 3) {
+			t.area = TiledObject::Area::Polygon;
+			for (const auto& p : o.points) { t.polygon.emplace_back((float)p.first, (float)p.second); }
+		}
+		break;
+	default: t.area = TiledObject::Area::None; break;   // points and polylines have no area
+	}
+}
+
 bool World::ensureLoaded(int index) {
 	if (index < 0 || index >= (int)maps.size()) { return false; }
+	if (maps[index].loaded) { return true; }
+	try {   // a map too big for the memory left is reported (On error), not a crash
+		return readMap(index);
+	} catch (const std::bad_alloc&) {
+		Map& map = maps[index];
+		map.loaded = false;
+		map.solid.clear();
+		map.objects.clear();
+		map.loadError = "Not enough memory to read the map " + map.path + ".";
+		return false;
+	}
+}
+
+bool World::readMap(int index) {
 	Map& map = maps[index];
-	if (map.loaded) { return true; }
 	if (!map.loadError.empty()) { return false; }   // failed before: don't retry every frame
 
 	std::string text, error;
@@ -162,7 +196,7 @@ bool World::ensureLoaded(int index) {
 		if (std::find(layerNames.begin(), layerNames.end(), lowerCase(layer.name)) == layerNames.end()) { continue; }
 		for (int ty = 0; ty < map.rows; ++ty) {
 			for (int tx = 0; tx < map.cols; ++tx) {
-				if (layer.at(tx, ty) != 0) { map.solid[(size_t)ty * map.cols + tx] = Map::InCollisionLayer; }
+				if (layer.at(tx, ty) != 0) { map.solid.set((size_t)ty * map.cols + tx, Map::InCollisionLayer); }
 			}
 		}
 	}
@@ -175,7 +209,7 @@ bool World::ensureLoaded(int index) {
 		t.name = o.name;
 		t.className = o.className;
 		double minX, minY, maxX, maxY;
-		t.tiles = objectTiles(o, map, minX, minY, maxX, maxY);
+		readArea(o, t, minX, minY, maxX, maxY);
 		t.left = map.x + minX; t.top = map.y + minY;
 		t.right = map.x + maxX; t.bottom = map.y + maxY;
 		t.x = (t.left + t.right) / 2;
@@ -193,11 +227,11 @@ bool World::ensureLoaded(int index) {
 	if (!st.savedTiles.empty()) {
 		if (st.savedCols == map.cols && st.savedRows == map.rows) { st.tiles.swap(st.savedTiles); }
 		else { warnings.push_back("Map '" + map.name + "' changed size since the exploration was saved; its discovered tiles were dropped."); }
-		std::vector<uint8_t>().swap(st.savedTiles);
+		st.savedTiles.clear();
 	}
 	if (st.tiles.size() != map.solid.size()) { st.tiles.assign(map.solid.size(), Hidden); }
-	st.discovered = st.revealed || std::any_of(st.tiles.begin(), st.tiles.end(), [](uint8_t t) { return t != Hidden; });
-	if (st.revealed) { for (uint8_t& t : st.tiles) { t = std::max<uint8_t>(t, Known); } }
+	st.discovered = st.revealed || st.tiles.any();
+	if (st.revealed) { st.tiles.raiseAll(Known); }
 	touch(index);
 	if (wantPictures && !map.pictureRead) { makePicture(index, file); }   // from this read, so the file is not read twice
 	return true;
@@ -232,9 +266,15 @@ bool World::makePicture(int index, const MapFile& file) {
 	map.pictureRead = true;
 	map.pictureError.clear();
 	map.picture.clear();
-	std::vector<uint32_t> picture;
-	if (!tileColors_.mapPicture(file, map.path, names.backgroundLayers, reader_, picture, map.pictureError)) { return false; }
-	map.picture.swap(picture);
+	try {
+		std::vector<uint32_t> picture;
+		if (!tileColors_.mapPicture(file, map.path, names.backgroundLayers, reader_, picture, map.pictureError)) { return false; }
+		map.picture.set(std::move(picture), compressPictures);
+	} catch (const std::bad_alloc&) {
+		map.picture.clear();
+		map.pictureError = "Not enough memory for the Tiled background of " + map.path + ".";
+		return false;
+	}
 	++picturesMade;
 	return true;
 }
@@ -294,12 +334,12 @@ bool World::bounds(double& x, double& y, double& w, double& h) const {
 void World::updateSolid(int index) {
 	Map& map = maps[index];
 	if (!map.loaded) { return; }
-	for (uint8_t& s : map.solid) { s &= Map::InCollisionLayer; }
+	map.solid.keepBits(Map::InCollisionLayer);
 	const MapState& st = states[index];
 	for (const TiledObject& o : map.objects) {
 		const auto over = st.solidOverrides.find(o.id);
 		if (over != st.solidOverrides.end() ? over->second : o.solidAtStart) {
-			for (int t : o.tiles) { map.solid[(size_t)t] |= Map::UnderSolidObject; }
+			for (int t : coveredTiles(map, o)) { map.solid.set((size_t)t, map.solid.get((size_t)t) | Map::UnderSolidObject); }
 		}
 	}
 }

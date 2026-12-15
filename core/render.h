@@ -66,7 +66,7 @@ struct DrawRect {
 inline uint32_t tileColorAt(const Map& r, const DrawRect& d, double zoom, int px, int py) {
 	const int tx = (int)std::floor((px + 0.5 - d.mapX) / zoom / r.tileW), ty = (int)std::floor((py + 0.5 - d.mapY) / zoom / r.tileH);
 	if (tx < 0 || ty < 0 || tx >= r.cols || ty >= r.rows || r.picture.empty()) { return 0; }
-	return r.picture[(size_t)ty * r.cols + tx];
+	return r.picture.at((size_t)ty * r.cols + tx);
 }
 
 class Renderer {

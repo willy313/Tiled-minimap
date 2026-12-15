@@ -85,6 +85,7 @@ public:
 	minimap::ExploredBounds exploredBounds;
 	minimap::Renderer renderer;     // cached map shapes -> rectangles
 	minimap::PropertyNames startNames;   // Tiled names from the properties, used when this object loads a new world
+	bool compressBackground = true;      // Tiled background in 256 colours (World::compressPictures), also used when loading a world
 	int blockTiles = 1;             // block size property: 0 = the Fusion window size
 
 	// Current map: positions of this frame are inside it. -1 = whole world (world positions), -2 = none yet.

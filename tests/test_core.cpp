@@ -30,7 +30,7 @@ static World loadTestWorld() {
 	return w;
 }
 
-static int solidCount(const Map& r) { int n = 0; for (uint8_t s : r.solid) { n += s != 0; } return n; }
+static int solidCount(const Map& r) { int n = 0; for (size_t t = 0; t < r.solid.size(); ++t) { n += r.solid.get(t) != 0; } return n; }
 
 // The rectangle that ends up on top at a minimap pixel (null = nothing drawn)
 static const DrawRect* top(const std::vector<DrawRect>& rects, int x, int y) {
@@ -68,9 +68,9 @@ static void testLoading() {
 	// Objects: name, class (or the older "type"), centre in world pixels
 	CHECK(ra.objects.size() == 5);
 	const TiledObject* door = ra.findObject(5);
-	CHECK(door && door->name == "door" && door->className == "Door" && door->solidAtStart && door->x == 84 && door->y == 44 && door->tiles.size() == 1);
+	CHECK(door && door->name == "door" && door->className == "Door" && door->solidAtStart && door->x == 84 && door->y == 44 && coveredTiles(ra, *door).size() == 1);
 	const TiledObject* save = ra.findObject(7);
-	CHECK(save && save->className == "save" && save->x == 40 && save->y == 40 && save->tiles.empty() && !save->solidAtStart);
+	CHECK(save && save->className == "save" && save->x == 40 && save->y == 40 && coveredTiles(ra, *save).empty() && !save->solidAtStart);
 	CHECK(ra.findObject(9) && ra.findObject(9)->className == "chest" && ra.findObject(9)->x == 68 && !ra.findObject(42));
 
 	CHECK(w.maps[b].hasFillColor && w.maps[b].fillColor == 0x112233 && !w.maps[b].hasOutlineColor);   // zlib
@@ -416,7 +416,8 @@ static void testSaveLoad() {
 	CHECK(w4.warnings.size() == 1 && w4.warnings[0].find("changed size") != std::string::npos && !w4.states[0].discovered);
 	// Big map: a fully discovered 1000 x 1000 tile map saves small
 	{
-		std::vector<uint8_t> big(1000 * 1000, Visited);
+		TileGrid big;
+		big.assign(1000 * 1000, Visited);
 		w4.states[0].tiles.clear();
 		w4.states[0].savedTiles = big;
 		w4.states[0].savedCols = w4.states[0].savedRows = 1000;
@@ -517,7 +518,7 @@ static void testTileColors() {
 	CHECK(w.load("data/tiles/tiles.world", readFile, err));
 	CHECK(w.ensurePicture(0));
 	const Map& t1 = w.maps[0];
-	const auto px = [](const Map& r, int x, int y) { return r.picture[(size_t)y * r.cols + x]; };
+	const auto px = [](const Map& r, int x, int y) { return r.picture.at((size_t)y * r.cols + x); };
 	CHECK(t1.picture.size() == 8);
 	CHECK(px(t1, 0, 0) == 0xFFFF0000u);   // red
 	CHECK(px(t1, 1, 0) == 0x8000FF00u);   // green on half the tile: half see-through
@@ -606,7 +607,48 @@ static void testTileColors() {
 	CHECK(!top(rects, 4, 12) || top(rects, 4, 12)->color != (uint32_t)style.everywhere.fill);   // tile (0,1), a wall: not filled
 }
 
+// TileGrid (2 bits a tile) and TilePicture (256 colours, 1 byte a tile)
+static void testCompactStorage() {
+	TileGrid g;
+	g.assign(7, 2);
+	CHECK(g.size() == 7 && g.bytes().size() == 2 && g.bytes()[1] == 0x2A && g.any());   // the last byte's unused bits stay 0
+	g.set(3, 1);
+	g.set(6, 0);
+	CHECK(g.get(3) == 1 && g.get(2) == 2 && g.get(4) == 2 && g.get(6) == 0);
+	g.keepBits(1);
+	CHECK(g.get(3) == 1 && g.get(2) == 0 && g.get(0) == 0);
+	g.raiseAll(1);
+	CHECK(g.get(0) == 1 && g.get(6) == 1 && g.bytes()[1] == 0x15);
+	g.assign(5, 0);
+	CHECK(!g.any() && !g.setBytes({ 1, 2, 3 }, 5) && g.setBytes({ 0, 0xFF }, 5) && g.get(4) == 3 && g.bytes()[1] == 3);
+
+	// Up to 256 colours: exact
+	std::vector<uint32_t> few;
+	for (uint32_t i = 0; i < 1000; ++i) { few.push_back(0xFF000000u | (i % 200) * 0x010203u); }
+	TilePicture p;
+	p.set(few, true);
+	bool same = true;
+	for (size_t i = 0; i < few.size(); ++i) { same &= p.at(i) == few[i]; }
+	CHECK(same && p.paletteSize() == 200 && p.memory() < 2000);
+	// More colours: 256 left, each close to the colours it stands for; not compressed: exact
+	std::vector<uint32_t> many;
+	for (uint32_t i = 0; i < 70000; ++i) { many.push_back(0xFF000000u | (i * 2654435761u >> 8)); }
+	p.set(many, true);
+	int worst = 0;
+	for (size_t i = 0; i < many.size(); ++i) {
+		for (int ch = 0; ch < 32; ch += 8) { worst = std::max(worst, std::abs((int)((p.at(i) >> ch) & 255) - (int)((many[i] >> ch) & 255))); }
+	}
+	CHECK(p.paletteSize() <= 256 && p.paletteSize() > 16 && worst < 64 && p.memory() < many.size() + 2000);
+	p.set(many, false);
+	same = true;
+	for (size_t i = 0; i < many.size(); ++i) { same &= p.at(i) == many[i]; }
+	CHECK(same && p.paletteSize() == 0);
+	p.clear();
+	CHECK(p.empty() && p.memory() == 0);
+}
+
 int main() {
+	testCompactStorage();
 	testLoading();
 	testSolidObjects();
 	testSight();

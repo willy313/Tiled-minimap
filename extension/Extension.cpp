@@ -112,6 +112,7 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	const std::string detail = str(PropId::MinimapDetail);
 	SetMinimapDetail(DarkEdif::UTF8ToTString(detail).c_str());   // the property's choices are the action's words
 	style.tileBackground = props.IsPropChecked(PropId::ShowTiledLayersAsRoomBackground);
+	compressBackground = props.IsPropChecked(PropId::CompressTiledBackgroundUse256Colours);
 	style.fillOpacity = std::clamp(num(PropId::FillOpacity), 0, 100);
 	style.outlineOpacity = std::clamp(num(PropId::OutlineOpacity), 0, 100);
 	style.everywhere = minimap::Colors{ rgb(num(PropId::FillColour)), rgb(num(PropId::OutlineColour)) };
@@ -697,14 +698,14 @@ void Extension::FillTiles(const minimap::DrawRect& r)
 	{
 		if (tileRows[py - y0] < 0)
 			continue;
-		const std::uint32_t* tiles = &map.picture[(std::size_t)tileRows[py - y0] * map.cols];
+		const std::size_t rowStart = (std::size_t)tileRows[py - y0] * map.cols;
 		std::uint32_t* row = &canvas[(std::size_t)py * viewW];
 		for (int px = x0; px < x1; ++px)
 		{
 			const int tx = tileCols[px - x0];
 			if (tx < 0)
 				continue;
-			std::uint32_t c = tiles[tx];
+			std::uint32_t c = map.picture.at(rowStart + tx);
 			if (scale < 255)
 				c = (c & 0xFFFFFF) | ((((c >> 24) * scale + 127) / 255) << 24);
 			row[px] = over(row[px], c);

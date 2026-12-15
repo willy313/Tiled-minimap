@@ -119,6 +119,8 @@ groups are found. Tilesets and their images are only read for *Show Tiled layers
   and shows the fill), walls included. The fill itself stays inside the walls. Fill opacity 0 shows the tiles only. **Room background layers** names the layers to use
   (comma-separated, drawn in the map's order); blank uses every visible tile and image layer. *Show Tiled layers as room background* and
   *Show fill colour only as room background* change it while the game runs, *Set opacity* the fill and outline opacity.
+  **Compress Tiled background (Use 256 colours)** (checked by default) keeps these colours in a quarter of the memory, 1 byte
+  a tile instead of 4. A map with up to 256 colours looks exactly the same; a map with more gets the 256 closest ones.
   - Tiles from a tileset image or a collection of images (including a part of an image) work. A tile bigger than the map's
     tiles covers every position it reaches, from the bottom-left corner of its place and moved by the tileset's offset, as in
     Tiled; with the tileset's render size set to *Map grid size* it fills one position. Bigger tiles that are flipped are
@@ -208,6 +210,15 @@ versions of the extension still load; new saves cannot be read by earlier versio
 
 The extension writes nothing else while the game runs: no temporary files, logs or settings.
 
+## Memory
+
+Each map is read from disk the first time it is needed and then kept in memory until the game closes, shared by every
+minimap object and frame. A map takes about half a byte a tile (walls and what was discovered, 2 bits each), plus 1 byte a
+tile for the Tiled background when it is shown (4 bytes with *Compress Tiled background* unchecked). Tiled objects keep their
+shape, not a list of tiles. A world of 64 maps of 400 x 400 tiles (10 million tiles) uses about 7 MB, or 18 MB with the
+Tiled background. While a map file is read, its tile layers briefly take 4 bytes a tile each. A map too big for the memory
+left fires **On error** instead of stopping the game.
+
 ## Errors
 
 Actions with a bad argument, and maps that cannot be read, fire **On error**; `LastError$(` (*Get last error*) gives the message.
@@ -251,6 +262,7 @@ CXX="g++ -fsanitize=address,undefined -Wno-changes-meaning" CC="gcc -fsanitize=a
 | `core/save_state` | Save / load as one line of text |
 | `core/render` | Map shapes cached as merged rectangles; colours; view (pan, zoom) |
 | `core/tile_colors` | One colour per tile for *Show Tiled layers as room background* (images decoded with `third_party/stb`) |
+| `core/tile_grid` | Compact per-tile storage: 2 bits a tile (walls, exploration), 256-colour pictures |
 | `core/markers` | Markers of Tiled objects, Fusion objects and the player: what is visible, and where |
 | `extension/` | DarkEdif glue: actions, conditions, expressions, drawing; `MarkersDialog.cpp` is the Markers window, `MarkerSlots.hpp` its list |
 

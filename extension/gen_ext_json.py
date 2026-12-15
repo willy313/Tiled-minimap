@@ -253,6 +253,7 @@ PROPS = [
     group("Style", "Start values; the actions of the same name in the Style submenu change them while the game runs."),
     {"Title": "Room background", "Type": "Folder", "Info": "Inside the walls: what discovered places are filled with."},
     prop("Show Tiled layers as room background", "Checkbox", "Fills rooms with the colours of the map's own tiles, over the fill colour. Ship the tileset images with the game.", False),
+    prop("Compress Tiled background (Use 256 colours)", "Checkbox", "Keeps the Tiled background in a quarter of the memory: 1 byte a tile instead of 4. A map with up to 256 colours looks exactly the same; a map with more gets the 256 closest ones. Uncheck it only if a map with many colours looks wrong. Used when this object loads the world.", True),
     prop("Room background layers", "Editbox String", "Tile and image layer names, separated by commas (drawn in the map's order, bottom layer first). Blank = every visible tile and image layer. Fewer layers load faster.", ""),
     prop("Fill colour", "Color", "Fill of discovered places, unless a section or map has its own (Set section colours, Set map colours, or the fill colour property).", bgr(0x4070B0)),
     prop("Fill opacity (%)", "Editbox Number", "0 = no fill (with Tiled layers: only the tiles), 100 = solid.", 100),

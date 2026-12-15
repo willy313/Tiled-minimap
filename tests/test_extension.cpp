@@ -573,6 +573,7 @@ static void testMapBackground() {
 	RunObject obj;
 	Extension ext(&obj, &ed, nullptr);
 	CHECK(ext.style.tileBackground && ext.style.fillOpacity == 0 && ext.style.outlineOpacity == 100);
+	CHECK(ext.compressBackground && ext.world().compressPictures);   // "Compress Tiled background" is checked by default
 	ext.SetCurrentMap(_T(""));
 	ext.SetZoom(2);
 	ext.CentreViewOn(10, 5);   // world (0,0) at minimap (0,0): 8 pixels per tile
@@ -616,6 +617,16 @@ static void testMapBackground() {
 	ext.ShowTiledLayersAsRoomBackground(_T(""));
 	CHECK(ext.style.tileBackground && ext.world().names.backgroundLayers.empty());
 	ext.ShowFillColourOnly();
+	CHECK(ext.world().ensurePicture(0) && ext.world().maps[0].picture.paletteSize() > 0);   // 1 byte a tile
+
+	// Unchecked: 4 bytes a tile, the same colours (this map has fewer than 256)
+	newApp("x");
+	ed.Props.values["Compress Tiled background (Use 256 colours)"] = "0";
+	RunObject obj2;
+	Extension plain(&obj2, &ed, nullptr);
+	plain.RevealWholeWorld();
+	CHECK(!plain.world().compressPictures && plain.world().ensurePicture(0) && plain.world().maps[0].picture.paletteSize() == 0);
+	CHECK(plain.world().maps[0].picture.at(0) == 0xFFFF0000u);
 }
 
 // The Markers window's list model (MarkerSlots.hpp): the editing the window does, and what makes OK refuse a list

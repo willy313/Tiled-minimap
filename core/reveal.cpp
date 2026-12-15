@@ -135,7 +135,7 @@ void revealMap(World& world, int map) {
 	if (!world.ensureLoaded(map)) { return; }
 	MapState& st = world.states[map];
 	st.revealed = true;
-	for (uint8_t& t : st.tiles) { t = std::max<uint8_t>(t, Known); }
+	st.tiles.raiseAll(Known);
 	st.discovered = true;
 	world.touch(map);
 }
@@ -154,8 +154,8 @@ void revealAll(World& world) {
 void resetReveal(World& world) {
 	for (size_t i = 0; i < world.maps.size(); ++i) {
 		MapState& st = world.states[i];
-		std::fill(st.tiles.begin(), st.tiles.end(), (uint8_t)Hidden);
-		std::vector<uint8_t>().swap(st.savedTiles);
+		st.tiles.assign(st.tiles.size(), Hidden);
+		st.savedTiles.clear();
 		st.entered = st.revealed = st.discovered = false;
 		st.solidOverrides.clear();
 		st.objectMarkers.clear();
@@ -208,9 +208,9 @@ static void addExplored(const World& world, size_t i, long long& visited, long l
 	if (st.countedVersion != st.version) {
 		st.walkable = st.visited = 0;
 		for (size_t t = 0; t < r.solid.size(); ++t) {
-			if (r.solid[t]) { continue; }
+			if (r.solid.get(t)) { continue; }
 			++st.walkable;
-			if (st.tiles[t] == Visited) { ++st.visited; }
+			if (st.tiles.get(t) == Visited) { ++st.visited; }
 		}
 		st.countedVersion = st.version;
 	}
@@ -252,7 +252,7 @@ bool ExploredBounds::get(const World& world, double& x, double& y, double& w, do
 			if (st.discovered && r.loaded && !st.tiles.empty()) {
 				for (int ty = 0; ty < r.rows; ++ty) {
 					for (int tx = 0; tx < r.cols; ++tx) {
-						if (st.tiles[(size_t)ty * r.cols + tx] == Hidden) { continue; }
+						if (st.tiles.get((size_t)ty * r.cols + tx) == Hidden) { continue; }
 						if (!b.any) { b.any = true; b.tx0 = b.tx1 = tx; b.ty0 = b.ty1 = ty; }
 						b.tx0 = std::min(b.tx0, tx); b.tx1 = std::max(b.tx1, tx);
 						b.ty0 = std::min(b.ty0, ty); b.ty1 = std::max(b.ty1, ty);

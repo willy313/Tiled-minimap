@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "tile_colors.h"
+#include "tile_grid.h"
 #include "tiled_map.h"
 
 namespace minimap {
@@ -34,7 +35,10 @@ struct TiledObject {
 	double x = 0, y = 0;                  // centre, world pixels
 	double left = 0, top = 0, right = 0, bottom = 0;   // bounding box, world pixels
 	bool solidAtStart = false;            // has the solid object property
-	std::vector<int> tiles;               // tiles (index ty * cols + tx) whose centre is inside its shape
+	// Its area, for the tiles it makes solid (see coveredTiles): worked out when needed, so objects cost little memory
+	enum class Area : uint8_t { None, Rectangle, Ellipse, Polygon };   // None: a point or polyline, it covers no tile
+	Area area = Area::None;
+	std::vector<std::pair<float, float>> polygon;   // map pixels
 };
 
 // Static data of one map. The parts below "read from the map" are only valid once `loaded` is true (see World::ensureLoaded).
@@ -49,7 +53,7 @@ struct Map {
 	int tileW = 0, tileH = 0, cols = 0, rows = 0;
 	// cols * rows; not 0 = solid. Bits: in a collision layer, under a solid object (see World::updateSolid)
 	enum : uint8_t { InCollisionLayer = 1, UnderSolidObject = 2 };
-	std::vector<uint8_t> solid;
+	TileGrid solid;
 	std::string section;
 	bool hasFillColor = false, hasOutlineColor = false;
 	uint32_t fillColor = 0, outlineColor = 0;   // 0xRRGGBB
@@ -58,18 +62,18 @@ struct Map {
 	// The room background (Tiled layers): one colour per tile, 0xAARRGGBB (see World::ensurePicture)
 	bool pictureRead = false;
 	std::string pictureError;
-	std::vector<uint32_t> picture;        // cols * rows, empty if it could not be made
+	TilePicture picture;                  // cols * rows, empty if it could not be made
 
 	bool contains(double wx, double wy) const { return wx >= x && wy >= y && wx < x + width && wy < y + height; }
-	bool isSolid(int tx, int ty) const { return tx >= 0 && ty >= 0 && tx < cols && ty < rows && solid[(size_t)ty * cols + tx] != 0; }
+	bool isSolid(int tx, int ty) const { return tx >= 0 && ty >= 0 && tx < cols && ty < rows && solid.get((size_t)ty * cols + tx) != 0; }
 	const TiledObject* findObject(int id) const;
 };
 
 // Runtime state of one map.
 struct MapState {
-	std::vector<uint8_t> tiles;           // cols * rows Reveal values (empty until the map is loaded)
+	TileGrid tiles;                       // cols * rows Reveal values (empty until the map is loaded)
 	// Tiles from a loaded save, kept until the map is read (then moved to `tiles`), so loading a save reads no map files
-	std::vector<uint8_t> savedTiles;
+	TileGrid savedTiles;
 	int savedCols = 0, savedRows = 0;
 	bool entered = false;                 // the player has been in the map
 	bool revealed = false;                // revealed by an action (reveal map / section / all)
@@ -81,10 +85,13 @@ struct MapState {
 	mutable unsigned countedVersion = ~0u;
 	mutable long long walkable = 0, visited = 0;
 
-	uint8_t at(const Map& r, int tx, int ty) const { return (tx < 0 || ty < 0 || tx >= r.cols || ty >= r.rows || tiles.empty()) ? Hidden : tiles[(size_t)ty * r.cols + tx]; }
+	uint8_t at(const Map& r, int tx, int ty) const { return (tx < 0 || ty < 0 || tx >= r.cols || ty >= r.rows || tiles.empty()) ? Hidden : tiles.get((size_t)ty * r.cols + tx); }
 	bool raise(const Map& r, int tx, int ty, uint8_t level);   // sets the tile to `level` if it is lower; true if it changed
 	const std::string* objectMarker(int id) const;   // null if the game did not set one
 };
+
+// The tiles (index ty * cols + tx) whose centre is inside the object's area
+std::vector<int> coveredTiles(const Map& map, const TiledObject& object);
 
 class World {
 public:
@@ -96,6 +103,7 @@ public:
 	unsigned mapsRead = 0;                // counts map reads, so caches of map contents know when to rebuild
 	unsigned picturesMade = 0;            // counts Map::picture changes (see ensurePicture), for the same reason
 	bool wantPictures = false;            // the pictures will be drawn: make each with the map's first read (a hint only)
+	bool compressPictures = true;         // pictures use 256 colours at most, 1 byte a tile (see TilePicture); forgetPictures() after a change
 	std::vector<std::string> warnings;    // problems found while reading maps that did not stop them (the extension reports them)
 
 	// Reads a .world file (only the map list; maps are read later, when needed). Replaces the current world and its state.
@@ -135,6 +143,7 @@ public:
 
 private:
 	bool readWorld(const std::string& text, const std::string& worldPath, std::string& error);
+	bool readMap(int map);                // ensureLoaded without the out-of-memory guard
 	bool makePicture(int map, const MapFile& file);
 	FileReader reader_;
 	TileColors tileColors_;

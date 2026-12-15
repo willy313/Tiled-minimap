@@ -72,17 +72,12 @@ static std::vector<std::string> split(const std::string& s, char sep) {   // kee
 	return parts;
 }
 
-static bool anyDiscovered(const std::vector<uint8_t>& tiles) {
-	return std::any_of(tiles.begin(), tiles.end(), [](uint8_t t) { return t != Hidden; });
-}
-
 // ------------------------------------------------------------------------------------------------
 // Tiles
 // ------------------------------------------------------------------------------------------------
-// TMM3: four tiles a byte (2 bits each, the first tile in the lowest bits), compressed with zlib, then base64
-static std::string encodeTiles(const std::vector<uint8_t>& tiles) {
-	std::vector<uint8_t> packed((tiles.size() + 3) / 4, 0);
-	for (size_t t = 0; t < tiles.size(); ++t) { packed[t / 4] |= (uint8_t)((tiles[t] & 3) << (t % 4 * 2)); }
+// TMM3: the TileGrid bytes (four tiles a byte, 2 bits each, the first tile in the lowest bits), compressed with zlib, then base64
+static std::string encodeTiles(const TileGrid& tiles) {
+	const std::vector<uint8_t>& packed = tiles.bytes();
 	mz_ulong size = mz_compressBound((mz_ulong)packed.size());
 	std::vector<uint8_t> zipped(size);
 	if (mz_compress2(zipped.data(), &size, packed.data(), (mz_ulong)packed.size(), MZ_DEFAULT_LEVEL) != MZ_OK) { return std::string(); }
@@ -90,29 +85,29 @@ static std::string encodeTiles(const std::vector<uint8_t>& tiles) {
 	return toBase64(zipped);
 }
 
-static bool decodeTiles(const std::string& text, size_t count, std::vector<uint8_t>& tiles) {
+static bool decodeTiles(const std::string& text, size_t count, TileGrid& tiles) {
 	std::vector<uint8_t> zipped;
 	if (!fromBase64(text, zipped)) { return false; }
 	std::vector<uint8_t> packed((count + 3) / 4);
 	mz_ulong size = (mz_ulong)packed.size();
 	if (mz_uncompress(packed.data(), &size, zipped.data(), (mz_ulong)zipped.size()) != MZ_OK || size != packed.size()) { return false; }
-	tiles.resize(count);
-	for (size_t t = 0; t < count; ++t) { tiles[t] = (uint8_t)std::min((packed[t / 4] >> (t % 4 * 2)) & 3, (int)Visited); }
+	if (!tiles.setBytes(std::move(packed), count)) { return false; }
+	for (size_t t = 0; t < count; ++t) { if (tiles.get(t) > Visited) { tiles.set(t, Visited); } }   // 3 is no Reveal value
 	return true;
 }
 
 // TMM2 (older saves): run-length bytes (state | (run length - 1) << 2), then base64
-static bool decodeRuns(const std::string& text, size_t count, std::vector<uint8_t>& tiles) {
+static bool decodeRuns(const std::string& text, size_t count, TileGrid& tiles) {
 	std::vector<uint8_t> runs;
 	if (!fromBase64(text, runs)) { return false; }
-	tiles.clear();
-	tiles.reserve(count);
+	tiles.assign(count, Hidden);
+	size_t t = 0;
 	for (uint8_t b : runs) {
 		const size_t n = (size_t)(b >> 2) + 1;
-		if (tiles.size() + n > count) { return false; }
-		tiles.insert(tiles.end(), n, (uint8_t)std::min(b & 3, (int)Visited));
+		if (t + n > count) { return false; }
+		for (const size_t end = t + n; t < end; ++t) { tiles.set(t, (uint8_t)std::min(b & 3, (int)Visited)); }
 	}
-	return tiles.size() == count;
+	return t == count;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -125,8 +120,8 @@ std::string saveState(World& world, const Markers& markers) {
 		const MapState& st = world.states[i];
 		// A map not read since a save was loaded still has that save's tiles
 		const bool read = !st.tiles.empty();
-		const std::vector<uint8_t>& tiles = read ? st.tiles : st.savedTiles;
-		const bool anyTile = anyDiscovered(tiles);
+		const TileGrid& tiles = read ? st.tiles : st.savedTiles;
+		const bool anyTile = tiles.any();
 		const int flags = (st.entered ? 1 : 0) | (st.revealed ? 2 : 0);
 		const std::string name = escape(r.name);
 		if (anyTile || flags) {
@@ -152,7 +147,7 @@ static void loadMapItem(World& world, int map, const std::vector<std::string>& f
 	st.revealed = (flags & 2) != 0;
 	int cols = 0, rows = 0;
 	if (f.size() >= 5 && !f[4].empty() && std::sscanf(f[2].c_str(), "%dx%d", &cols, &rows) == 2) {
-		std::vector<uint8_t> tiles;
+		TileGrid tiles;
 		const bool sizeOk = cols > 0 && rows > 0 && (long long)cols * rows <= kMaxMapTiles;
 		const size_t count = sizeOk ? (size_t)cols * rows : 0;
 		if (!st.tiles.empty() && (cols != r.cols || rows != r.rows)) {   // the map was read, and is not the size it had
@@ -167,8 +162,8 @@ static void loadMapItem(World& world, int map, const std::vector<std::string>& f
 			st.savedRows = rows;
 		}
 	}
-	if (st.revealed) { for (uint8_t& t : st.tiles) { t = std::max<uint8_t>(t, Known); } }
-	st.discovered = st.revealed || anyDiscovered(st.tiles) || anyDiscovered(st.savedTiles);
+	if (st.revealed) { st.tiles.raiseAll(Known); }
+	st.discovered = st.revealed || st.tiles.any() || st.savedTiles.any();
 }
 
 bool loadState(World& world, Markers& markers, const std::string& text, std::string& warning) {

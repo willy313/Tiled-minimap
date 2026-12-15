@@ -1248,6 +1248,12 @@
 				"DefaultState": false
 			},
 			{
+				"Title": "Compress Tiled background (Use 256 colours)",
+				"Type": "Checkbox",
+				"Info": "Keeps the Tiled background in a quarter of the memory: 1 byte a tile instead of 4. A map with up to 256 colours looks exactly the same; a map with more gets the 256 closest ones. Uncheck it only if a map with many colours looks wrong. Used when this object loads the world.",
+				"DefaultState": true
+			},
+			{
 				"Title": "Room background layers",
 				"Type": "Editbox String",
 				"Info": "Tile and image layer names, separated by commas (drawn in the map's order, bottom layer first). Blank = every visible tile and image layer. Fewer layers load faster.",

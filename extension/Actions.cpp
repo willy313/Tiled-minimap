@@ -38,6 +38,7 @@ void Extension::LoadWorldFile(const TCHAR* path)
 		return AttachWorld(true);
 	std::string error;
 	session->world.names = startNames;
+	session->world.compressPictures = compressBackground;
 	session->reportedMapErrors.clear();
 	session->reportedPictureErrors.clear();
 	session->worldPath.clear();

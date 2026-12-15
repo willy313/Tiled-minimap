@@ -1250,7 +1250,7 @@
 			{
 				"Title": "Compress Tiled background (Use 256 colours)",
 				"Type": "Checkbox",
-				"Info": "Keeps the Tiled background in a quarter of the memory: 1 byte a tile instead of 4. A map with up to 256 colours looks exactly the same; a map with more gets the 256 closest ones. Uncheck it only if a map with many colours looks wrong. Used when this object loads the world.",
+				"Info": "Keeps the Tiled background in a quarter of the memory. Recommended for large worlds. Maps with up to 256 colours look exactly the same; maps with more use the 256 closest colours. This setting is applied when the world is loaded.",
 				"DefaultState": true
 			},
 			{

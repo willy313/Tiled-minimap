@@ -74,6 +74,9 @@ public:
 	// Fills `out` with the rectangles for the minimap: all fills first, then all outlines.
 	void build(World& world, const Style& style, const View& view, std::vector<DrawRect>& out);
 	void clear() { cache_.clear(); }
+	// Zoomed out, blocks of tiles smaller than a minimap pixel are joined (2, 4, 8... tiles a side), so a large world is not
+	// drawn as thousands of rectangles nobody can see
+	bool coarserWhenZoomedOut = true;
 
 private:
 	enum Side : uint8_t { Fill, Tiles, Top, Bottom, Left, Right };   // Fill: the fill colour; Tiles: the tiles' colours
@@ -88,7 +91,7 @@ private:
 		int blockW = 0, blockH = 0, cols = 0, rows = 0;
 		std::vector<Piece> pieces;
 	};
-	std::vector<RoomShape> cache_;
+	std::vector<std::vector<RoomShape>> cache_;   // per map: one shape per block size used (zooming back needs no rebuild)
 
 	static void buildShape(World& world, int map, const Style& style, bool tiles, RoomShape& shape);
 };

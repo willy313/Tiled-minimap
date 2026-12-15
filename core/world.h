@@ -139,7 +139,8 @@ public:
 	// Works out Map::solid from the collision layers, the solid objects and the overrides.
 	void updateSolid(int map);
 
-	void touch(int map) { ++states[map].version; }
+	void touch(int map) { ++states[map].version; ++changes; }
+	unsigned changes = 0;                 // counts touch(): something of some map changed
 
 private:
 	bool readWorld(const std::string& text, const std::string& worldPath, std::string& error);

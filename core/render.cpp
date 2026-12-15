@@ -149,9 +149,19 @@ void Renderer::build(World& world, const Style& style, const View& view, std::ve
 
 		// Tile colours, or the fill colour if the map's picture cannot be made (its error is reported by the extension)
 		const bool tiles = style.tileBackground && world.ensurePicture((int)i);
-		RoomShape& shape = cache_[i];
-		const int blockW = style.blockTiles > 0 ? style.blockTiles * r.tileW : std::max(1, style.blockW);
-		const int blockH = style.blockTiles > 0 ? style.blockTiles * r.tileH : std::max(1, style.blockH);
+		int blockW = style.blockTiles > 0 ? style.blockTiles * r.tileW : std::max(1, style.blockW);
+		int blockH = style.blockTiles > 0 ? style.blockTiles * r.tileH : std::max(1, style.blockH);
+		if (coarserWhenZoomedOut) {
+			while (std::min(blockW, blockH) * view.zoom < 1 && blockW < r.width && blockH < r.height) { blockW *= 2; blockH *= 2; }
+		}
+		std::vector<RoomShape>& shapes = cache_[i];
+		auto found = std::find_if(shapes.begin(), shapes.end(), [&](const RoomShape& s) { return s.blockW == blockW && s.blockH == blockH; });
+		if (found == shapes.end()) {
+			if (shapes.size() >= 8) { shapes.erase(shapes.begin()); }   // at most 8 block sizes a map (the window size can change)
+			shapes.emplace_back();
+			found = shapes.end() - 1;
+		}
+		RoomShape& shape = *found;
 		if (shape.mapVersion != world.states[i].version || shape.showWalls != style.showWalls || shape.tileBackground != tiles
 		    || shape.blockW != blockW || shape.blockH != blockH) {
 			shape.blockW = blockW;

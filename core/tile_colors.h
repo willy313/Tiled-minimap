@@ -18,7 +18,16 @@ inline uint32_t over(uint32_t dst, uint32_t src) {
 	const uint32_t sa = src >> 24;
 	if (sa == 255) { return src; }
 	if (sa == 0) { return dst; }
-	const uint32_t da = dst >> 24, keep = da * (255 - sa) / 255, oa = sa + keep;
+	const uint32_t da = dst >> 24;
+	if (da == 0) { return src; }
+	if (da == 255) {   // over an opaque pixel (the usual case): the same sums with a constant divisor, which is much faster
+		uint32_t out = 0xFF000000u;
+		for (int shift = 0; shift <= 16; shift += 8) {
+			out |= ((((src >> shift) & 255) * sa + ((dst >> shift) & 255) * (255 - sa) + 127) / 255) << shift;
+		}
+		return out;
+	}
+	const uint32_t keep = da * (255 - sa) / 255, oa = sa + keep;
 	uint32_t out = oa << 24;
 	for (int shift = 0; shift <= 16; shift += 8) {
 		out |= ((((src >> shift) & 255) * sa + ((dst >> shift) & 255) * keep + oa / 2) / oa) << shift;

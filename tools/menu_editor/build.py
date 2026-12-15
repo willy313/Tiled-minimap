@@ -70,6 +70,7 @@ for kind, labels in proposals.get("labels", {}).items():
         if fn not in names:
             raise SystemExit(f"proposals.json: no {kind} entry called {fn}")
 data["proposed"] = {k: proposals.get(k, {}) for k in ("labels", "notes", "menus")}
+data["proposed"]["general"] = proposals.get("general", "")
 
 template = open(os.path.join(here, "template.html"), encoding="utf-8").read()
 marker = "const DATA = /*DATA*/null;"

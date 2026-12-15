@@ -157,7 +157,7 @@ function freshHidden() { return { actions: [], conditions: [], expressions: [] }
 // A fresh start: the extension as it is, with the suggestions of proposals.json (DATA.proposed) on top as pending changes
 function fresh() {
   const P = DATA.proposed || {}, s = { tab: "actions", sel: null, open: [], cur: { actions: clone(DATA.actions), conditions: clone(DATA.conditions), expressions: clone(DATA.expressions), props: clone(DATA.props) },
-    menus: freshMenus(), hidden: freshHidden(), notes: clone(P.notes || {}), general: "", textMode: false, uid: 0 };
+    menus: freshMenus(), hidden: freshHidden(), notes: clone(P.notes || {}), general: P.general || "", textMode: false, uid: 0 };
   for (const k in P.labels || {}) for (const x of s.cur[k]) if (P.labels[k][x.fn]) x.label = P.labels[k][x.fn];
   for (const k in P.menus || {}) s.menus[k] = fromSpec(P.menus[k]);
   return s;

@@ -3,7 +3,8 @@
 	"labels": {
 		"conditions": {
 			"IsMapVisited": "Map has been discovered",
-			"IsDiscoveredAt": "Position has been discovered"
+			"IsDiscoveredAt": "Position has been discovered",
+			"IsSectionRevealed": "All maps in section has been discovered"
 		}
 	},
 	"notes": {
@@ -12,14 +13,44 @@
 	"menus": {
 		"conditions": [
 			"---",
-			{"sub": "Markers", "items": ["ObjectOverlapsMarker"]},
-			{"sub": "Exploration", "items": [
-				"(First time discovering area)", {"new": "On section discovered"}, "OnMapDiscovered", "---",
-				"(Entering area)", {"new": "On section entered"}, "OnMapEntered", "---",
-				"(Check if explored)", {"new": "Section has been discovered"}, "IsMapVisited", "IsDiscoveredAt", "IsSectionRevealed"]},
+			{
+				"sub": "Markers",
+				"items": [
+					"ObjectOverlapsMarker"
+				]
+			},
+			{
+				"sub": "Exploration",
+				"items": [
+					"(First time discovering area)",
+					{
+						"new": "On section discovered"
+					},
+					"OnMapDiscovered",
+					"---",
+					"(Entering area)",
+					{
+						"new": "On section entered"
+					},
+					"OnMapEntered",
+					"---",
+					"(Check if area is discovered)",
+					{
+						"new": "Section has been discovered"
+					},
+					"IsMapVisited",
+					"---",
+					{
+						"new": "All maps in world has been discovered"
+					},
+					"IsSectionRevealed",
+					"IsDiscoveredAt"
+				]
+			},
 			"---",
 			"OnError",
 			"---"
 		]
-	}
+	},
+	"general": "Some of the expression names are really long and don't always make sense. For example this one:\nMarkerOnMinimapAt$( \"Tiled Minimap\", >Frame X on the minimap<, >Frame Y on the minimap (gives the top marker drawn there, blank if none)< )\n(see the screenshot)\n\nI think FrameX and FrameY is wrong use here. It should be PosX and PosY. \"Frame\" means something else in Fusion.\n\nAnd \"(gives the top marker drawn there, blank if none)\" makes the expression default text very long.\n\nPlease review all the expressions that are shown in the editor. Consider if they make sense and/or can be shorter"
 }

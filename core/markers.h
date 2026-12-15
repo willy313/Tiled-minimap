@@ -30,14 +30,20 @@ struct MarkerRule {
 
 // A marker at a position that is not a Tiled object (Fusion objects, the player).
 struct PlacedMarker {
-	std::string marker;                // lower case
+	std::string marker;                // as given
 	double x = 0, y = 0;               // world pixels
 };
 
 struct MarkerToDraw {
 	std::string marker;                // lower case
+	std::string name;                  // as given (by the rule, the game or the Markers window)
 	double x = 0, y = 0;               // minimap pixels
 	bool keepAtEdge = false;           // the extension moves it inside the minimap
+	int room = -1, objectId = 0;       // the Tiled object it shows; room -1 = not a Tiled object (player, Fusion object)
+
+	bool operator==(const MarkerToDraw& o) const {
+		return marker == o.marker && x == o.x && y == o.y && keepAtEdge == o.keepAtEdge && room == o.room && objectId == o.objectId && name == o.name;
+	}
 };
 
 class Markers {
@@ -54,7 +60,7 @@ public:
 	// The marker a Tiled object shows: the one the game set for it, else its rule's. Blank if none.
 	std::string shownMarker(const World& world, int room, const TiledObject& o) const;
 
-	// Markers to draw in the minimap: Tiled objects first, then `placed` in their order (draw the player last, on top).
+	// Markers to draw in the minimap, bottom first: Tiled objects, then `placed` in their order (the player last, on top).
 	// `margin`: how far outside the minimap (in pixels) a picture can still be partly visible.
 	void collect(World& world, const View& view, double margin, const std::vector<PlacedMarker>& placed, std::vector<MarkerToDraw>& out);
 

@@ -175,18 +175,66 @@ bool isRevealedAt(World& world, double wx, double wy) {
 	return r >= 0 && world.states[r].at(world.rooms[r], tx, ty) >= Known;
 }
 
+static void addExplored(const World& world, size_t i, long long& visited, long long& total) {
+	const Room& r = world.rooms[i];
+	if (!r.loaded) { return; }
+	for (size_t t = 0; t < r.solid.size(); ++t) {
+		if (r.solid[t]) { continue; }
+		++total;
+		if (world.states[i].tiles[t] == Visited) { ++visited; }
+	}
+}
+
 void countExplored(World& world, long long& visited, long long& total) {
 	world.ensureAllLoaded();
 	visited = total = 0;
+	for (size_t i = 0; i < world.rooms.size(); ++i) { addExplored(world, i, visited, total); }
+}
+
+void countExplored(World& world, int room, long long& visited, long long& total) {
+	visited = total = 0;
+	if (room >= 0 && room < (int)world.rooms.size() && world.ensureLoaded(room)) { addExplored(world, (size_t)room, visited, total); }
+}
+
+void countSectionExplored(World& world, const std::string& section, long long& visited, long long& total) {
+	world.ensureAllLoaded();
+	visited = total = 0;
+	const std::string s = lowerCase(section);
+	for (size_t i = 0; i < world.rooms.size(); ++i) {
+		if (world.rooms[i].loaded && lowerCase(world.rooms[i].section) == s) { addExplored(world, i, visited, total); }
+	}
+}
+
+bool ExploredBounds::get(const World& world, double& x, double& y, double& w, double& h) {
+	cache_.resize(world.rooms.size());
+	bool any = false;
+	double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
 	for (size_t i = 0; i < world.rooms.size(); ++i) {
 		const Room& r = world.rooms[i];
-		if (!r.loaded) { continue; }
-		for (size_t t = 0; t < r.solid.size(); ++t) {
-			if (r.solid[t]) { continue; }
-			++total;
-			if (world.states[i].tiles[t] == Visited) { ++visited; }
+		const RoomState& st = world.states[i];
+		Box& b = cache_[i];
+		if (b.version != st.version) {
+			b.version = st.version;
+			b.any = false;
+			if (st.discovered && r.loaded && !st.tiles.empty()) {
+				for (int ty = 0; ty < r.rows; ++ty) {
+					for (int tx = 0; tx < r.cols; ++tx) {
+						if (st.tiles[(size_t)ty * r.cols + tx] == Hidden) { continue; }
+						if (!b.any) { b.any = true; b.tx0 = b.tx1 = tx; b.ty0 = b.ty1 = ty; }
+						b.tx0 = std::min(b.tx0, tx); b.tx1 = std::max(b.tx1, tx);
+						b.ty0 = std::min(b.ty0, ty); b.ty1 = std::max(b.ty1, ty);
+					}
+				}
+			}
 		}
+		if (!b.any) { continue; }
+		const double bx0 = r.x + (double)b.tx0 * r.tileW, by0 = r.y + (double)b.ty0 * r.tileH;
+		const double bx1 = std::min<double>(r.x + (double)(b.tx1 + 1) * r.tileW, r.x + r.width), by1 = std::min<double>(r.y + (double)(b.ty1 + 1) * r.tileH, r.y + r.height);
+		if (!any) { x0 = bx0; y0 = by0; x1 = bx1; y1 = by1; any = true; }
+		x0 = std::min(x0, bx0); y0 = std::min(y0, by0); x1 = std::max(x1, bx1); y1 = std::max(y1, by1);
 	}
+	if (any) { x = x0; y = y0; w = x1 - x0; h = y1 - y0; }
+	return any;
 }
 
 }  // namespace minimap

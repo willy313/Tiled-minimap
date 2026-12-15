@@ -54,7 +54,8 @@ void Markers::collect(World& world, const View& view, double margin, const std::
 		matched_.clear();
 	}
 
-	const auto add = [&](const std::string& name, double wx, double wy, int room) {
+	const auto add = [&](const std::string& name, double wx, double wy, int room, int objectId) {
+		const int objectRoom = room;
 		if (name.empty()) { return; }
 		const std::string marker = lowerCase(name);
 		const MarkerVisibility v = visibilityOf(marker);
@@ -71,23 +72,23 @@ void Markers::collect(World& world, const View& view, double margin, const std::
 		}
 		const double sx = view.toScreenX(wx), sy = view.toScreenY(wy);
 		const bool keep = v == MarkerVisibility::AlwaysAtEdge;
-		if (keep || (sx >= -margin && sy >= -margin && sx < view.width + margin && sy < view.height + margin)) { out.push_back({ marker, sx, sy, keep }); }
+		if (keep || (sx >= -margin && sy >= -margin && sx < view.width + margin && sy < view.height + margin)) { out.push_back({ marker, name, sx, sy, keep, objectRoom, objectId }); }
 	};
 	// Objects a rule gives a marker, unless the game changed it
 	for (const Matched& m : matched_) {
 		const TiledObject& o = world.rooms[m.room].objects[m.object];
 		const std::string* set = world.states[m.room].objectMarker(o.id);
-		add(set ? *set : m.marker, o.x, o.y, m.room);
+		add(set ? *set : m.marker, o.x, o.y, m.room, o.id);
 	}
 	// Objects that only the game gave a marker
 	for (size_t i = 0; i < world.rooms.size(); ++i) {
 		if (world.states[i].objectMarkers.empty() || !world.ensureLoaded((int)i)) { continue; }
 		for (const auto& set : world.states[i].objectMarkers) {
 			const TiledObject* o = world.rooms[i].findObject(set.first);
-			if (o && !markerOf(*o)) { add(set.second, o->x, o->y, (int)i); }
+			if (o && !markerOf(*o)) { add(set.second, o->x, o->y, (int)i, o->id); }
 		}
 	}
-	for (const PlacedMarker& p : placed) { add(p.marker, p.x, p.y, -1); }
+	for (const PlacedMarker& p : placed) { add(p.marker, p.x, p.y, -1, 0); }
 }
 
 }  // namespace minimap

@@ -43,7 +43,8 @@ static void testJsonMatchesCpp() {
 			if (l.id < 0 || l.id >= (int)list.size()) { CHECK(!"linked id not in the JSON"); continue; }
 			const json& e = list[l.id];
 			std::string want = k.kind == 'A' ? "v:" : k.kind == 'C' ? "b:" : std::string(1, typeChar(e["Returns"].get<std::string>())) + ":";
-			if (e.contains("Parameters")) { for (const auto& p : e["Parameters"]) { want += typeChar(p[0].get<std::string>()); } }
+			// Conditions get an Object parameter as an OI list index (int)
+			if (e.contains("Parameters")) { for (const auto& p : e["Parameters"]) { const char c = typeChar(p[0].get<std::string>()); want += k.kind == 'C' && c == 'o' ? 'i' : c; } }
 			if (l.sig != want) { std::printf("  %c%d %s: C++ %s, JSON %s\n", k.kind, l.id, e["Title"].get<std::string>().c_str(), l.sig.c_str(), want.c_str()); }
 			CHECK(l.sig == want);
 			// Titles may only use parameters that exist
@@ -83,12 +84,13 @@ static void testJsonMatchesCpp() {
 	for (size_t i = 0; i < props.size(); ++i) {
 		const json& p = props[i];
 		const std::string t = p["Type"];
-		CHECK(t == "Group" || t == "Editbox String" || t == "Combo Box" || t == "Checkbox" || t == "Editbox Number" || t == "Color" || t == "Edit button" || t == "Image List" || t == "Folder" || t == "FolderEnd");
+		CHECK(t == "Group" || t == "Editbox String" || t == "Combo Box" || t == "Checkbox" || t == "Editbox Number" || t == "Editbox Float" || t == "Color" || t == "Edit button" || t == "Image List" || t == "Folder" || t == "FolderEnd");
 		if (t == "FolderEnd") { CHECK(--openFolders >= 0); continue; }
 		CHECK(p.contains("Title") && titles.insert(p["Title"].get<std::string>()).second);   // titles are unique
 		if (t == "Folder") { ++openFolders; continue; }
 		if (t == "Image List") { CHECK(!p.contains("DefaultState") && p["NumImages"].get<int>() > 0); }
 		else if (t != "Group") { CHECK(p.contains("DefaultState")); }
+		if (t == "Editbox Float") { CHECK(p["DefaultState"].is_number_float()); }   // DarkEdif refuses an integer default
 		if (t == "Combo Box") { CHECK(std::find(p["Items"].begin(), p["Items"].end(), p["DefaultState"]) != p["Items"].end()); }
 	}
 	CHECK(openFolders == 0);
@@ -103,7 +105,7 @@ static EDITDATA newObject(int w, int h) {
 	for (const auto& p : doc["UK English"]["Properties"]) {
 		if (!p.contains("DefaultState")) { continue; }
 		const json& d = p["DefaultState"];
-		const std::string v = d.is_boolean() ? (d.get<bool>() ? "1" : "0") : d.is_string() ? d.get<std::string>() : std::to_string(d.get<long long>());
+		const std::string v = d.is_boolean() ? (d.get<bool>() ? "1" : "0") : d.is_string() ? d.get<std::string>() : d.is_number_float() ? std::to_string(d.get<double>()) : std::to_string(d.get<long long>());
 		ed.Props.values[p["Title"].get<std::string>()] = v;
 	}
 	return ed;
@@ -183,7 +185,7 @@ static void testFrameMap() {
 	// Fit: the world is 320 x 120 from (-80,0); the minimap is 200 x 100, so the zoom is 200/320 and the world is centred vertically
 	CHECK(std::abs(ext.Zoom() - 0.625f) < 1e-4f);
 	CHECK(ext.MinimapXOf(-80) == 10 && ext.MinimapXOf(240) == 210 && ext.MinimapYOf(0) == 20 + 12);
-	CHECK(std::abs(ext.GameXAt(ext.MinimapXOf(120)) - 120) <= 2);
+	CHECK(std::abs(ext.MapXAt(ext.MinimapXOf(120)) - 120) <= 2);
 	CHECK(std::string(ext.MapAt(ext.MinimapXOf(170), ext.MinimapYOf(10))).empty());   // b: not discovered yet
 
 	// Nothing discovered yet: nothing drawn
@@ -215,7 +217,7 @@ static void testFrameMap() {
 	CHECK(outside == 0);   // nothing drawn outside the minimap
 
 	// Tiled objects: found by position, marker set by the game
-	CHECK(ext.TiledObjectAt(84, 44) == 5 && ext.TiledObjectAt(68, 20) == 9 && ext.TiledObjectAt(41, 39) == 7 && ext.TiledObjectAt(100, 10) == 0);
+	CHECK(ext.TiledObjectAt(84, 44) == 5 && ext.TiledObjectAt(68, 20) == 9 && ext.TiledObjectAt(41, 39) == 7 && ext.TiledObjectAt(100, 10) == -1);
 	ext.SetTiledObjectMarker(9, _T("Open"), _T(""));
 	CHECK(std::string(ext.TiledObjectMarker(9, _T(""))) == "Open" && std::string(ext.TiledObjectMarker(9, _T("a"))) == "Open" && std::string(ext.TiledObjectMarker(5, _T(""))).empty());
 	ext.SetTiledObjectMarker(42, _T("x"), _T(""));
@@ -381,7 +383,8 @@ static void testFrameMap() {
 	ext.Handle();
 	CHECK(std::string(ext.Error()).find("'nowhere'") != std::string::npos);
 
-	// View actions
+	// View actions (without view limits: the view can go anywhere)
+	ext.SetViewLimits(0, 0, 0);
 	ext.SetZoom(0.5f);
 	ext.CenterOn(100, 50);
 	CHECK(ext.MinimapXOf(100) == 10 + 100);
@@ -494,7 +497,7 @@ static void testWholeWorld() {
 	// Set by action: positions inside that map
 	const int worldX = ext.MinimapXOf(160);
 	ext.SetCurrentMap(_T("b"));
-	CHECK(std::string(ext.CurrentMap()) == "b" && ext.MinimapXOf(0) == worldX && ext.GameXAt(worldX) == 0);
+	CHECK(std::string(ext.CurrentMap()) == "b" && ext.MinimapXOf(0) == worldX && ext.MapXAt(worldX) == 0);
 	ext.SetCurrentMap(_T(""));
 	CHECK(std::string(ext.CurrentMap()).empty() && ext.MinimapXOf(160) == worldX);
 	ext.SetCurrentMap(_T("nowhere"));
@@ -704,6 +707,296 @@ static void testUserEvents() {
 	CHECK(ext.ExploredPercent() == 0);
 }
 
+// "Keep view inside" (World by default) and the zoom range
+static void testViewLimits() {
+	newApp("A");
+	EDITDATA ed = newObject(200, 100);
+	ed.Props.values["World file"] = "data/test.world";
+	RunObject obj;
+	obj.ho.x = 10; obj.ho.y = 20;
+	Extension ext(&obj, &ed, nullptr);
+	CHECK(ext.keepInside == 1 && ext.minZoom == 0 && ext.maxZoom == 0);
+	double wx, wy, ww, wh;
+	CHECK(ext.world().bounds(wx, wy, ww, wh));
+	// Zoom 2: the minimap shows 100 x 50 world pixels; the view stops at the world's edges
+	ext.SetZoom(2);
+	ext.CenterOn(-1000, -1000);
+	CHECK(ext.view.centerX == wx + 50 && ext.view.centerY == wy + 25);
+	ext.CenterOn(5000, 5000);
+	CHECK(ext.view.centerX == wx + ww - 50 && ext.view.centerY == wy + wh - 25);
+	ext.PanBy(-100000, 0);
+	CHECK(ext.view.centerX == wx + 50);
+	// Smaller than the minimap: centred
+	ext.ZoomBy(0.01f);
+	CHECK(ext.view.centerX == wx + ww / 2 && ext.view.centerY == wy + wh / 2);
+	// Zoom range
+	ext.SetViewLimits(0.5f, 1, 1);
+	CHECK(ext.Zoom() == 0.5f);
+	ext.SetZoom(5);
+	CHECK(ext.Zoom() == 1);
+	ext.ZoomBy(0.1f);
+	CHECK(ext.Zoom() == 0.5f);
+	ext.FitWorld();
+	CHECK(std::abs(ext.Zoom() - 0.625f) < 1e-4f);
+	ext.SetViewLimits(0.7f, 0, 1);
+	ext.FitWorld();
+	CHECK(std::abs(ext.Zoom() - 0.7f) < 1e-4f);
+	ext.SetViewLimits(0, 0, 3);
+	CHECK(std::string(ext.Error()).find("Set view limits") != std::string::npos && ext.keepInside == 1);
+	// Nothing: anywhere
+	ext.SetViewLimits(0, 0, 0);
+	ext.SetZoom(2);
+	ext.CenterOn(-1000, -1000);
+	CHECK(ext.view.centerX == -1000 && ext.view.centerY == -1000);
+	// Explored area: nothing discovered yet, so no limit; then the box around the discovered tiles
+	ext.SetViewLimits(0, 0, 2);
+	CHECK(ext.view.centerX == -1000);
+	RunObject player;
+	player.fixed = 1;
+	Edif::Runtime::Objects()[1] = &player;
+	player.ho.x = 44; player.ho.y = 44;
+	ext.SetPlayerObject(&player, _T(""));
+	ext.SetRevealMode(1);   // sight: a part of map a
+	ext.Handle();
+	double ex, ey, ew, eh;
+	CHECK(ext.exploredBounds.get(ext.world(), ex, ey, ew, eh) && ex >= 0 && ew < 160 && eh <= 80);
+	ext.SetZoom(8);   // 25 x 12.5 world pixels
+	ext.CenterOn(1000, 1000);
+	CHECK(ext.view.centerX == ex + ew - 12.5 && ext.view.centerY == ey + eh - 6.25);
+	// Following the player keeps to the limits too
+	ext.FollowPlayer(1);
+	player.ho.x = 9; player.ho.y = 9;
+	ext.Handle();
+	CHECK(ext.view.centerX == std::max(9.0, ex + 12.5) && ext.view.centerY == std::max(9.0, ey + 6.25));
+	// Properties
+	newApp("A");
+	EDITDATA ed2 = newObject(200, 100);
+	ed2.Props.values["World file"] = "data/test.world";
+	ed2.Props.values["Minimum zoom"] = "0.75";
+	ed2.Props.values["Maximum zoom"] = "3";
+	ed2.Props.values["Keep view inside"] = "Explored area";
+	Extension ext2(&obj, &ed2, nullptr);
+	CHECK(ext2.minZoom == 0.75f && ext2.maxZoom == 3 && ext2.keepInside == 2 && ext2.Zoom() == 0.75f);
+}
+
+// "On map discovered" and "On map entered", with the map in TriggeringMap$
+static void testMapTriggers() {
+	newApp("A");
+	EDITDATA ed = newObject(200, 100);
+	ed.Props.values["World file"] = "data/test.world";
+	ed.Props.values["Reveal mode"] = "Sight";
+	RunObject obj;
+	Extension ext(&obj, &ed, nullptr);
+	std::vector<std::string> fired;
+	ext.Runtime.onEvent = [&](int id) {
+		if (id == CondId::OnMapDiscovered) { fired.push_back("discovered " + std::string(ext.TriggeringMap())); }
+		if (id == CondId::OnMapEntered) { fired.push_back("entered " + std::string(ext.TriggeringMap())); }
+	};
+	CHECK(ext.OnMapEntered() && ext.OnMapDiscovered());
+	RunObject player;
+	player.fixed = 1;
+	Edif::Runtime::Objects()[1] = &player;
+	player.ho.x = 44; player.ho.y = 44;
+	ext.SetPlayerObject(&player, _T(""));
+	ext.Handle();
+	CHECK((fired == std::vector<std::string>{ "discovered a", "entered a" }));
+	fired.clear();
+	ext.Handle();
+	CHECK(fired.empty());
+	// Into map b (world x 160..240): discovered, then entered
+	player.ho.x = 200; player.ho.y = 40;
+	ext.Handle();
+	CHECK((fired == std::vector<std::string>{ "discovered b", "entered b" }));
+	fired.clear();
+	// Back to a: entered only. Outside every map: nothing
+	player.ho.x = 44;
+	ext.Handle();
+	player.ho.x = 1000;
+	ext.Handle();
+	CHECK((fired == std::vector<std::string>{ "entered a" }));
+	fired.clear();
+	// Reveal actions fire "On map discovered" on the next Handle()
+	ext.RevealMap(_T("c"));
+	ext.RevealSection(_T("castle"));
+	CHECK(fired.empty());
+	ext.Handle();
+	CHECK((fired == std::vector<std::string>{ "discovered c" }));
+	fired.clear();
+	// Loading an exploration does not fire; resetting it and discovering again does
+	const std::string saved = ext.ExplorationText();
+	ext.ResetExploration();
+	ext.Handle();
+	CHECK(fired.empty());
+	ext.LoadExplorationText(saved.c_str());
+	ext.Handle();
+	CHECK(fired.empty());
+	ext.ResetExploration();
+	player.ho.x = 44;
+	ext.Handle();
+	CHECK((fired == std::vector<std::string>{ "discovered a" }));
+	fired.clear();
+	// A new object (next frame, same world): the player's map counts as entered, maps found earlier do not fire again
+	Extension next(&obj, &ed, nullptr);
+	next.Runtime.onEvent = ext.Runtime.onEvent;
+	next.SetPlayerObject(&player, _T(""));
+	next.Handle();
+	CHECK((fired == std::vector<std::string>{ "entered a" }));
+	// Without a player object: the current map counts as entered
+	fired.clear();
+	Extension noPlayer(&obj, &ed, nullptr);
+	noPlayer.Runtime.onEvent = [&](int id) { if (id == CondId::OnMapEntered) { fired.push_back("entered " + std::string(noPlayer.TriggeringMap())); } };
+	noPlayer.Handle();
+	CHECK((fired == std::vector<std::string>{ "entered a" }));
+}
+
+// "Object overlaps marker on minimap" and the expressions for markers on the minimap
+static void testMarkersOnMinimap() {
+	newApp("A");
+	EDITDATA ed = newObject(200, 100);
+	ed.Props.values["World file"] = "data/test.world";
+	ed.Props.values["Keep view inside"] = "Nothing";
+	RunObject obj;
+	obj.ho.x = 10; obj.ho.y = 20;
+	Extension ext(&obj, &ed, nullptr);
+	ext.SetZoom(1);
+	ext.CenterOn(68, 20);   // the chest (Tiled object 9) in the middle of the minimap
+	ext.ShowTiledObjects(0, _T("chest"), _T("Chest"));
+	ext.SetMarkerVisibility(_T("chest"), 0);   // always
+	ext.Handle();
+	ext.Display();
+	const int cx = ext.MinimapXOf(68), cy = ext.MinimapYOf(20);
+	CHECK(cx == 110 && cy == 70);
+	CHECK(std::string(ext.MarkerOnMinimapAt(cx, cy)) == "Chest" && ext.TiledObjectOnMinimapAt(cx, cy) == 9);
+	CHECK(std::string(ext.MarkerOnMinimapAt(cx + 40, cy)).empty() && ext.TiledObjectOnMinimapAt(cx + 40, cy) == -1);
+	// The pin: its box is around the hot spot
+	CHECK(ext.TiledObjectOnMinimapAt(cx - MapPin::HotX, cy - MapPin::HotY) == 9 && ext.TiledObjectOnMinimapAt(cx - MapPin::HotX - 1, cy) == -1);
+	CHECK(ext.TiledObjectX(9, _T("")) == 68 && ext.TiledObjectY(9, _T("a")) == 20 && ext.TiledObjectX(42, _T("")) == 0 && ext.TiledObjectX(9, _T("zz")) == 0);
+
+	// Two pointer objects (OI 1): one on the chest, one away from it
+	MockSelection::Instances().clear();
+	MockSelection::Selected().clear();
+	MockSelection::Qualifiers().clear();
+	RunObject on, off, other;
+	on.ho.oi = off.ho.oi = 1;
+	other.ho.oi = 2;
+	on.ho.x = cx; on.ho.y = cy; on.ho.imgW = on.ho.imgH = 1;
+	off.ho.x = cx + 40; off.ho.y = cy; off.ho.imgW = off.ho.imgH = 1;
+	other.ho.x = cx - 3; other.ho.y = cy - 3; other.ho.imgW = other.ho.imgH = 4;
+	MockSelection::Instances()[1] = { &on, &off };
+	MockSelection::Instances()[2] = { &other };
+	CHECK(ext.ObjectOverlapsMarker(1, _T("")));
+	CHECK((MockSelection::Selected()[1] == std::vector<RunObject*>{ &on }));
+	MockSelection::Selected().clear();
+	CHECK(ext.ObjectOverlapsMarker(1, _T("CHEST")));
+	MockSelection::Selected().clear();
+	CHECK(!ext.ObjectOverlapsMarker(1, _T("door")) && MockSelection::Selected().empty());   // no hit: selection left as it was
+	// An object box (image size around the hot spot) that touches the marker's picture
+	off.ho.x = cx + 20; off.ho.imgW = 40; off.ho.hotX = 30;
+	CHECK(ext.ObjectOverlapsMarker(1, _T("chest")) && MockSelection::Selected()[1].size() == 2);
+	off.ho.x = cx + 40; off.ho.imgW = 1; off.ho.hotX = 0;
+	MockSelection::Selected().clear();
+	// Earlier conditions of the event narrowed the selection: only those instances are tested
+	MockSelection::Selected()[1] = { &off };
+	CHECK(!ext.ObjectOverlapsMarker(1, _T("")));
+	MockSelection::Selected().clear();
+	// A qualifier (OI list with bit 0x8000): each of its types keeps its own hits
+	MockSelection::Qualifiers()[(short)0x8001] = { 1, 2 };
+	CHECK(ext.ObjectOverlapsMarker((short)0x8001, _T("chest")));
+	CHECK((MockSelection::Selected()[1] == std::vector<RunObject*>{ &on }) && (MockSelection::Selected()[2] == std::vector<RunObject*>{ &other }));
+	MockSelection::Selected().clear();
+
+	// The player's marker on top of the chest: it is the one that counts
+	RunObject player;
+	player.fixed = 1;
+	Edif::Runtime::Objects()[1] = &player;
+	player.ho.x = 68; player.ho.y = 20;
+	ext.SetPlayerObject(&player, _T("Player"));
+	ext.SetMarkerVisibility(_T("player"), 0);
+	ext.Handle();
+	ext.Display();
+	CHECK(std::string(ext.MarkerOnMinimapAt(cx, cy)) == "Player" && ext.TiledObjectOnMinimapAt(cx, cy) == 9);
+	CHECK(!ext.ObjectOverlapsMarker(1, _T("chest")) && ext.ObjectOverlapsMarker(1, _T("player")));
+	MockSelection::Selected().clear();
+	// Hidden markers are not drawn, so they do not count
+	ext.SetMarkerVisibility(_T("player"), 4);
+	ext.SetMarkerVisibility(_T("chest"), 4);
+	ext.Handle();
+	ext.Display();
+	CHECK(!ext.ObjectOverlapsMarker(1, _T("")) && std::string(ext.MarkerOnMinimapAt(cx, cy)).empty() && ext.TiledObjectOnMinimapAt(cx, cy) == -1);
+	// Out of view: neither
+	ext.SetMarkerVisibility(_T("chest"), 0);
+	ext.CenterOn(-1000, 0);
+	ext.Handle();
+	ext.Display();
+	CHECK(ext.markersToDraw.empty() && !ext.ObjectOverlapsMarker(1, _T("")));
+	// Not drawn in the last frame (Fusion does not call Display() for a hidden object): nothing counts
+	ext.CenterOn(68, 20);
+	ext.Handle();
+	ext.Display();
+	CHECK(ext.TiledObjectOnMinimapAt(cx, cy) == 9);
+	ext.Handle();
+	ext.Handle();
+	CHECK(ext.TiledObjectOnMinimapAt(cx, cy) == -1 && !ext.ObjectOverlapsMarker(1, _T("")));
+	Edif::Runtime::Objects().erase(1);
+}
+
+// World and exploration expressions; the minimap is only drawn again when something changed
+static void testWorldExpressions() {
+	newApp("A");
+	EDITDATA ed = newObject(200, 100);
+	ed.Props.values["World file"] = "data/test.world";
+	ed.Props.values["Reveal mode"] = "Sight";
+	RunObject obj;
+	obj.ho.x = 10; obj.ho.y = 20;
+	Extension ext(&obj, &ed, nullptr);
+	CHECK(std::string(ext.CurrentWorld()) == "data/test.world");
+	CHECK(ext.MapExploredPercent(_T("")) == 0 && ext.SectionExploredPercent(_T("")) == 0);
+	CHECK(std::string(ext.SectionAt(ext.MinimapXOf(44), ext.MinimapYOf(44))).empty());   // not discovered yet
+	RunObject player;
+	player.fixed = 1;
+	Edif::Runtime::Objects()[1] = &player;
+	player.ho.x = 44; player.ho.y = 44;
+	ext.SetPlayerObject(&player, _T(""));
+	ext.Handle();
+	const float inA = ext.MapExploredPercent(_T("")), castle = ext.SectionExploredPercent(_T(""));
+	CHECK(inA > 5 && inA < 100 && ext.MapExploredPercent(_T("A")) == inA && ext.MapExploredPercent(_T("b")) == 0 && ext.MapExploredPercent(_T("zz")) == 0);
+	CHECK(castle > 0 && castle < inA && ext.SectionExploredPercent(_T("Castle")) == castle && ext.SectionExploredPercent(_T("caves")) == 0);
+	CHECK(ext.ExploredPercent() < castle);
+	CHECK(std::string(ext.SectionAt(ext.MinimapXOf(44), ext.MinimapYOf(44))) == "castle" && std::string(ext.SectionAt(ext.MinimapXOf(200), ext.MinimapYOf(40))).empty());
+
+	// Drawn again only when something changed; the same picture is put on the frame each time
+	clearFrame();
+	ext.Display();
+	const long long r = ext.redraws;
+	const std::uint32_t px = at(ext.MinimapXOf(44) + 2, ext.MinimapYOf(44));
+	CHECK(px == fusion(0x4070B0));
+	clearFrame();
+	ext.Handle();
+	ext.Display();
+	CHECK(ext.redraws == r && at(ext.MinimapXOf(44) + 2, ext.MinimapYOf(44)) == px);
+	ext.SetColors(0, _T(""), bgr(0x00FF00), -1);
+	ext.Display();
+	CHECK(ext.redraws == r + 1 && at(ext.MinimapXOf(44) + 2, ext.MinimapYOf(44)) == fusion(0x00FF00));
+	ext.SetMinimapBackground(bgr(0x101010), 50);
+	ext.Display();
+	CHECK(ext.redraws == r + 2);
+	ext.ZoomBy(2);
+	ext.Display();
+	CHECK(ext.redraws == r + 3);
+	RunObject green;
+	makeImage(green, 3, 0x00FF00);
+	ext.SetMarkerImage(_T("anything"), &green);   // a marker picture changed
+	ext.Display();
+	CHECK(ext.redraws == r + 4);
+	ext.SetTiledObjectSolid(5, 0, _T(""));   // the door opens: more is discovered
+	ext.Handle();
+	ext.Display();
+	CHECK(ext.redraws == r + 5);
+	ext.Display();
+	CHECK(ext.redraws == r + 5);
+	Edif::Runtime::Objects().erase(1);
+}
+
 int main() {
 	DarkEdif::Properties::titles = PropId::Titles;
 	testJsonMatchesCpp();
@@ -715,6 +1008,10 @@ int main() {
 	testMarkerSlots();
 	testMarkerProperties();
 	testUserEvents();
+	testViewLimits();
+	testMapTriggers();
+	testMarkersOnMinimap();
+	testWorldExpressions();
 	std::printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

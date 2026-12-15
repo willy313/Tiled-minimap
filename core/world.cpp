@@ -226,6 +226,7 @@ bool World::ensurePicture(int index) {
 	std::vector<uint32_t> picture;
 	if (!tileColors_.mapPicture(map, room.path, names.backgroundLayers, reader_, picture, room.pictureError)) { return false; }
 	room.picture.swap(picture);
+	++picturesMade;
 	return true;
 }
 

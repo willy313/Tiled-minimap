@@ -31,7 +31,10 @@ void Extension::LoadWorld(const TCHAR* path)
 		return SetError(error);
 	}
 	session->worldPath = p;
+	enteredMap = -2;
+	exploredBounds.clear();
 	AttachWorld(true);
+	SyncDiscovered();
 }
 
 void Extension::SetCurrentMap(const TCHAR* name)
@@ -101,7 +104,7 @@ void Extension::SetTiledObjectMarker(int id, const TCHAR* marker, const TCHAR* m
 void Extension::SetPlayerObject(RunObject* object, const TCHAR* marker)
 {
 	playerFixed = object ? Runtime.FixedFromRunObjPtr(object) : 0;
-	playerMarker = lowerCase(U8(marker));
+	playerMarker = U8(marker);   // as given (MarkerOnMinimapAt$ gives it back); matched ignoring letter case
 	explorer.invalidate();
 	UpdateObjects();   // conditions and expressions of the same event see the new position
 }
@@ -112,7 +115,7 @@ void Extension::ShowMarkerAtObject(const TCHAR* marker, RunObject* object)
 	if (!object)
 		return;
 	const int fixed = Runtime.FixedFromRunObjPtr(object);
-	const std::string m = lowerCase(U8(marker));
+	const std::string m = U8(marker);
 	const auto it = std::find_if(objectMarkers.begin(), objectMarkers.end(), [&](const ObjectMarker& o) { return o.fixed == fixed; });
 	if (it != objectMarkers.end())
 		it->marker = m;
@@ -147,6 +150,7 @@ void Extension::ResetExploration()
 {
 	minimap::resetReveal(world());
 	explorer.invalidate();
+	SyncDiscovered();
 }
 
 void Extension::SetRevealMode(int mode)
@@ -252,27 +256,32 @@ void Extension::SetTiledObjectSolid(int id, int solid, const TCHAR* map)
 /// VIEW
 ///
 
+// Each view action applies the view limits at once, so expressions of the same event see the result
 void Extension::SetZoom(float zoom)
 {
 	if (zoom > 0 && std::isfinite(zoom))
 		view.zoom = zoom;
+	ClampView();
 }
 
 void Extension::ZoomBy(float factor)
 {
 	if (factor > 0 && std::isfinite(factor))
 		view.zoom *= factor;
+	ClampView();
 }
 
 void Extension::PanBy(int dx, int dy)
 {
 	view.centerX += dx / view.zoom;
 	view.centerY += dy / view.zoom;
+	ClampView();
 }
 
 void Extension::CenterOn(int x, int y)
 {
 	ToWorld(x, y, view.centerX, view.centerY);
+	ClampView();
 }
 
 void Extension::FollowPlayer(int follow) { followPlayer = follow != 0; }
@@ -284,6 +293,7 @@ void Extension::FitWorld()
 	view.height = viewH;
 	if (world().bounds(x, y, w, h))
 		view.fit(x, y, w, h);
+	ClampView();
 }
 
 void Extension::SetMinimapSize(int w, int h)
@@ -294,6 +304,17 @@ void Extension::SetMinimapSize(int w, int h)
 	view.height = viewH;
 	if (rdPtr)
 		rdPtr->get_rHo()->SetSize(viewW, viewH);
+	ClampView();
+}
+
+void Extension::SetViewLimits(float minimum, float maximum, int keep)
+{
+	if (keep < 0 || keep > 2)
+		return SetError("Set view limits: keep view inside 0 (nothing), 1 (the world) or 2 (the explored area).");
+	minZoom = std::isfinite(minimum) ? std::max(0.0f, minimum) : 0.0f;
+	maxZoom = std::isfinite(maximum) ? std::max(0.0f, maximum) : 0.0f;
+	keepInside = keep;
+	ClampView();
 }
 
 ///
@@ -332,4 +353,5 @@ void Extension::LoadExplorationText(const TCHAR* text)
 	if (!warning.empty())
 		SetError("Load exploration: " + warning);
 	explorer.invalidate();
+	SyncDiscovered();   // loaded maps do not fire "On map discovered"
 }

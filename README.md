@@ -25,13 +25,13 @@ The map is drawn straight into the frame (manual display). Direct3D 9 or 11 disp
 5. Set up markers in the **Markers window** (double-click the object, see below).
 
 The world and everything discovered stay between frames as long as the frames use the same world file (or leave **World file**
-blank). A new game starts with *Reveal > Reset exploration*.
+blank). A new game starts with *Exploration > Reset exploration*.
 
 ## Words
 
 The extension's names keep to four words:
 
-- A **map** is one Tiled map (`map1.tmx`). The **current map** is the one this Fusion frame shows: game positions (of the player,
+- A **map** is one Tiled map (`map1.tmx`). The **current map** is the one this Fusion frame shows: map positions (of the player,
   of *Center view on*, of the position expressions and conditions) are inside it, or world positions when it is the whole world.
 - The **world** is all the maps together, as placed by the `.world` file.
 - The **minimap** is what this object draws: its size, view and background.
@@ -109,6 +109,7 @@ groups are found. Tilesets and their images are only read for *Show Tiled layers
 - **Properties panel**: *General* holds the world file, reveal mode, known opacity and minimap detail. *Style* has three folders:
   *Room background* (Tiled layers, fill colour and opacity), *Outline* (width, colour, opacity) and *Minimap background* (the
   colour and opacity of the whole minimap rectangle, behind the maps; *Set minimap background* changes it while the game runs).
+  *View* holds the zoom limits and **Keep view inside** (see View below).
 - **Known opacity** fades places revealed by an action but not seen yet: their fill, tiles and outline.
 - **Room background**: discovered places are filled with the **Fill colour** at the **Fill opacity**. With **Show Tiled layers
   as room background** checked, the map's own tile and image layers are drawn over the fill, one dot per tile position in the
@@ -135,9 +136,51 @@ groups are found. Tilesets and their images are only read for *Show Tiled layers
   properties, *Set colours* for its section, then everywhere (the Fill and Outline colour properties). -1 = none.
 - **Marker visibility**: always, when its map is discovered, when its spot is discovered (the default), always and kept at the edge
   of the minimap, or hidden.
-- **Minimap positions** (`MinimapXOf(`, `GameXAt(`, `MapAt$(`) are Fusion frame coordinates on the layer of the minimap object. Put
-  your own Fusion object on the same layer at `MinimapXOf(x)`, `MinimapYOf(y)` to show it on the minimap; use `GameXAt(XMouse)` to
-  find what was clicked.
+- **Minimap positions** (`MinimapXOf(`, `MapXAt(`, `MapAt$(`, `SectionAt$(`) are Fusion frame coordinates on the layer of the
+  minimap object. Put your own Fusion object on the same layer at `MinimapXOf(x)`, `MinimapYOf(y)` to show it on the minimap;
+  use `MapXAt(XMouse)` to find the map position that was clicked. (`MapXAt(` and `MapYAt(` were called `GameXAt(` and `GameYAt(`.)
+
+## View
+
+*Set zoom*, *Zoom by*, *Pan by*, *Center view on*, *Keep view centred on player* and *Fit whole world in view* move the view.
+The **View** group of the Properties panel limits it, and *Set view limits* changes the limits while the game runs:
+
+- **Minimum zoom** and **Maximum zoom**, in minimap pixels per world pixel (0.1 shows the world at a tenth of its size). 0 = no
+  limit.
+- **Keep view inside**: *World* (the default) stops panning, zooming, following and centring at the edge of the world; *Explored
+  area* at the edge of the box around the discovered places (no limit until something is discovered); *Nothing* lets the view go
+  anywhere. An area smaller than the minimap is centred in it.
+
+The minimap is only drawn again when something on it changed (the view, what was discovered, colours, markers, pictures);
+otherwise the same picture is put on the frame. `DebugInfo$(` counts how often it was drawn again.
+
+## Clicking the minimap and fast travel
+
+Only what is drawn counts: hidden markers, markers outside the minimap, and markers of a minimap object that was not drawn in the
+last frame do not. Where markers overlap, the top one counts (the player's marker is drawn last, on top).
+
+- **Object overlaps marker on minimap** (condition): the instances of an object (a cursor, a mouse pointer object, or any object
+  on the minimap's layer) whose box overlaps a marker stay selected. Give a marker name, or leave it blank for any marker. Use it
+  with any input: a mouse click, a key, a gamepad button.
+- `MarkerOnMinimapAt$(x, y)` gives the marker drawn at a point of the minimap (frame coordinates), blank if none.
+- `TiledObjectOnMinimapAt(x, y)` gives the Tiled object whose marker is drawn there, -1 if none. `MapAt$(x, y)` gives its map
+  (or the map of the point), and `TiledObjectX(id, map)`, `TiledObjectY(id, map)` its position in that map.
+
+Fast travel to a save point: on a click where `TiledObjectOnMinimapAt(XMouse, YMouse)` is not -1, keep the ID and
+`MapAt$(XMouse, YMouse)` in values, jump to the frame of that map, and put the player at `TiledObjectX(id, map)`,
+`TiledObjectY(id, map)`.
+
+`TiledObjectAt(x, y)` gives the Tiled object at a map position (not a minimap one), -1 if none.
+
+## Events for maps
+
+- **On map entered** fires each time the player moves into a different map (and when a frame starts, for the map the player
+  is in; without a player object, for the current map).
+- **On map discovered** fires when a map is first discovered: by the player, or by a reveal action. Loading an exploration does
+  not fire it.
+- `TriggeringMap$(` gives the map of the event. `MapExploredPercent(map)` and `SectionExploredPercent(section)` give how much of a
+  map or section was visited (blank = the current map, or its section); `ExploredPercent(` gives it for the whole world, and
+  `CurrentWorld$(` the world file that is loaded.
 
 ## Saving
 

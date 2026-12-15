@@ -240,6 +240,30 @@ static void testAsVisitedAndActions() {
 	countExplored(w, visited, total);
 	CHECK(total == (200 - 66) + (100 - 34) + (100 - 52) + (100 - 36) + 50);   // walkable tiles of a, b, c, d, e
 	CHECK(visited == 50 - 14);   // a's tiles x 0..9, y 5..9 minus its solid ones
+	countExplored(w, a, visited, total);
+	CHECK(visited == 50 - 14 && total == 200 - 66);
+	countExplored(w, b, visited, total);
+	CHECK(visited == 0 && total == 100 - 34);
+	countExplored(w, -1, visited, total);
+	CHECK(visited == 0 && total == 0);
+	countSectionExplored(w, "CASTLE", visited, total);
+	CHECK(visited == 50 - 14 && total == (200 - 66) + (100 - 34));
+	countSectionExplored(w, "nothing", visited, total);
+	CHECK(total == 0);
+
+	// The box around the discovered tiles: a's x 0..9, y 5..9 and all of b (revealed by the section)
+	ExploredBounds eb;
+	double bx, by, bw, bh;
+	CHECK(eb.get(w, bx, by, bw, bh) && bx == 0 && by == 0 && bw == 240 && bh == 80);
+	{
+		World w2 = loadTestWorld();
+		ExploredBounds eb2;
+		CHECK(!eb2.get(w2, bx, by, bw, bh));
+		revealArea(w2, WorldRect{ 0, 40, 80, 40 });
+		CHECK(eb2.get(w2, bx, by, bw, bh) && bx == 0 && by == 40 && bw == 80 && bh == 40);
+		revealArea(w2, WorldRect{ 16, 80, 8, 8 });   // one tile of c
+		CHECK(eb2.get(w2, bx, by, bw, bh) && bx == 0 && by == 40 && bw == 80 && bh == 48);
+	}
 
 	// Reset forgets doors and object markers too
 	w.setObjectSolid(a, 5, false);
@@ -265,6 +289,7 @@ static void testMarkers() {
 	m.visibility["chest"] = MarkerVisibility::Always;
 	m.collect(w, view, 16, {}, out);
 	CHECK(out.size() == 1 && out[0].marker == "chest" && out[0].x == 68 && out[0].y == 20 && !out[0].keepAtEdge);
+	CHECK(out[0].name == "Chest" && out[0].room == 0 && out[0].objectId == 9);   // the name as the rule gives it; the Tiled object
 	CHECK(m.shownMarker(w, 0, *w.rooms[0].findObject(9)) == "Chest");
 	// The game gives the chest another marker; blank hides it
 	w.setObjectMarker(0, 9, "Chest OPEN");
@@ -317,7 +342,7 @@ static void testMarkers() {
 	CHECK(out.size() == 1 && out[0].marker == "enemy");   // the player is far outside the minimap (and not discovered)
 	m.visibility["player"] = MarkerVisibility::AlwaysAtEdge;
 	m.collect(w, view, 16, placed, out);
-	CHECK(out.size() == 2 && out[1].marker == "player" && out[1].keepAtEdge);
+	CHECK(out.size() == 2 && out[1].marker == "player" && out[1].keepAtEdge && out[1].room == -1);
 	CHECK(m.visibilityOf("enemy") == MarkerVisibility::SpotDiscovered);
 }
 

@@ -57,5 +57,20 @@ bool isRevealedAt(World& world, double wx, double wy);
 
 // Walkable tiles (not solid) of all maps, and how many of those were visited.
 void countExplored(World& world, long long& visited, long long& total);
+// The same for one map (reads it if needed), and for the maps of a section (any letter case).
+void countExplored(World& world, int room, long long& visited, long long& total);
+void countSectionExplored(World& world, const std::string& section, long long& visited, long long& total);
+
+// The world rectangle around every discovered tile (Known or Visited). Cached per map by its state version, so cheap to call
+// every frame. False if nothing is discovered.
+class ExploredBounds {
+public:
+	bool get(const World& world, double& x, double& y, double& w, double& h);
+	void clear() { cache_.clear(); }
+
+private:
+	struct Box { unsigned version = ~0u; bool any = false; int tx0 = 0, ty0 = 0, tx1 = 0, ty1 = 0; };
+	std::vector<Box> cache_;
+};
 
 }  // namespace minimap

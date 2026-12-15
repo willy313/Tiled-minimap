@@ -87,6 +87,7 @@ public:
 	std::vector<Room> rooms;
 	std::vector<RoomState> states;        // one per map, same order
 	unsigned mapsRead = 0;                // counts map reads, so caches of map contents know when to rebuild
+	unsigned picturesMade = 0;            // counts Room::picture changes (see ensurePicture), for the same reason
 
 	// Reads a .world file (only the map list; maps are read later, when needed). Replaces the current world and its state.
 	bool load(const std::string& worldPath, const FileReader& reader, std::string& error);

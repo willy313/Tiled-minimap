@@ -56,6 +56,10 @@ struct DrawRect {
 	// (mapX, mapY) in minimap pixels; see tileColorAt.
 	int room = -1;
 	double mapX = 0, mapY = 0;
+
+	bool operator==(const DrawRect& o) const {
+		return x == o.x && y == o.y && w == o.w && h == o.h && color == o.color && opacity == o.opacity && room == o.room && mapX == o.mapX && mapY == o.mapY;
+	}
 };
 
 // The colour (0xAARRGGBB) of a minimap pixel inside a DrawRect filled with a map's tile colours

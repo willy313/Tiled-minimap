@@ -122,6 +122,8 @@ struct rCom { int image = 0; int get_image() const { return image; } };
 struct RunSprite { std::uint32_t get_layer() const { return 0; } };
 struct HeaderObject {
 	int x = 0, y = 0, width = 0, height = 0, imgW = 0, imgH = 0, hotX = 0, hotY = 0;
+	short oi = 0;                      // object type (the mock uses the same number as its OI list index)
+	short get_Oi() const { return oi; }
 	int get_X() const { return x; }
 	int get_Y() const { return y; }
 	void SetSize(int w, int h) { width = w; height = h; }
@@ -144,6 +146,38 @@ typedef RunObject* RunObjectMultiPlatPtr;
 inline RunHeader& mockRunHeader() { static RunHeader r; return r; }
 inline RunHeader* HeaderObject::get_AdRunHeader() { return &mockRunHeader(); }
 
+// Object parameters of conditions: an OI list index. Single types use their OI as index here; a qualifier (index with bit
+// 0x8000) lists its types. Real Fusion keeps a selection per type for the current event; here it stays until a test clears
+// it (MockSelection::Selected().clear() = a new event).
+struct MockSelection {
+	static std::map<short, std::vector<RunObject*>>& Instances() { static std::map<short, std::vector<RunObject*>> m; return m; }   // by OI
+	static std::map<short, std::vector<short>>& Qualifiers() { static std::map<short, std::vector<short>> m; return m; }
+	static std::map<short, std::vector<RunObject*>>& Selected() { static std::map<short, std::vector<RunObject*>> m; return m; }    // by OI; none = all
+	static std::vector<short> Types(short oiList) { return (oiList & 0x8000) ? Qualifiers()[oiList] : std::vector<short>{ oiList }; }
+};
+namespace DarkEdif {
+	enum class Selection { All, Implicit, Explicit };
+	// Mock: the instances of the type(s), as selected so far in the event (Implicit: all of a type that no condition selected)
+	class ObjectIterator {
+		std::vector<RunObject*> list;
+	public:
+		ObjectIterator(RunHeader*, short oiList, Selection select, bool = false) {
+			for (short oi : MockSelection::Types(oiList)) {
+				const auto sel = MockSelection::Selected().find(oi);
+				const auto& from = select != Selection::All && sel != MockSelection::Selected().end() ? sel->second : MockSelection::Instances()[oi];
+				list.insert(list.end(), from.begin(), from.end());
+			}
+		}
+		std::vector<RunObject*>::iterator begin() { return list.begin(); }
+		std::vector<RunObject*>::iterator end() { return list.end(); }
+	};
+	class ObjectSelection {
+	public:
+		void SelectNone(short oiList) const { for (short oi : MockSelection::Types(oiList)) { MockSelection::Selected()[oi].clear(); } }
+		void SelectObjects(short oi, RunObject** objects, std::size_t count) const { MockSelection::Selected()[oi].assign(objects, objects + count); }
+	};
+}
+
 // As extension/Common.hpp: the Markers window's list sits between the size and the properties
 struct EDITDATA { DarkEdif::Size objSize; MarkerSlots markers; DarkEdif::Properties Props; };
 struct CreateObjectInfo {};
@@ -154,6 +188,7 @@ namespace Edif {
 		std::vector<int> events;
 		std::vector<std::string> strings;
 		std::function<void(int)> onEvent;
+		DarkEdif::ObjectSelection ObjectSelection;
 		explicit Runtime(Extension* e) : ext(e) {}
 		void GenerateEvent(int id) { events.push_back(id); if (onEvent) { onEvent(id); } }
 		// Per application in Fusion; one map for the whole test run here (tests clear it to start a new "application")

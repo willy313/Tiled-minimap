@@ -62,6 +62,7 @@ public:
 			bool ok() const { return w > 0 && h > 0 && px.size() == (std::size_t)w * h; }
 		};
 		std::map<std::string, Picture> pictures;   // by lower-case marker name
+		unsigned pictureVersion = 0;               // changes whenever a picture changes (the minimap is then drawn again)
 		Picture defaultPicture;                    // the map pin, for markers without a picture of their own
 		std::set<std::string> knownMarkers;        // set up from an object's Markers list already (lower case)
 		std::set<int> reportedMapErrors, reportedPictureErrors;
@@ -73,6 +74,10 @@ public:
 	minimap::Explorer explorer;     // reveal mode
 	minimap::Style style;           // shape and colours
 	minimap::View view;             // pan and zoom
+	// View limits: zoom range (0 = no limit) and the area the view stays inside (0 nothing, 1 the world, 2 the explored area)
+	float minZoom = 0, maxZoom = 0;
+	int keepInside = 1;
+	minimap::ExploredBounds exploredBounds;
 	minimap::Renderer renderer;     // cached map shapes -> rectangles
 	minimap::PropertyNames startNames;   // Tiled names from the properties, used when this object loads a new world
 	int blockTiles = 1;             // block size property: 0 = the Fusion window size
@@ -92,6 +97,13 @@ public:
 	struct ObjectMarker { int fixed; std::string marker; double x, y; };
 	std::vector<ObjectMarker> objectMarkers;
 
+	// "On map entered" and "On map discovered": the map the player is in (-2 = none yet), the maps known to be discovered
+	// (fired once each, from Handle()), and the map of the event being fired (TriggeringMap$)
+	int enteredMap = -2;
+	std::vector<char> knownDiscovered;
+	std::string triggeringMap;
+	void SyncDiscovered();                       // takes what is discovered now as known, without firing
+
 	// Errors: Error$ gives the last one; "On error" fires once for each, from Handle()
 	std::string lastError;
 	std::vector<std::string> pendingErrors;
@@ -106,13 +118,32 @@ public:
 	std::vector<std::uint32_t> canvas;                // the minimap's pixels, 0xAARRGGBB, drawn into the frame in one blit
 	std::unique_ptr<DarkEdif::Surface> canvasSurf;    // its software surface (Windows)
 	std::vector<minimap::DrawRect> rects;
-	std::vector<minimap::MarkerToDraw> markersToDraw;
-	long long handleCalls = 0, displayCalls = 0, blits = 0, failedBlits = 0;
+	std::vector<minimap::MarkerToDraw> markersToDraw;   // as drawn by the last Display(), bottom first
+	long long handleCalls = 0, displayCalls = 0, blits = 0, failedBlits = 0, redraws = 0;
+	long long lastDisplayHandle = -1;               // handleCalls at the last Display(): markers are only "drawn" if it was recent
+	// What the canvas shows: Display() only draws it again (and sends it to the GPU) when one of these changed
+	struct Drawn {
+		bool valid = false, worldLoaded = false;
+		int w = 0, h = 0, backgroundOpacity = 0;
+		std::uint32_t background = 0;
+		double zoom = 0;
+		unsigned picturesMade = 0, markerPictures = 0;
+		std::vector<minimap::DrawRect> rects;
+		std::vector<minimap::MarkerToDraw> markers;
+	} drawn;
+	std::vector<int> tileCols, tileRows;            // FillTiles: the tile of each pixel column and row
 
 	void FillRect(int x, int y, int w, int h, std::uint32_t rgb, int opacity);   // into the canvas, minimap coordinates
 	void FillTiles(const minimap::DrawRect& r);
 	void DrawMarker(const minimap::MarkerToDraw& marker);
-	void Present(DarkEdif::Surface& frame, int left, int top);
+	const Session::Picture& PictureOf(const minimap::MarkerToDraw& marker);
+	// Where a marker's picture is drawn, in minimap pixels, cut to the minimap. False if none of it is inside.
+	bool MarkerBox(const minimap::MarkerToDraw& marker, int& x0, int& y0, int& x1, int& y1);
+	bool MarkersShown();                         // markersToDraw is what the minimap shows now (drawn in the last frame)
+	const minimap::MarkerToDraw* MarkerAt(int frameX, int frameY, bool tiledObjectsOnly);   // the top one drawn there
+	void Present(DarkEdif::Surface& frame, int left, int top, bool changed);
+	bool CopyCanvas();                           // Windows: the canvas into canvasSurf
+	void ClampView();                            // applies the view limits
 	void GetWindowPosition(int& wx, int& wy);    // top-left of the window in the frame
 	void GetWindowSize(int& w, int& h);
 	std::string FrameName();
@@ -175,6 +206,7 @@ public:
 	void SetRoomBackground(int mode, const TCHAR* layers);
 	void SetOpacity(int fill, int outline);
 	void SetMinimapDetail(int detail);
+	void SetViewLimits(float minimum, float maximum, int keepInside);
 
 	// ======================================
 	// Conditions
@@ -183,6 +215,9 @@ public:
 	bool IsMapVisited(const TCHAR* map);
 	bool IsSectionRevealed(const TCHAR* section);
 	bool IsDiscoveredAt(int x, int y);
+	bool OnMapEntered();
+	bool OnMapDiscovered();
+	bool ObjectOverlapsMarker(int oiList, const TCHAR* marker);   // conditions get the object as an OI list index
 
 	// ======================================
 	// Expressions
@@ -195,11 +230,20 @@ public:
 	const TCHAR* TiledObjectMarker(int id, const TCHAR* map);
 	int MinimapXOf(int x);
 	int MinimapYOf(int y);
-	int GameXAt(int x);
-	int GameYAt(int y);
+	int MapXAt(int x);
+	int MapYAt(int y);
 	const TCHAR* MapAt(int x, int y);
 	const TCHAR* Error();
 	const TCHAR* DebugInfo();
+	const TCHAR* MarkerOnMinimapAt(int x, int y);
+	int TiledObjectOnMinimapAt(int x, int y);
+	int TiledObjectX(int id, const TCHAR* map);
+	int TiledObjectY(int id, const TCHAR* map);
+	const TCHAR* CurrentWorld();
+	float MapExploredPercent(const TCHAR* map);
+	float SectionExploredPercent(const TCHAR* section);
+	const TCHAR* SectionAt(int x, int y);
+	const TCHAR* TriggeringMap();
 
 	// ======================================
 	// Runtime

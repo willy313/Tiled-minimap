@@ -160,7 +160,14 @@ function fresh() {
     menus: freshMenus(), hidden: freshHidden(), notes: clone(P.notes || {}), general: P.general || "", textMode: false, uid: 0 };
   for (const k in P.labels || {}) for (const x of s.cur[k]) if (P.labels[k][x.fn]) x.label = P.labels[k][x.fn];
   for (const k in P.params || {}) for (const x of s.cur[k]) (P.params[k][x.fn] || []).forEach((t, i) => { x.params[i][1] = t; });
-  for (const k in P.menus || {}) s.menus[k] = fromSpec(P.menus[k]);
+  for (const k in P.titles || {}) for (const x of s.cur[k]) if (P.titles[k][x.fn]) x.title = P.titles[k][x.fn];
+  for (const p of s.cur.props) { const c = (P.props || {})[p.title]; if (c) { if (c.info !== undefined) p.info = c.info; if (c.title) p.title = c.title; } }
+  for (const k in P.menus || {}) {
+    s.menus[k] = fromSpec(P.menus[k]);
+    const inMenu = new Set(), walk = l => l.forEach(n => { if (n.t === "item") inMenu.add(n.fn); if (n.t === "sub") walk(n.items); });
+    walk(s.menus[k]);
+    s.hidden[k] = s.cur[k].map(x => x.fn).filter(f => !inMenu.has(f) && !RETIRED[k].has(f));   // left out of the suggested menu
+  }
   return s;
 }
 let st = fresh();

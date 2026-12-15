@@ -64,7 +64,7 @@ data = {
 # Suggestions not yet in the extension (proposals.json): the editor opens with them as pending changes
 proposals_path = os.path.join(here, "proposals.json")
 proposals = json.load(open(proposals_path, encoding="utf-8")) if os.path.exists(proposals_path) else {}
-for part in ("labels", "params"):
+for part in ("labels", "params", "titles"):
     for kind, entries in proposals.get(part, {}).items():
         found = {e["fn"]: e for e in data[kind]}
         for fn, value in entries.items():
@@ -72,7 +72,11 @@ for part in ("labels", "params"):
                 raise SystemExit(f"proposals.json: no {kind} entry called {fn}")
             if part == "params" and len(value) != len(found[fn]["params"]):
                 raise SystemExit(f"proposals.json: {fn} has {len(found[fn]['params'])} parameters")
-data["proposed"] = {k: proposals.get(k, {}) for k in ("labels", "params", "notes", "menus")}
+titles = {p["title"] for p in data["props"]}
+for t in proposals.get("props", {}):
+    if t not in titles:
+        raise SystemExit(f"proposals.json: no property called {t}")
+data["proposed"] = {k: proposals.get(k, {}) for k in ("labels", "params", "titles", "props", "notes", "menus")}
 data["proposed"]["general"] = proposals.get("general", "")
 
 template = open(os.path.join(here, "template.html"), encoding="utf-8").read()

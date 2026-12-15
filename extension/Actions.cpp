@@ -306,8 +306,8 @@ void Extension::FitWholeWorldInView()
 
 void Extension::SetMinimapSize(int w, int h)
 {
-	viewW = std::max(1, w);
-	viewH = std::max(1, h);
+	viewW = std::clamp(w, 1, kMaxMinimapSize);
+	viewH = std::clamp(h, 1, kMaxMinimapSize);
 	view.width = viewW;
 	view.height = viewH;
 	if (rdPtr)
@@ -335,15 +335,23 @@ void Extension::SaveExploration(const TCHAR* path)
 	const std::tstring p = path ? path : _T("");
 	if (p.empty())
 		return SetError("Save exploration: give a file path.");
+	// Written next to the file, then put in its place: if the game stops while saving, the last save is still whole
 	std::error_code ec;
-	const std::filesystem::path file(p);
+	const std::filesystem::path file(p), part(p + _T(".part"));
 	if (file.has_parent_path())
 		std::filesystem::create_directories(file.parent_path(), ec);
-	std::ofstream f(file, std::ios::binary | std::ios::trunc);
-	if (f)
-		f << minimap::saveState(world(), session->markers);
-	if (!f)
+	bool ok;
+	{
+		std::ofstream f(part, std::ios::binary | std::ios::trunc);
+		ok = f && (f << minimap::saveState(world(), session->markers)) && f.flush();
+	}
+	if (ok)
+		std::filesystem::rename(part, file, ec), ok = !ec;
+	if (!ok)
+	{
+		std::filesystem::remove(part, ec);
 		SetError("Save exploration: could not write the file " + U8(path) + ".");
+	}
 }
 
 void Extension::LoadExploration(const TCHAR* path)
@@ -351,13 +359,15 @@ void Extension::LoadExploration(const TCHAR* path)
 	std::string text;
 	if (!ReadFile(U8(path), text))
 		return SetError("Load exploration: could not read the file " + U8(path) + ".");
-	LoadExplorationFromText(DarkEdif::UTF8ToTString(text).c_str());
+	LoadExplorationText(text);
 }
 
-void Extension::LoadExplorationFromText(const TCHAR* text)
+void Extension::LoadExplorationFromText(const TCHAR* text) { LoadExplorationText(U8(text)); }
+
+void Extension::LoadExplorationText(const std::string& text)
 {
 	std::string warning;
-	if (!minimap::loadState(world(), session->markers, U8(text), warning))
+	if (!minimap::loadState(world(), session->markers, text, warning))
 		return SetError("Load exploration: this is not a saved exploration (from Save exploration or ExploredAreaAsText$).");
 	if (!warning.empty())
 		SetError("Load exploration: " + warning);

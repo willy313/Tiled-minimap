@@ -30,7 +30,7 @@ static World loadTestWorld() {
 	return w;
 }
 
-static int solidCount(const Map& r) { int n = 0; for (uint8_t s : r.solid) { n += s; } return n; }
+static int solidCount(const Map& r) { int n = 0; for (uint8_t s : r.solid) { n += s != 0; } return n; }
 
 // The rectangle that ends up on top at a minimap pixel (null = nothing drawn)
 static const DrawRect* top(const std::vector<DrawRect>& rects, int x, int y) {
@@ -366,7 +366,7 @@ static void testSaveLoad() {
 	m.visibility["player"] = MarkerVisibility::AlwaysAtEdge;
 	m.invisible.insert("enemy, big");
 	const std::string saved = saveState(w, m);
-	CHECK(saved.rfind("TMM2;R,a,20x10,1,", 0) == 0);
+	CHECK(saved.rfind("TMM3;R,a,20x10,1,", 0) == 0);
 	CHECK(saved.find(";S,a,5,0") != std::string::npos);
 	CHECK(saved.find(";O,a,9,open%2C really%3B") != std::string::npos);
 	CHECK(saved.find(";O,a,6,;") != std::string::npos);
@@ -379,7 +379,9 @@ static void testSaveLoad() {
 	m2.setRule(MarkerRule::Class, "chest", "chest");   // kept: rules in the text are added
 	std::string warning;
 	CHECK(loadState(w2, m2, saved, warning) && warning.empty());
-	for (int i = 0; i < 5; ++i) { w.ensureLoaded(i); w2.ensureLoaded(i); CHECK(w.states[i].tiles == w2.states[i].tiles); }
+	CHECK(!w2.maps[0].loaded && w2.states[0].discovered && w2.states[0].savedTiles.size() == 200);   // no map read to load
+	CHECK(saveState(w2, m2).find(saved.substr(0, saved.find(";S,"))) == 0);   // tiles of maps not read yet are saved again as they are
+	for (int i = 0; i < 5; ++i) { w.ensureLoaded(i); w2.ensureLoaded(i); CHECK(w.states[i].tiles == w2.states[i].tiles && w2.states[i].savedTiles.empty()); }
 	CHECK(w2.states[0].entered && !w2.maps[0].isSolid(10, 5) && *w2.states[0].objectMarker(9) == "open, really;");
 	CHECK(w2.states[0].objectMarker(6) && w2.states[0].objectMarker(6)->empty() && !w2.states[0].objectMarker(5));
 	CHECK(w2.states[3].revealed && w2.states[3].discovered && !w2.states[1].discovered);
@@ -393,6 +395,36 @@ static void testSaveLoad() {
 	CHECK(loadState(w2, m2, "TMM2;R,gone,1x1,1,AA;R,a,5x5,1,AA", warning));
 	CHECK(warning.find("'gone'") != std::string::npos && warning.find("changed size") != std::string::npos);
 	CHECK(w2.states[0].entered && w2.states[0].at(w2.maps[0], 5, 5) == Hidden && w2.maps[0].isSolid(10, 5));
+
+	// Older saves (TMM2, run-length tiles), broken tiles, sizes no map can have
+	World w3 = loadTestWorld();
+	CHECK(loadState(w3, m2, "TMM2;R,a,20x10,1,/v7+Hg", warning) && warning.empty() && w3.states[0].discovered);
+	w3.ensureLoaded(0);
+	CHECK(w3.states[0].at(w3.maps[0], 19, 9) == Visited && w3.warnings.empty());
+	CHECK(loadState(w3, m2, "TMM3;R,a,20x10,1,!!", warning) && warning.find("could not be read") != std::string::npos);
+	CHECK(loadState(w3, m2, "TMM3;R,a,100000x100000,1,AA", warning) && warning.find("changed size") != std::string::npos);
+	{
+		World fresh = loadTestWorld();   // map not read yet: the size is checked before anything is made that big
+		CHECK(loadState(fresh, m2, "TMM3;R,a,100000x100000,1,AA", warning) && warning.find("could not be read") != std::string::npos);
+	}
+	CHECK(loadState(w3, m2, "TMM2;R,a,20x10,1,/v7+/v7+/v7+", warning) && warning.find("could not be read") != std::string::npos);   // too many tiles
+	CHECK(!w3.states[0].discovered && w3.states[0].entered);
+	// A map that changed size, found out when it is read
+	World w4 = loadTestWorld();
+	CHECK(loadState(w4, m2, "TMM2;R,a,5x5,1,Yg", warning) && warning.empty() && w4.states[0].discovered);
+	w4.ensureLoaded(0);
+	CHECK(w4.warnings.size() == 1 && w4.warnings[0].find("changed size") != std::string::npos && !w4.states[0].discovered);
+	// Big map: a fully discovered 1000 x 1000 tile map saves small
+	{
+		std::vector<uint8_t> big(1000 * 1000, Visited);
+		w4.states[0].tiles.clear();
+		w4.states[0].savedTiles = big;
+		w4.states[0].savedCols = w4.states[0].savedRows = 1000;
+		const std::string text = saveState(w4, m2);
+		CHECK(text.size() < 2000);
+		World w5 = loadTestWorld();
+		CHECK(loadState(w5, m2, text, warning) && warning.empty() && w5.states[0].savedTiles == big);
+	}
 }
 
 static void testRenderer() {

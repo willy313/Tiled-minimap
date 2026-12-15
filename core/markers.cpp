@@ -1,5 +1,7 @@
 #include "markers.h"
 
+#include <cmath>
+
 #include "reveal.h"
 
 namespace minimap {
@@ -67,7 +69,10 @@ void Markers::collect(World& world, const View& view, double margin, const std::
 			if (map < 0 || !world.states[map].discovered) { return; }
 			break;
 		case MarkerVisibility::SpotDiscovered:
-			if (!isRevealedAt(world, wx, wy)) { return; }
+			if (map >= 0 && world.maps[map].loaded && world.maps[map].contains(wx, wy)) {   // a Tiled object: its map is known
+				const Map& r = world.maps[map];
+				if (world.states[map].at(r, (int)std::floor((wx - r.x) / r.tileW), (int)std::floor((wy - r.y) / r.tileH)) < Known) { return; }
+			} else if (!isRevealedAt(world, wx, wy)) { return; }
 			break;
 		default: break;
 		}

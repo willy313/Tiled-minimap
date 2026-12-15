@@ -9,6 +9,9 @@
 
 namespace minimap {
 
+// The most tiles a map may have (8192 x 8192). Bigger sizes are refused when reading, so a broken file cannot use up memory.
+constexpr long long kMaxMapTiles = 64ll * 1024 * 1024;
+
 // Custom properties, kept as text: bools are "true"/"false", colours "#AARRGGBB" (or "#RRGGBB").
 using PropertyMap = std::map<std::string, std::string>;
 
@@ -91,5 +94,7 @@ bool parseTileset(const std::string& text, const std::string& path, Tileset& out
 std::string folderOf(const std::string& path);                          // "a/b/c.tmx" -> "a/b/"
 std::string joinPath(const std::string& folder, const std::string& relative);
 std::string lowerCase(std::string s);
+// "Walls, Doors" -> {"walls", "doors"}: a comma-separated list of names, trimmed and in lower case, blanks left out
+std::vector<std::string> splitNames(const std::string& list);
 
 }  // namespace minimap

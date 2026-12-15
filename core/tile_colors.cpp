@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <sstream>
 
 // stb_image (public domain / MIT), only its decoders for the formats Tiled tilesets use
 #define STB_IMAGE_IMPLEMENTATION
@@ -186,17 +185,6 @@ const TileColors::Colors& TileColors::tilesetColors(const Tileset& inMap, const 
 	return out;
 }
 
-static std::vector<std::string> splitLayerNames(const std::string& list) {
-	std::vector<std::string> out;
-	std::stringstream ss(list);
-	std::string item;
-	while (std::getline(ss, item, ',')) {
-		const size_t a = item.find_first_not_of(" \t"), b = item.find_last_not_of(" \t");
-		if (a != std::string::npos) { out.push_back(lowerCase(item.substr(a, b - a + 1))); }
-	}
-	return out;
-}
-
 static uint32_t withOpacity(uint32_t c, uint32_t alpha255) {
 	return alpha255 >= 255 ? c : (c & 0xFFFFFF) | ((((c >> 24) * alpha255 + 127) / 255) << 24);
 }
@@ -228,7 +216,7 @@ static void drawImageLayer(const ImageLayer& layer, const Image& img, const MapF
 bool TileColors::mapPicture(const MapFile& map, const std::string& mapPath, const std::string& layerNames, const FileReader& reader,
                             std::vector<uint32_t>& out, std::string& error) {
 	out.assign((size_t)map.width * map.height, 0);
-	const std::vector<std::string> names = splitLayerNames(layerNames);
+	const std::vector<std::string> names = splitNames(layerNames);
 	const auto wanted = [&](const std::string& name, bool visible, double opacity) {
 		return opacity > 0 && (names.empty() ? visible : std::find(names.begin(), names.end(), lowerCase(name)) != names.end());
 	};

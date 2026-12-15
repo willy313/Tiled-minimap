@@ -22,6 +22,17 @@ std::string lowerCase(std::string s) {
 	return s;
 }
 
+std::vector<std::string> splitNames(const std::string& list) {
+	std::vector<std::string> out;
+	std::stringstream ss(list);
+	std::string item;
+	while (std::getline(ss, item, ',')) {
+		const size_t a = item.find_first_not_of(" \t"), b = item.find_last_not_of(" \t");
+		if (a != std::string::npos) { out.push_back(lowerCase(item.substr(a, b - a + 1))); }
+	}
+	return out;
+}
+
 const std::string* findProperty(const PropertyMap& props, const std::string& name) {
 	if (name.empty()) { return nullptr; }
 	const auto exact = props.find(name);
@@ -100,9 +111,8 @@ static bool inflate(const std::string& compression, const std::string& in, size_
 }
 
 // Tile layers are allocated as width * height: sizes Tiled cannot make (negative, or billions of tiles) are refused before that
-static constexpr long long kMaxTiles = 64ll * 1024 * 1024;
 static bool checkLayerSize(const TileLayer& layer, std::string& error) {
-	if (layer.width > 0 && layer.height > 0 && (long long)layer.width * layer.height <= kMaxTiles) { return true; }
+	if (layer.width > 0 && layer.height > 0 && (long long)layer.width * layer.height <= kMaxMapTiles) { return true; }
 	error = "Layer '" + layer.name + "' has a size the minimap cannot use (" + std::to_string(layer.width) + " x " + std::to_string(layer.height) + " tiles).";
 	return false;
 }
@@ -462,7 +472,7 @@ bool parseMap(const std::string& text, const std::string& path, MapFile& out, st
 		error = std::string("Could not read it: ") + e.what();
 		ok = false;
 	}
-	if (ok && (out.width <= 0 || out.height <= 0 || out.tileWidth <= 0 || out.tileHeight <= 0 || (long long)out.width * out.height > kMaxTiles)) {
+	if (ok && (out.width <= 0 || out.height <= 0 || out.tileWidth <= 0 || out.tileHeight <= 0 || (long long)out.width * out.height > kMaxMapTiles)) {
 		error = "The map has no size or tile size, or is too big (" + std::to_string(out.width) + " x " + std::to_string(out.height) + " tiles).";
 		ok = false;
 	}

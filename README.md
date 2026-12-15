@@ -73,8 +73,7 @@ Each marker is set up by the first object created with it; minimap objects in la
 known, so changes made by actions stay. The actions (*Add marker on Tiled objects by class or name*, *Make marker invisible*)
 change markers while the game runs, including ones that are not in the list. *Make marker invisible* hides a marker whatever its
 visibility; *Make marker reappear* draws it again with the visibility from the Markers window. Both are saved with the
-exploration. (*Set marker image* and *Set marker visibility* are no longer in the menu, since the Markers window sets pictures
-and visibility; events that already use them still work.)
+exploration.
 
 Objects saved before the Markers window existed (when the markers were a list in the Properties panel) open with an empty list:
 add their markers again in the window.
@@ -108,8 +107,7 @@ groups are found. Tilesets and their images are only read for *Show Tiled layers
   reveals the walls it touches. *By action only* leaves it to *Reveal map / section / whole world*, which work in every mode.
 - **Minimap detail**: *Tiles with walls* draws every tile and leaves walls out (outlined), so rooms show their shape; *Tiles without
   walls* draws the discovered area as plain shapes; *Screens* draws one block per Fusion-window-sized part of a map, the classic
-  room grid (no walls). *Set minimap detail* changes it while the game runs (`"tiles with walls"`, `"tiles without walls"` or `"screens"`). (*Set show walls* and *Set block size* did this before;
-  they are no longer in the menu, but events that use them still work.)
+  room grid (no walls). *Set minimap detail* changes it while the game runs (`"tiles with walls"`, `"tiles without walls"` or `"screens"`).
 - **Properties panel**: *General* holds the world file, reveal mode, unexplored opacity and minimap detail. *Style* has three folders:
   *Room background* (Tiled layers, fill colour and opacity), *Outline* (width, colour, opacity) and *Minimap background* (the
   colour and opacity of the whole minimap rectangle, behind the maps; *Set minimap background* changes it while the game runs).
@@ -142,7 +140,7 @@ groups are found. Tilesets and their images are only read for *Show Tiled layers
   edge (of the minimap), or Hidden.
 - **Minimap positions** (`MinimapXPosFromMap(`, `MapXPosFromMinimap(`, `MapNameFromMinimapPos$(`, `SectionNameFromMinimapPos$(`) are Fusion frame coordinates on the layer of the
   minimap object. Put your own Fusion object on the same layer at `MinimapXPosFromMap(x)`, `MinimapYPosFromMap(y)` to show it on the minimap;
-  use `MapXPosFromMinimap(XMouse)` to find the map position that was clicked. (`MapXPosFromMinimap(` and `MapYPosFromMinimap(` were called `GameXAt(` and `GameYAt(`.)
+  use `MapXPosFromMinimap(XMouse)` to find the map position that was clicked.
 
 ## View
 
@@ -157,7 +155,7 @@ The **View** group of the Properties panel limits it, and *Set view limits* chan
   anywhere. An area smaller than the minimap is centred in it.
 
 The minimap is only drawn again when something on it changed (the view, what was discovered, colours, markers, pictures);
-otherwise the same picture is put on the frame. `DebugInfo$(` counts how often it was drawn again.
+otherwise the same picture is put on the frame. Until a world is loaded, only the minimap background is drawn.
 
 ## Clicking the minimap and fast travel
 
@@ -203,11 +201,17 @@ discovered tiles, which maps were entered or revealed, the solid objects switche
 which Tiled objects are shown as which marker, the marker visibilities and the markers made invisible. Maps are stored by name and objects by Tiled object ID, so a save
 still loads after you add maps. Markers of Fusion objects and the player are not saved: the frame's events set them.
 
+The discovered tiles are packed (2 bits a tile) and compressed, so saves stay small: a whole 1000 x 1000 tile map takes about
+1 KB. Loading a save reads no map files; each map gets its tiles when it is first needed. *Save exploration* writes the file
+next to the old one first and then replaces it, so a game that stops while saving keeps its last save. Saves from earlier
+versions of the extension still load; new saves cannot be read by earlier versions.
+
+The extension writes nothing else while the game runs: no temporary files, logs or settings.
+
 ## Errors
 
 Actions with a bad argument, and maps that cannot be read, fire **On error**; `LastError$(` (*Get last error*) gives the message.
-Choices in action parameters are words (`"sight"`, `"class"`), matched ignoring letter case. `DebugInfo$(` shows the
-build, what was loaded, the view, and draw counters, which helps when something does not appear.
+Both are in the *Debug minimap* submenus. Choices in action parameters are words (`"sight"`, `"class"`), matched ignoring letter case.
 
 ## Building and testing
 
@@ -227,7 +231,15 @@ tests/run_ext.sh
 `run.sh` tests the core against a generated world (`tests/gen_data.py`). `run_ext.sh` compiles the real `extension/*.cpp` against a
 small DarkEdif mock (`tests/mock/`), checks every C++ signature against `DarkExt.json`, and draws into a mock frame.
 `extension/DarkExt.json`, `extension/LinkIds.hpp` and the `Link...` lines in `extension/Extension.cpp` are generated: edit the tables in
-`extension/gen_ext_json.py` and run it. Once released, only append actions, conditions and expressions, and don't add editor properties.
+`extension/gen_ext_json.py` and run it. Ids follow the menu order. When a version is released, `python3 extension/gen_ext_json.py --freeze`
+writes `extension/released_ids.json`; from then on released ids never change (the generator stops if one is removed or renamed),
+and new entries get the next numbers. Don't add editor properties after a release.
+
+CI runs both test suites a second time built with GCC's address, undefined-behaviour and leak checkers. To do the same locally:
+
+```bash
+CXX="g++ -fsanitize=address,undefined -Wno-changes-meaning" CC="gcc -fsanitize=address,undefined" tests/run_ext.sh
+```
 
 ## Layout
 

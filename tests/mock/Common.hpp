@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <functional>
+#include <deque>
 #include <map>
 #include <memory>
 #include <stdexcept>
@@ -186,7 +187,7 @@ namespace Edif {
 	struct Runtime {
 		Extension* ext;
 		std::vector<int> events;
-		std::vector<std::string> strings;
+		std::deque<std::string> strings;   // a deque: earlier strings stay where they are, as in Fusion
 		std::function<void(int)> onEvent;
 		DarkEdif::ObjectSelection ObjectSelection;
 		explicit Runtime(Extension* e) : ext(e) {}

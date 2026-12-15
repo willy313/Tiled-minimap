@@ -121,6 +121,9 @@ static void addMarker(MarkerSlots& list, const std::string& name, int imageId, i
 
 // A new application: no world shared from an earlier frame, no objects
 static void newApp(const std::string& frameName) {
+	for (const auto& g : Edif::Runtime::Globals())   // Fusion frees the application's memory when it ends; here the test does
+		if (g.first == "TiledMinimap")
+			delete (Extension::Session*)g.second;
 	Edif::Runtime::Globals().clear();
 	Edif::Runtime::Objects().clear();
 	mockRunHeader() = RunHeader();
@@ -161,16 +164,30 @@ static void testNoWorld() {
 	Extension ext(&obj, &ed, nullptr);
 	CHECK(obj.ho.width == 200 && obj.ho.height == 100);   // manual display objects need a size
 	CHECK(ext.style.showWalls && ext.style.knownOpacity == 50 && ext.style.everywhere.fill == 0x4070B0 && ext.blockTiles == 1);   // property defaults
-	// No world: red status square at the object's corner
+	// No world: only the background, at the object's corner
 	clearFrame();
 	ext.Display();
-	CHECK(at(10, 20) == fusion(0xFF0000) && at(25, 35) == fusion(0xFF0000) && at(26, 20) == 0);
+	CHECK(at(10, 20) == 0);
+	ext.SetMinimapBackground(bgr(0xFF0000), 100);
+	clearFrame();
+	ext.Display();
+	CHECK(at(10, 20) == fusion(0xFF0000) && at(209, 119) == fusion(0xFF0000) && at(210, 20) == 0 && at(9, 20) == 0);
 	// Scrolled window: Fusion moves the object along with it (also on a HUD layer), so it stays at the same place on screen
 	mockRunHeader().winX = 100; mockRunHeader().winY = 50;
 	obj.ho.x = 110; obj.ho.y = 70;
 	clearFrame();
 	ext.Display();
 	CHECK(at(10, 20) == fusion(0xFF0000) && at(9, 20) == 0);
+	ext.SetMinimapBackground(0, 0);
+	// Size and zoom limits
+	ext.SetMinimapSize(100000, -5);
+	CHECK(ext.viewW == Extension::kMaxMinimapSize && ext.viewH == 1);
+	ext.SetMinimapSize(200, 100);
+	ext.SetZoom(1e30f);
+	CHECK(ext.CurrentZoom() == (float)Extension::kMaxZoom);
+	ext.ZoomBy(1e-30f);
+	CHECK(ext.CurrentZoom() == (float)Extension::kMinZoom);
+	ext.SetZoom(1);
 	// Actions that need a map
 	ext.RevealMap(_T("a"));
 	ext.Handle();
@@ -376,7 +393,7 @@ static void testFrameMap() {
 
 	// Save and load, as text and as a file
 	const std::string saved = ext.ExploredAreaAsText();
-	CHECK(saved.rfind("TMM2;R,a,", 0) == 0 && saved.find(";S,a,5,0") != std::string::npos && saved.find(";O,a,9,locked") != std::string::npos);
+	CHECK(saved.rfind("TMM3;R,a,", 0) == 0 && saved.find(";S,a,5,0") != std::string::npos && saved.find(";O,a,9,locked") != std::string::npos);
 	CHECK(saved.find(";T,0,chest,Chest") != std::string::npos && saved.find(";V,enemy,0") != std::string::npos);
 	ext.ResetExploration();
 	CHECK(ext.TotalExploredPercent() == 0 && !ext.IsMapDiscovered(_T("a")) && std::string(ext.MarkerNameFromTiledObjectID(9, _T(""))) == "Chest" && ext.world().maps[0].isSolid(10, 5));
@@ -387,7 +404,10 @@ static void testFrameMap() {
 	ext.SaveExploration(file.c_str());
 	ext.ResetExploration();
 	ext.LoadExploration(file.c_str());
-	CHECK(std::string(ext.ExploredAreaAsText()) == saved);
+	CHECK(std::string(ext.ExploredAreaAsText()) == saved && !std::ifstream(file + ".part"));
+	ext.SaveExploration(file.c_str());   // over the earlier save
+	ext.LoadExploration(file.c_str());
+	CHECK(std::string(ext.ExploredAreaAsText()) == saved && !std::ifstream(file + ".part"));
 	ext.Runtime.events.clear();
 	ext.LoadExploration(_T("data/no_such_save.txt"));
 	ext.LoadExplorationFromText(_T("rubbish"));
@@ -1043,6 +1063,7 @@ int main() {
 	testMapTriggers();
 	testMarkersOnMinimap();
 	testWorldExpressions();
+	newApp("");   // frees the last shared world
 	std::printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

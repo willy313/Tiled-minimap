@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <sstream>
 
 #include "../third_party/json/json.hpp"
 
@@ -35,23 +34,13 @@ static std::string nameFromFile(const std::string& fileName) {
 	return n;
 }
 
-static std::vector<std::string> splitNames(const std::string& list) {
-	std::vector<std::string> out;
-	std::stringstream ss(list);
-	std::string item;
-	while (std::getline(ss, item, ',')) {
-		const size_t a = item.find_first_not_of(" \t"), b = item.find_last_not_of(" \t");
-		if (a != std::string::npos) { out.push_back(lowerCase(item.substr(a, b - a + 1))); }
-	}
-	return out;
-}
-
 // ------------------------------------------------------------------------------------------------
 // World file
 // ------------------------------------------------------------------------------------------------
 void World::clear() {
 	maps.clear();
 	states.clear();
+	warnings.clear();
 	tileColors_.clear();
 }
 
@@ -167,13 +156,13 @@ bool World::ensureLoaded(int index) {
 	map.hasOutlineColor = (p = prop(names.outlineColor)) && parseColor(*p, map.outlineColor);
 
 	// Solid tiles from the collision layers
-	map.layerSolid.assign((size_t)map.cols * map.rows, 0);
+	map.solid.assign((size_t)map.cols * map.rows, 0);
 	const std::vector<std::string> layerNames = splitNames(names.collisionLayers);
 	for (const TileLayer& layer : file.tileLayers) {
 		if (std::find(layerNames.begin(), layerNames.end(), lowerCase(layer.name)) == layerNames.end()) { continue; }
 		for (int ty = 0; ty < map.rows; ++ty) {
 			for (int tx = 0; tx < map.cols; ++tx) {
-				if (layer.at(tx, ty) != 0) { map.layerSolid[(size_t)ty * map.cols + tx] = 1; }
+				if (layer.at(tx, ty) != 0) { map.solid[(size_t)ty * map.cols + tx] = Map::InCollisionLayer; }
 			}
 		}
 	}
@@ -195,17 +184,22 @@ bool World::ensureLoaded(int index) {
 		t.solidAtStart = s && isTrue(*s);
 		map.objects.push_back(std::move(t));
 	}
-	map.solid.assign(map.layerSolid.size(), 0);
 	map.loaded = true;
 	updateSolid(index);
 	++mapsRead;
 
-	// Discovered tiles survive a re-read if the map still has the same size
+	// Tiles from a loaded save; discovered tiles survive a re-read if the map still has the same size
 	MapState& st = states[index];
+	if (!st.savedTiles.empty()) {
+		if (st.savedCols == map.cols && st.savedRows == map.rows) { st.tiles.swap(st.savedTiles); }
+		else { warnings.push_back("Map '" + map.name + "' changed size since the exploration was saved; its discovered tiles were dropped."); }
+		std::vector<uint8_t>().swap(st.savedTiles);
+	}
 	if (st.tiles.size() != map.solid.size()) { st.tiles.assign(map.solid.size(), Hidden); }
 	st.discovered = st.revealed || std::any_of(st.tiles.begin(), st.tiles.end(), [](uint8_t t) { return t != Hidden; });
 	if (st.revealed) { for (uint8_t& t : st.tiles) { t = std::max<uint8_t>(t, Known); } }
 	touch(index);
+	if (wantPictures && !map.pictureRead) { makePicture(index, file); }   // from this read, so the file is not read twice
 	return true;
 }
 
@@ -225,14 +219,19 @@ bool World::ensurePicture(int index) {
 	if (!ensureLoaded(index)) { return false; }
 	Map& map = maps[index];
 	if (map.pictureRead) { return !map.picture.empty(); }
+	std::string text, error;
+	MapFile file;
+	if (!reader_ || !reader_(map.path, text)) { map.pictureRead = true; map.pictureError = "Could not read the map file: " + map.path; return false; }
+	if (!parseMap(text, map.path, file, error)) { map.pictureRead = true; map.pictureError = error; return false; }
+	if (file.width != map.cols || file.height != map.rows) { map.pictureRead = true; map.pictureError = map.path + ": the map changed size while the game ran."; return false; }
+	return makePicture(index, file);
+}
+
+bool World::makePicture(int index, const MapFile& file) {
+	Map& map = maps[index];
 	map.pictureRead = true;
 	map.pictureError.clear();
 	map.picture.clear();
-	std::string text, error;
-	MapFile file;
-	if (!reader_ || !reader_(map.path, text)) { map.pictureError = "Could not read the map file: " + map.path; return false; }
-	if (!parseMap(text, map.path, file, error)) { map.pictureError = error; return false; }
-	if (file.width != map.cols || file.height != map.rows) { map.pictureError = map.path + ": the map changed size while the game ran."; return false; }
 	std::vector<uint32_t> picture;
 	if (!tileColors_.mapPicture(file, map.path, names.backgroundLayers, reader_, picture, map.pictureError)) { return false; }
 	map.picture.swap(picture);
@@ -295,12 +294,12 @@ bool World::bounds(double& x, double& y, double& w, double& h) const {
 void World::updateSolid(int index) {
 	Map& map = maps[index];
 	if (!map.loaded) { return; }
-	map.solid = map.layerSolid;
+	for (uint8_t& s : map.solid) { s &= Map::InCollisionLayer; }
 	const MapState& st = states[index];
 	for (const TiledObject& o : map.objects) {
 		const auto over = st.solidOverrides.find(o.id);
 		if (over != st.solidOverrides.end() ? over->second : o.solidAtStart) {
-			for (int t : o.tiles) { map.solid[(size_t)t] = 1; }
+			for (int t : o.tiles) { map.solid[(size_t)t] |= Map::UnderSolidObject; }
 		}
 	}
 }

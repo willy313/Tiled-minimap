@@ -25,10 +25,15 @@ int revealBySight(World& world, double wx, double wy, const WorldRect& view) {
 	const int sx = (int)std::floor((wx - ox) / tw), sy = (int)std::floor((wy - oy) / th);
 	if (gw <= 0 || gh <= 0 || sx < gx0 || sy < gy0 || sx >= gx1 || sy >= gy1) { return 0; }   // player outside the visible area
 
-	struct Tile { int map = -1, tx = 0, ty = 0; };
-	const auto lookup = [&](int gx, int gy) {
-		Tile t;
-		t.map = world.tileAt(ox + (gx + 0.5) * tw, oy + (gy + 0.5) * th, t.tx, t.ty);
+	// Each grid tile is looked up once (a fill visits it up to 9 times). The player's map is tried first: most tiles are in it.
+	struct Tile { int map = -2, tx = 0, ty = 0; };   // -2: not looked up yet, -1: in no map
+	std::vector<Tile> tiles((size_t)gw * gh);
+	const auto lookup = [&](int gx, int gy) -> const Tile& {
+		Tile& t = tiles[(size_t)(gy - gy0) * gw + (gx - gx0)];
+		if (t.map != -2) { return t; }
+		const double cx = ox + (gx + 0.5) * tw, cy = oy + (gy + 0.5) * th;
+		if (home.contains(cx, cy) && gx >= 0 && gy >= 0 && gx < home.cols && gy < home.rows) { t.map = start; t.tx = gx; t.ty = gy; }
+		else { t.map = world.tileAt(cx, cy, t.tx, t.ty); }
 		return t;
 	};
 
@@ -45,14 +50,14 @@ int revealBySight(World& world, double wx, double wy, const WorldRect& view) {
 	while (!queue.empty()) {
 		const auto [gx, gy] = queue.front();
 		queue.pop_front();
-		const Tile here = lookup(gx, gy);
+		const Tile& here = lookup(gx, gy);
 		if (here.map < 0) { continue; }
 		mark(here);
 		for (int dy = -1; dy <= 1; ++dy) {
 			for (int dx = -1; dx <= 1; ++dx) {
 				const int nx = gx + dx, ny = gy + dy;
 				if ((dx == 0 && dy == 0) || nx < gx0 || ny < gy0 || nx >= gx1 || ny >= gy1) { continue; }
-				const Tile n = lookup(nx, ny);
+				const Tile& n = lookup(nx, ny);
 				if (n.map < 0) { continue; }
 				if (world.blocksSight(n.map, n.tx, n.ty)) { mark(n); continue; }   // walls bordering what we see are seen too
 				if (dx != 0 && dy != 0) { continue; }   // only spread straight, so sight cannot slip between two diagonal walls
@@ -150,6 +155,7 @@ void resetReveal(World& world) {
 	for (size_t i = 0; i < world.maps.size(); ++i) {
 		MapState& st = world.states[i];
 		std::fill(st.tiles.begin(), st.tiles.end(), (uint8_t)Hidden);
+		std::vector<uint8_t>().swap(st.savedTiles);
 		st.entered = st.revealed = st.discovered = false;
 		st.solidOverrides.clear();
 		st.objectMarkers.clear();
@@ -194,14 +200,22 @@ bool isRevealedAt(World& world, double wx, double wy) {
 	return r >= 0 && world.states[r].at(world.maps[r], tx, ty) >= Known;
 }
 
+// Counted again only when the map's state version changed (tiles discovered, objects switched solid or open, map read again)
 static void addExplored(const World& world, size_t i, long long& visited, long long& total) {
 	const Map& r = world.maps[i];
+	const MapState& st = world.states[i];
 	if (!r.loaded) { return; }
-	for (size_t t = 0; t < r.solid.size(); ++t) {
-		if (r.solid[t]) { continue; }
-		++total;
-		if (world.states[i].tiles[t] == Visited) { ++visited; }
+	if (st.countedVersion != st.version) {
+		st.walkable = st.visited = 0;
+		for (size_t t = 0; t < r.solid.size(); ++t) {
+			if (r.solid[t]) { continue; }
+			++st.walkable;
+			if (st.tiles[t] == Visited) { ++st.visited; }
+		}
+		st.countedVersion = st.version;
 	}
+	total += st.walkable;
+	visited += st.visited;
 }
 
 void countExplored(World& world, long long& visited, long long& total) {

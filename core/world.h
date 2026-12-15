@@ -47,8 +47,9 @@ struct Map {
 	bool loaded = false;
 	std::string loadError;
 	int tileW = 0, tileH = 0, cols = 0, rows = 0;
-	std::vector<uint8_t> layerSolid;      // cols * rows, 1 = solid in a collision layer
-	std::vector<uint8_t> solid;           // cols * rows, 1 = solid: collision layers plus the solid objects (see World::updateSolid)
+	// cols * rows; not 0 = solid. Bits: in a collision layer, under a solid object (see World::updateSolid)
+	enum : uint8_t { InCollisionLayer = 1, UnderSolidObject = 2 };
+	std::vector<uint8_t> solid;
 	std::string section;
 	bool hasFillColor = false, hasOutlineColor = false;
 	uint32_t fillColor = 0, outlineColor = 0;   // 0xRRGGBB
@@ -67,12 +68,18 @@ struct Map {
 // Runtime state of one map.
 struct MapState {
 	std::vector<uint8_t> tiles;           // cols * rows Reveal values (empty until the map is loaded)
+	// Tiles from a loaded save, kept until the map is read (then moved to `tiles`), so loading a save reads no map files
+	std::vector<uint8_t> savedTiles;
+	int savedCols = 0, savedRows = 0;
 	bool entered = false;                 // the player has been in the map
 	bool revealed = false;                // revealed by an action (reveal map / section / all)
 	bool discovered = false;              // some tile is Known or Visited
 	std::map<int, bool> solidOverrides;   // Tiled object ID -> solid, set by the game (doors)
 	std::map<int, std::string> objectMarkers;  // Tiled object ID -> marker set by the game (blank = none); replaces its rule's marker
 	unsigned version = 0;                 // changes whenever something the renderer draws changes
+	// Walkable and visited tiles, counted for `countedVersion` (see countExplored)
+	mutable unsigned countedVersion = ~0u;
+	mutable long long walkable = 0, visited = 0;
 
 	uint8_t at(const Map& r, int tx, int ty) const { return (tx < 0 || ty < 0 || tx >= r.cols || ty >= r.rows || tiles.empty()) ? Hidden : tiles[(size_t)ty * r.cols + tx]; }
 	bool raise(const Map& r, int tx, int ty, uint8_t level);   // sets the tile to `level` if it is lower; true if it changed
@@ -88,6 +95,8 @@ public:
 	std::vector<MapState> states;        // one per map, same order
 	unsigned mapsRead = 0;                // counts map reads, so caches of map contents know when to rebuild
 	unsigned picturesMade = 0;            // counts Map::picture changes (see ensurePicture), for the same reason
+	bool wantPictures = false;            // the pictures will be drawn: make each with the map's first read (a hint only)
+	std::vector<std::string> warnings;    // problems found while reading maps that did not stop them (the extension reports them)
 
 	// Reads a .world file (only the map list; maps are read later, when needed). Replaces the current world and its state.
 	bool load(const std::string& worldPath, const FileReader& reader, std::string& error);
@@ -126,6 +135,7 @@ public:
 
 private:
 	bool readWorld(const std::string& text, const std::string& worldPath, std::string& error);
+	bool makePicture(int map, const MapFile& file);
 	FileReader reader_;
 	TileColors tileColors_;
 };

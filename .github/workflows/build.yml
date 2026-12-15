@@ -13,6 +13,16 @@ jobs:
         run: |
           tests/run.sh
           tests/run_ext.sh
+      - name: Same tests, checked for memory errors, undefined behaviour and leaks
+        env:
+          CXX: g++ -fsanitize=address,undefined -fno-omit-frame-pointer -Wno-changes-meaning
+          CC: gcc -fsanitize=address,undefined
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+          TMPDIR: ${{ runner.temp }}/sanitized
+        run: |
+          mkdir -p "$TMPDIR"
+          tests/run.sh
+          tests/run_ext.sh
 
   build:
     runs-on: windows-2022

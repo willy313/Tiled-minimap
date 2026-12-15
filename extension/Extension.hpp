@@ -78,6 +78,9 @@ public:
 	minimap::View view;             // pan and zoom
 	// View limits: zoom range (0 = no limit) and the area the view stays inside (0 nothing, 1 the world, 2 the explored area)
 	float minZoom = 0, maxZoom = 0;
+	// Hard limits, whatever the events ask: the view's sums stay far from overflow, the canvas (4 bytes a pixel) below 64 MB
+	static constexpr double kMinZoom = 0.0001, kMaxZoom = 1000;
+	static constexpr int kMaxMinimapSize = 4096;
 	int keepInside = 1;
 	minimap::ExploredBounds exploredBounds;
 	minimap::Renderer renderer;     // cached map shapes -> rectangles
@@ -121,8 +124,9 @@ public:
 	std::unique_ptr<DarkEdif::Surface> canvasSurf;    // its software surface (Windows)
 	std::vector<minimap::DrawRect> rects;
 	std::vector<minimap::MarkerToDraw> markersToDraw;   // as drawn by the last Display(), bottom first
-	long long handleCalls = 0, displayCalls = 0, blits = 0, failedBlits = 0, redraws = 0;
+	long long handleCalls = 0;
 	long long lastDisplayHandle = -1;               // handleCalls at the last Display(): markers are only "drawn" if it was recent
+	long long redraws = 0;                          // times the canvas was drawn again (the tests check it is not every frame)
 	// What the canvas shows: Display() only draws it again (and sends it to the GPU) when one of these changed
 	struct Drawn {
 		bool valid = false, worldLoaded = false;
@@ -152,6 +156,7 @@ public:
 	minimap::WorldRect VisibleArea();            // the Fusion window, in world pixels
 	void UpdateObjects();                        // player and object marker positions
 	bool ReadFile(const std::string& utf8Path, std::string& out);
+	void LoadExplorationText(const std::string& utf8);
 	void AttachWorld(bool fit);                  // after a world was loaded or found: current map, view
 	void SetCurrentMapIndex(int index);
 	bool MapOrigin(double& x, double& y);        // world position of the current map's corner; false if there is no current map

@@ -4,7 +4,6 @@
 #include <cstring>
 #include <fstream>
 #include <set>
-#include <sstream>
 
 ///
 /// EXTENSION CONSTRUCTOR/DESTRUCTOR
@@ -134,8 +133,8 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 
 	// The minimap is the object's size from the frame editor. With manual display nothing else gives the object a size, and
 	// Fusion does not call Display() for a 0x0 object.
-	viewW = std::max(1, (int)edPtr->objSize.width);
-	viewH = std::max(1, (int)edPtr->objSize.height);
+	viewW = std::clamp((int)edPtr->objSize.width, 1, kMaxMinimapSize);
+	viewH = std::clamp((int)edPtr->objSize.height, 1, kMaxMinimapSize);
 	view.width = viewW;
 	view.height = viewH;
 	if (rdPtr)
@@ -176,13 +175,16 @@ bool Extension::ReadFile(const std::string& utf8Path, std::string& out)
 	std::tstring p = DarkEdif::MakePathUnembeddedIfNeeded(this, DarkEdif::UTF8ToTString(utf8Path));
 	if (!p.empty() && p[0] == _T('>'))   // DarkEdif's way of reporting an error
 		return false;
-	std::ifstream f(p.c_str(), std::ios::binary);
+	// Read straight into `out`, at its full size: no second copy of the file in memory
+	std::ifstream f(p.c_str(), std::ios::binary | std::ios::ate);
 	if (!f)
 		return false;
-	std::ostringstream ss;
-	ss << f.rdbuf();
-	out = ss.str();
-	return true;
+	const std::streamoff size = f.tellg();
+	if (size < 0)
+		return false;
+	out.resize((std::size_t)size);
+	f.seekg(0);
+	return size == 0 || (bool)f.read(&out[0], size);
 }
 
 const TCHAR* Extension::Text(const std::string& utf8)
@@ -534,6 +536,7 @@ REFLAG Extension::Handle()
 	++handleCalls;
 	if (world().isLoaded())
 	{
+		world().wantPictures = style.tileBackground;
 		int ww = 0, wh = 0;
 		GetWindowSize(ww, wh);
 		style.blockTiles = blockTiles;
@@ -556,17 +559,16 @@ REFLAG Extension::Handle()
 		std::vector<int> discovered;
 		if (knownDiscovered.size() != world().states.size())
 			SyncDiscovered();
-		std::set<std::string> sectionsKnown;   // lower case
 		for (std::size_t i = 0; i < knownDiscovered.size(); ++i)
-			if (knownDiscovered[i] && world().maps[i].loaded && !world().maps[i].section.empty())
-				sectionsKnown.insert(minimap::lowerCase(world().maps[i].section));
-		for (std::size_t i = 0; i < knownDiscovered.size(); ++i)
-		{
-			const bool now = world().states[i].discovered;
-			if (now && !knownDiscovered[i])
+			if (world().states[i].discovered && !knownDiscovered[i])
 				discovered.push_back((int)i);
-			knownDiscovered[i] = now;
-		}
+		std::set<std::string> sectionsKnown;   // lower case; sections discovered before this frame
+		if (!discovered.empty())
+			for (std::size_t i = 0; i < knownDiscovered.size(); ++i)
+				if (knownDiscovered[i] && world().maps[i].loaded && !world().maps[i].section.empty())
+					sectionsKnown.insert(minimap::lowerCase(world().maps[i].section));
+		for (std::size_t i = 0; i < knownDiscovered.size(); ++i)
+			knownDiscovered[i] = world().states[i].discovered;
 		const int in = hasPlayerPos ? world().mapAt(playerX, playerY) : !playerFixed ? currentMap : -1;
 		const bool entered = in >= 0 && in != enteredMap;
 		if (entered)
@@ -598,6 +600,9 @@ REFLAG Extension::Handle()
 			if (!r.pictureError.empty() && session->reportedPictureErrors.insert((int)i).second)
 				SetError("Room background: " + r.pictureError + " The map is filled with the fill colour only.");
 		}
+		for (const std::string& w : world().warnings)
+			SetError(w);
+		world().warnings.clear();
 	}
 
 	if (!pendingErrors.empty())
@@ -627,6 +632,7 @@ void Extension::ClampView()
 {
 	view.width = viewW;
 	view.height = viewH;
+	view.zoom = std::isfinite(view.zoom) ? std::clamp(view.zoom, kMinZoom, kMaxZoom) : 1.0;
 	if (minZoom > 0 && view.zoom < minZoom)
 		view.zoom = minZoom;
 	if (maxZoom > 0 && view.zoom > maxZoom)
@@ -755,7 +761,7 @@ void Extension::DrawMarker(const minimap::MarkerToDraw& marker)
 
 // Markers count as shown (for the overlap condition and the marker expressions) only if the minimap was drawn in the last
 // frame: Fusion does not call Display() for a hidden object.
-bool Extension::MarkersShown() { return displayCalls > 0 && lastDisplayHandle + 1 >= handleCalls; }
+bool Extension::MarkersShown() { return lastDisplayHandle >= 0 && lastDisplayHandle + 1 >= handleCalls; }
 
 const minimap::MarkerToDraw* Extension::MarkerAt(int frameX, int frameY, bool tiledObjectsOnly)
 {
@@ -782,10 +788,9 @@ void Extension::Present(DarkEdif::Surface& frame, int left, int top, bool change
 	if (!canvasSurf || (int)canvasSurf->GetWidth() != viewW || (int)canvasSurf->GetHeight() != viewH)
 		canvasSurf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, viewW, viewH, true), changed = true;
 	if (changed && !CopyCanvas())
-		return void(++failedBlits);
-	const bool ok = canvasSurf->CopySection(DarkEdif::Rect(x0 - left, y0 - top, x1 - left, y1 - top), frame,
+		return;
+	canvasSurf->CopySection(DarkEdif::Rect(x0 - left, y0 - top, x1 - left, y1 - top), frame,
 		DarkEdif::Rect(x0, y0, x1, y1), true, DarkEdif::BlitOptions::None, BlitOperation::Copy, 0);
-	ok ? ++blits : ++failedBlits;
 #else
 	(void)changed;
 	// The test mock's frame: mixed by alpha straight into its pixels (DarkEdif ColorRGB, 0xFFBBGGRR)
@@ -800,7 +805,6 @@ void Extension::Present(DarkEdif::Surface& frame, int left, int top, bool change
 			const std::uint32_t mixed = over(0xFF000000u | under, c);
 			t = DarkEdif::ColorRGB((mixed >> 16) & 255, (mixed >> 8) & 255, mixed & 255);
 		}
-	++blits;
 #endif
 }
 
@@ -846,7 +850,6 @@ bool Extension::CopyCanvas()
 #if DARKEDIF_DISPLAY_TYPE == DARKEDIF_DISPLAY_MANUAL
 void Extension::Display()
 {
-	++displayCalls;
 	if (!rhPtr || !rdPtr)
 		return;
 	DarkEdif::Surface& frame = DarkEdif::Surface::CreateFromMainWindow(rhPtr);
@@ -861,16 +864,19 @@ void Extension::Display()
 	lastDisplayHandle = handleCalls;
 	if (!world().isLoaded())
 	{
-		// Red square: Display() runs but no world is loaded (visible without any events)
-		const bool changed = !drawn.valid || drawn.worldLoaded || drawn.w != viewW || drawn.h != viewH;
+		// No world yet: only the background
+		const bool changed = !drawn.valid || drawn.worldLoaded || drawn.w != viewW || drawn.h != viewH
+			|| drawn.background != background || drawn.backgroundOpacity != backgroundOpacity;
 		if (changed)
 		{
 			canvas.assign((std::size_t)viewW * viewH, 0);
-			FillRect(0, 0, 16, 16, 0xFF0000, 100);
+			FillRect(0, 0, viewW, viewH, background, backgroundOpacity);
 			drawn = Drawn();
 			drawn.valid = true;
 			drawn.w = viewW;
 			drawn.h = viewH;
+			drawn.background = background;
+			drawn.backgroundOpacity = backgroundOpacity;
 			++redraws;
 		}
 		markersToDraw.clear();

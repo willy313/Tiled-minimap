@@ -1,9 +1,10 @@
 // Markers: named pictures drawn on top of the map. They show Tiled objects (picked by class or name with
-// 'Show Tiled objects as marker', or given one by the game with 'Set Tiled object marker'), Fusion objects and the player.
+// 'Add marker on Tiled objects by class or name', or given one by the game with 'Change marker on one Tiled object'), Fusion objects and the player.
 // This decides what is visible and where; the extension draws the marker's picture. Marker names are matched ignoring
 // letter case.
 #pragma once
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -20,7 +21,7 @@ enum class MarkerVisibility {
 	Hidden = 4,          // never
 };
 
-// 'Show Tiled objects as marker': Tiled objects whose class (or name) is `value` show `marker`.
+// 'Add marker on Tiled objects by class or name': Tiled objects whose class (or name) is `value` show `marker`.
 struct MarkerRule {
 	enum MatchBy { Class = 0, Name = 1 };
 	int matchBy = Class;
@@ -50,6 +51,7 @@ class Markers {
 public:
 	std::vector<MarkerRule> rules;                         // in the order they were given; the first match wins
 	std::map<std::string, MarkerVisibility> visibility;   // by lower-case marker name; SpotDiscovered when not set
+	std::set<std::string> invisible;                       // lower-case names made invisible by 'Make marker invisible'
 	unsigned version = 0;                                  // bump after changing the rules
 
 	// Adds a rule, or replaces the one with the same match. A blank marker removes it.

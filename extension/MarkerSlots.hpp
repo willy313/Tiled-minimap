@@ -82,7 +82,7 @@ struct MarkerSlots
 		std::memset(&s, 0, sizeof(s));
 		SetText(s.name, UniqueName(baseName));
 		s.imageId = imageId;
-		s.visibility = 2;   // when its spot is discovered
+		s.visibility = 2;   // when its position is discovered
 		return count++;
 	}
 	int Duplicate(int i)

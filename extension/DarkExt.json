@@ -28,13 +28,17 @@
 			[
 				"Markers",
 				[
-					3,
+					40,
 					"Marker visibility",
 					true
 				],
 				[
-					3,
-					"Set marker visibility"
+					40,
+					"Make marker invisible"
+				],
+				[
+					41,
+					"Make marker reappear"
 				],
 				"Separator",
 				[
@@ -44,11 +48,11 @@
 				],
 				[
 					4,
-					"Show Tiled objects as marker"
+					"Add marker on Tiled objects by class or name"
 				],
 				[
 					5,
-					"Set Tiled object marker"
+					"Change marker on one Tiled object"
 				],
 				"Separator",
 				[
@@ -62,11 +66,11 @@
 				],
 				[
 					7,
-					"Show marker at Fusion object"
+					"Add marker on Fusion object"
 				],
 				[
 					8,
-					"Remove marker at Fusion object"
+					"Remove marker from Fusion object"
 				]
 			],
 			[
@@ -102,12 +106,24 @@
 				],
 				[
 					36,
-					"Set room background"
+					"Show Tiled layers as room background"
+				],
+				[
+					45,
+					"Show fill colour only as room background"
 				],
 				"Separator",
 				[
 					16,
-					"Set colours"
+					"Set colours everywhere"
+				],
+				[
+					42,
+					"Set section colours"
+				],
+				[
+					43,
+					"Set map colours"
 				],
 				[
 					37,
@@ -119,7 +135,7 @@
 				],
 				[
 					18,
-					"Set known opacity"
+					"Set unexplored opacity"
 				],
 				"Separator",
 				[
@@ -144,7 +160,11 @@
 				],
 				[
 					22,
-					"Change Tiled object solid state"
+					"Make Tiled object solid"
+				],
+				[
+					44,
+					"Make Tiled object open"
 				],
 				"Separator",
 				[
@@ -182,11 +202,15 @@
 				"Separator",
 				[
 					29,
-					"Center view on"
+					"Centre view on"
 				],
 				[
 					30,
-					"Keep view centred on player"
+					"Keep view centred on the player"
+				],
+				[
+					46,
+					"Stop centring view on player"
 				],
 				[
 					31,
@@ -322,7 +346,7 @@
 				],
 				[
 					5,
-					"Get marker name at Tiled object ID"
+					"Get marker name from Tiled object ID"
 				],
 				[
 					15,
@@ -433,11 +457,11 @@
 				"Debug",
 				[
 					11,
-					"Error$"
+					"Get last error"
 				],
 				[
 					12,
-					"DebugInfo$"
+					"Get debug info"
 				]
 			],
 			"Separator"
@@ -488,11 +512,11 @@
 				]
 			},
 			{
-				"Title": "Show Tiled objects whose %0 is %1 as marker %2",
+				"Title": "Add marker %2 on Tiled objects whose %0 is %1",
 				"Parameters": [
 					[
-						"Integer",
-						"Match by: 0 = class, 1 = name"
+						"Text",
+						"Match by: \"class\" or \"name\""
 					],
 					[
 						"Text",
@@ -500,12 +524,12 @@
 					],
 					[
 						"Text",
-						"Marker name (its picture comes from the Markers window)"
+						"Marker name (its picture comes from the Markers window). Running it again for the same class or name replaces the marker; blank = remove"
 					]
 				]
 			},
 			{
-				"Title": "Set Tiled object %0 in map %2 to marker %1",
+				"Title": "Change marker on Tiled object %0 in map %2 to %1",
 				"Parameters": [
 					[
 						"Integer",
@@ -513,7 +537,7 @@
 					],
 					[
 						"Text",
-						"Marker name (e.g. chest open; blank = no marker). Replaces the marker 'Show Tiled objects' gives it; saved with the exploration"
+						"Marker name (e.g. chest open; blank = no marker). Saved with the exploration"
 					],
 					[
 						"Text",
@@ -535,7 +559,7 @@
 				]
 			},
 			{
-				"Title": "Show marker %0 at %1",
+				"Title": "Add marker %0 on %1",
 				"Parameters": [
 					[
 						"Text",
@@ -548,7 +572,7 @@
 				]
 			},
 			{
-				"Title": "Remove marker at %0",
+				"Title": "Remove marker from %0",
 				"Parameters": [
 					[
 						"Object",
@@ -584,8 +608,8 @@
 				"Title": "Set reveal mode to %0",
 				"Parameters": [
 					[
-						"Integer",
-						"0 = as visited, 1 = sight, 2 = by action only (overrides the property)"
+						"Text",
+						"Reveal mode: \"as visited\", \"sight\" or \"by action only\""
 					]
 				]
 			},
@@ -608,16 +632,8 @@
 				]
 			},
 			{
-				"Title": "Set colours of %0 %1: fill %2, outline %3",
+				"Title": "Set colours everywhere: fill %0, outline %1",
 				"Parameters": [
-					[
-						"Integer",
-						"Where: 0 = everywhere (overrides the Fill and Outline colour properties), 1 = section, 2 = map"
-					],
-					[
-						"Text",
-						"Section or map name (ignored for everywhere)"
-					],
 					[
 						"Integer",
 						"Fill colour (-1 = no fill)"
@@ -633,16 +649,16 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Outline width in screen pixels (overrides the property)"
+						"Outline width in screen pixels"
 					]
 				]
 			},
 			{
-				"Title": "Set known opacity to %0",
+				"Title": "Set unexplored opacity to %0",
 				"Parameters": [
 					[
 						"Integer",
-						"Opacity 0 to 100 of places revealed by an action but not seen yet (overrides the property)"
+						"Opacity 0 to 100 of places revealed by an action that the player hasn't explored yet"
 					]
 				]
 			},
@@ -651,7 +667,7 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Background colour, behind the maps (overrides the property)"
+						"Background colour, behind the maps"
 					],
 					[
 						"Integer",
@@ -660,33 +676,29 @@
 				]
 			},
 			{
-				"Title": "Set solid Tiled layers to %0",
+				"Title": "Assign Tiled layers as solid: %0",
 				"Parameters": [
 					[
 						"Text",
-						"Tile layer names, separated by commas (overrides the property)"
+						"Tile layer names, separated by commas"
 					]
 				]
 			},
 			{
-				"Title": "Set solid Tiled object property to %0",
+				"Title": "Assign Tiled objects as solid by property %0",
 				"Parameters": [
 					[
 						"Text",
-						"Object property name (bool) (overrides the property)"
+						"Object property name (bool)"
 					]
 				]
 			},
 			{
-				"Title": "Set Tiled object %0 in map %2 solid: %1",
+				"Title": "Make Tiled object %0 in map %1 solid",
 				"Parameters": [
 					[
 						"Integer",
 						"Tiled object ID (an object marked with the solid object property, e.g. a door)"
-					],
-					[
-						"Integer",
-						"1 = solid (blocks sight, drawn as wall), 0 = open (sight passes, drawn as open space)"
 					],
 					[
 						"Text",
@@ -695,29 +707,29 @@
 				]
 			},
 			{
-				"Title": "Set section property to %0",
+				"Title": "Assign Tiled section property: %0",
 				"Parameters": [
 					[
 						"Text",
-						"Map property name (string) (overrides the property)"
+						"Map property name (string)"
 					]
 				]
 			},
 			{
-				"Title": "Set fill colour property to %0",
+				"Title": "Assign Tiled fill colour property: %0",
 				"Parameters": [
 					[
 						"Text",
-						"Map property name (colour) (overrides the property)"
+						"Map property name (colour)"
 					]
 				]
 			},
 			{
-				"Title": "Set outline colour property to %0",
+				"Title": "Assign Tiled outline colour property: %0",
 				"Parameters": [
 					[
 						"Text",
-						"Map property name (colour) (overrides the property)"
+						"Map property name (colour)"
 					]
 				]
 			},
@@ -753,26 +765,20 @@
 				]
 			},
 			{
-				"Title": "Center view on (%0, %1)",
+				"Title": "Centre view on (%0, %1)",
 				"Parameters": [
 					[
 						"Integer",
-						"X (inside the current map, or in the world when the current map is 'Whole world')"
+						"X pos"
 					],
 					[
 						"Integer",
-						"Y"
+						"Y pos"
 					]
 				]
 			},
 			{
-				"Title": "Keep view centred on the player: %0",
-				"Parameters": [
-					[
-						"Integer",
-						"1 = follow the player, 0 = stop following"
-					]
-				]
+				"Title": "Keep view centred on the player"
 			},
 			{
 				"Title": "Fit whole world in view"
@@ -795,7 +801,7 @@
 				"Parameters": [
 					[
 						"Text",
-						"File path; saves discovered places, solid objects switched on or off, which Tiled objects are shown as which marker, Tiled object markers and marker visibility"
+						"File path"
 					]
 				]
 			},
@@ -818,15 +824,11 @@
 				]
 			},
 			{
-				"Title": "Show Tiled layers as room background: %0, layers %1",
+				"Title": "Show Tiled layers %0 as room background",
 				"Parameters": [
 					[
-						"Integer",
-						"1 = show Tiled layers over the fill (each tile as the average colour of its picture), 0 = the fill only (overrides the property)"
-					],
-					[
 						"Text",
-						"Tile and image layer names, separated by commas, for 1 (blank = every visible tile and image layer)"
+						"Tile and image layer names, separated by commas (blank = every visible tile and image layer)"
 					]
 				]
 			},
@@ -835,11 +837,11 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Fill opacity 0 to 100 (0 = no fill) (overrides the property)"
+						"Fill opacity 0 to 100 (0 = no fill)"
 					],
 					[
 						"Integer",
-						"Outline opacity 0 to 100 (0 = no outline) (overrides the property)"
+						"Outline opacity 0 to 100 (0 = no outline)"
 					]
 				]
 			},
@@ -847,8 +849,8 @@
 				"Title": "Set minimap detail to %0",
 				"Parameters": [
 					[
-						"Integer",
-						"0 = tiles with walls, 1 = tiles without walls, 2 = screens (overrides the property)"
+						"Text",
+						"Minimap detail: \"tiles with walls\", \"tiles without walls\" or \"screens\""
 					]
 				]
 			},
@@ -857,17 +859,88 @@
 				"Parameters": [
 					[
 						"Float",
-						"Minimum zoom, in minimap pixels per world pixel (0 = no limit) (overrides the property)"
+						"Minimum zoom, in minimap pixels per world pixel (0 = no limit)"
 					],
 					[
 						"Float",
 						"Maximum zoom (0 = no limit)"
 					],
 					[
-						"Integer",
-						"Keep view inside: 0 = nothing, 1 = the world, 2 = the explored area. When the area is smaller than the minimap, it is centred"
+						"Text",
+						"Keep view inside: \"nothing\", \"world\" or \"explored area\". When the area is smaller than the minimap, it is centred"
 					]
 				]
+			},
+			{
+				"Title": "Make marker %0 invisible",
+				"Parameters": [
+					[
+						"Text",
+						"Marker name. The marker is hidden everywhere until 'Make marker reappear'; saved with the exploration"
+					]
+				]
+			},
+			{
+				"Title": "Make marker %0 reappear",
+				"Parameters": [
+					[
+						"Text",
+						"Marker name. The marker is drawn again, with its visibility from the Markers window"
+					]
+				]
+			},
+			{
+				"Title": "Set colours of section %0: fill %1, outline %2",
+				"Parameters": [
+					[
+						"Text",
+						"Section name"
+					],
+					[
+						"Integer",
+						"Fill colour (-1 = no fill)"
+					],
+					[
+						"Integer",
+						"Outline colour (-1 = no outline)"
+					]
+				]
+			},
+			{
+				"Title": "Set colours of map %0: fill %1, outline %2",
+				"Parameters": [
+					[
+						"Text",
+						"Map name (blank = the current map)"
+					],
+					[
+						"Integer",
+						"Fill colour (-1 = no fill)"
+					],
+					[
+						"Integer",
+						"Outline colour (-1 = no outline)"
+					]
+				]
+			},
+			{
+				"Title": "Make Tiled object %0 in map %1 open",
+				"Parameters": [
+					[
+						"Integer",
+						"Tiled object ID (an object marked with the solid object property, e.g. a door). Sight passes and it is drawn as open space"
+					],
+					[
+						"Text",
+						"Map name (blank = the current map)"
+					]
+				]
+			},
+			{
+				"Title": "Show fill colour only as room background"
+			},
+			{
+				"Title": "Stop centring view on player"
 			}
 		],
 		"Conditions": [
@@ -901,11 +974,11 @@
 				"Parameters": [
 					[
 						"Integer",
-						"X (inside the current map, or in the world when the current map is 'Whole world')"
+						"X pos"
 					],
 					[
 						"Integer",
-						"Y"
+						"Y pos"
 					]
 				]
 			},
@@ -1172,7 +1245,7 @@
 			{
 				"Title": "General",
 				"Type": "Group",
-				"Info": "World, reveal and minimap detail. The actions of the same name change them while the game runs (they override the property)."
+				"Info": "World, reveal and minimap detail. The actions of the same name change them while the game runs."
 			},
 			{
 				"Title": "World file",
@@ -1192,9 +1265,9 @@
 				]
 			},
 			{
-				"Title": "Known opacity (%)",
+				"Title": "Unexplored opacity (%)",
 				"Type": "Editbox Number",
-				"Info": "Places revealed by an action but not seen yet are drawn at this opacity: their fill, tiles and outline (100 = no difference).",
+				"Info": "Places revealed by an action that the player hasn't explored yet are drawn at this opacity (100 = no difference).",
 				"DefaultState": 50
 			},
 			{
@@ -1221,7 +1294,7 @@
 			{
 				"Title": "Show Tiled layers as room background",
 				"Type": "Checkbox",
-				"Info": "Draws the map's own tile and image layers over the fill: each tile as one dot of the average colour of its picture, walls included. See-through tiles show the fill. The tileset images must be shipped with the game, next to the maps as in Tiled.",
+				"Info": "Fills rooms with the colours of the map's own tiles, over the fill colour. Ship the tileset images with the game.",
 				"DefaultState": false
 			},
 			{
@@ -1233,7 +1306,7 @@
 			{
 				"Title": "Fill colour",
 				"Type": "Color",
-				"Info": "Fill of discovered places, unless a section or map has its own (Set colours, or the fill colour property).",
+				"Info": "Fill of discovered places, unless a section or map has its own (Set section colours, Set map colours, or the fill colour property).",
 				"DefaultState": 11563072
 			},
 			{
@@ -1259,7 +1332,7 @@
 			{
 				"Title": "Outline colour",
 				"Type": "Color",
-				"Info": "Unless a section or map has its own (Set colours, or the outline colour property).",
+				"Info": "Unless a section or map has its own (Set section colours, Set map colours, or the outline colour property).",
 				"DefaultState": 16771296
 			},
 			{
@@ -1322,7 +1395,7 @@
 			{
 				"Title": "Tiled properties",
 				"Type": "Group",
-				"Info": "Names in your Tiled project. Matched ignoring letter case; blank switches the feature off. A member of a class property is named class property.member, e.g. Minimap.fill_color. The actions of the same name in the Tiled properties submenu change them while the game runs. When the next frame keeps the same world, the values of the first frame stay."
+				"Info": "Names used in your Tiled project. Blank turns the feature off."
 			},
 			{
 				"Title": "Solid Tiled layers",
@@ -1333,7 +1406,7 @@
 			{
 				"Title": "Solid Tiled object property",
 				"Type": "Editbox String",
-				"Info": "Object property (bool): objects where it is true are walls. Use objects for walls that can change, like doors ('Change Tiled object solid state'); static walls can stay in the collision layers.",
+				"Info": "True/false object property that makes an object a wall, e.g. a door that can open.",
 				"DefaultState": "Collision"
 			},
 			{

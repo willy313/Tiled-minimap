@@ -364,6 +364,7 @@ static void testSaveLoad() {
 	revealRoom(w, 3);
 	m.setRule(MarkerRule::Name, "door", "door");
 	m.visibility["player"] = MarkerVisibility::AlwaysAtEdge;
+	m.invisible.insert("enemy, big");
 	const std::string saved = saveState(w, m);
 	CHECK(saved.rfind("TMM2;R,a,20x10,1,", 0) == 0);
 	CHECK(saved.find(";S,a,5,0") != std::string::npos);
@@ -371,7 +372,7 @@ static void testSaveLoad() {
 	CHECK(saved.find(";O,a,6,;") != std::string::npos);
 	CHECK(saved.find(";R,d,10x10,2,") != std::string::npos);
 	CHECK(saved.find(";R,b,") == std::string::npos);   // nothing discovered in b
-	CHECK(saved.find(";T,1,door,door;V,player,3") != std::string::npos);
+	CHECK(saved.find(";T,1,door,door;V,player,3;H,enemy%2C big,1") != std::string::npos);
 
 	World w2 = loadTestWorld();
 	Markers m2;
@@ -382,7 +383,7 @@ static void testSaveLoad() {
 	CHECK(w2.states[0].entered && !w2.rooms[0].isSolid(10, 5) && *w2.states[0].objectMarker(9) == "open, really;");
 	CHECK(w2.states[0].objectMarker(6) && w2.states[0].objectMarker(6)->empty() && !w2.states[0].objectMarker(5));
 	CHECK(w2.states[3].revealed && w2.states[3].discovered && !w2.states[1].discovered);
-	CHECK(m2.rules.size() == 2 && m2.visibilityOf("player") == MarkerVisibility::AlwaysAtEdge);
+	CHECK(m2.rules.size() == 2 && m2.visibilityOf("player") == MarkerVisibility::AlwaysAtEdge && m2.invisible.count("enemy, big"));
 	m2.setRule(MarkerRule::Class, "chest", "");
 	CHECK(saveState(w2, m2) == saved);
 

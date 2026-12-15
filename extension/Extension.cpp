@@ -63,6 +63,13 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	LinkAction(37, SetOpacity);
 	LinkAction(38, SetMinimapDetail);
 	LinkAction(39, SetViewLimits);
+	LinkAction(40, MakeMarkerInvisible);
+	LinkAction(41, MakeMarkerReappear);
+	LinkAction(42, SetSectionColors);
+	LinkAction(43, SetMapColors);
+	LinkAction(44, MakeTiledObjectOpen);
+	LinkAction(45, ShowFillColourOnly);
+	LinkAction(46, StopFollowingPlayer);
 	LinkCondition(0, OnError);
 	LinkCondition(1, IsMapVisited);
 	LinkCondition(2, IsSectionRevealed);
@@ -109,13 +116,13 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	const std::string reveal = str(PropId::RevealMode);
 	explorer.mode = reveal == "Sight" ? minimap::RevealMode::Sight : reveal == "By action only" ? minimap::RevealMode::ActionOnly : minimap::RevealMode::AsVisited;
 	const std::string detail = str(PropId::MinimapDetail);
-	SetMinimapDetail(detail == "Screens" ? 2 : detail == "Tiles without walls" ? 1 : 0);
+	SetMinimapDetail(DarkEdif::UTF8ToTString(detail).c_str());   // the property's choices are the action's words
 	style.tileBackground = props.IsPropChecked(PropId::ShowTiledLayersAsRoomBackground);
 	style.fillOpacity = std::clamp(num(PropId::FillOpacity), 0, 100);
 	style.outlineOpacity = std::clamp(num(PropId::OutlineOpacity), 0, 100);
 	style.everywhere = minimap::Colors{ rgb(num(PropId::FillColour)), rgb(num(PropId::OutlineColour)) };
 	style.outlineWidth = std::max(0, num(PropId::OutlineWidth));
-	style.knownOpacity = std::clamp(num(PropId::KnownOpacity), 0, 100);
+	style.knownOpacity = std::clamp(num(PropId::UnexploredOpacity), 0, 100);
 	background = (std::uint32_t)rgb(num(PropId::BackgroundColour));
 	backgroundOpacity = std::clamp(num(PropId::BackgroundOpacity), 0, 100);
 	mapMode = MapMode::FrameName;   // until 'Set current map'

@@ -16,7 +16,7 @@ namespace CondId {
 namespace PropId {
 	constexpr int WorldFile = 1;
 	constexpr int RevealMode = 2;
-	constexpr int KnownOpacity = 3;
+	constexpr int UnexploredOpacity = 3;
 	constexpr int MinimapDetail = 4;
 	constexpr int ShowTiledLayersAsRoomBackground = 7;
 	constexpr int RoomBackgroundLayers = 8;
@@ -36,5 +36,5 @@ namespace PropId {
 	constexpr int FillColourProperty = 29;
 	constexpr int OutlineColourProperty = 30;
 	constexpr int MarkerListButton = 32;
-	inline const char* const Titles[] = { "General", "World file", "Reveal mode", "Known opacity (%)", "Minimap detail", "Style", "Room background", "Show Tiled layers as room background", "Room background layers", "Fill colour", "Fill opacity (%)", "", "Outline", "Outline width", "Outline colour", "Outline opacity (%)", "", "Minimap background", "Background colour", "Background opacity (%)", "", "View", "Minimum zoom", "Maximum zoom", "Keep view inside", "Tiled properties", "Solid Tiled layers", "Solid Tiled object property", "Section property", "Fill colour property", "Outline colour property", "Markers", "Marker list" };
+	inline const char* const Titles[] = { "General", "World file", "Reveal mode", "Unexplored opacity (%)", "Minimap detail", "Style", "Room background", "Show Tiled layers as room background", "Room background layers", "Fill colour", "Fill opacity (%)", "", "Outline", "Outline width", "Outline colour", "Outline opacity (%)", "", "Minimap background", "Background colour", "Background opacity (%)", "", "View", "Minimum zoom", "Maximum zoom", "Keep view inside", "Tiled properties", "Solid Tiled layers", "Solid Tiled object property", "Section property", "Fill colour property", "Outline colour property", "Markers", "Marker list" };
 }

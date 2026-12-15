@@ -85,6 +85,7 @@ std::string saveState(World& world, const Markers& markers) {
 	}
 	for (const MarkerRule& r : markers.rules) { out += ";T," + std::to_string(r.matchBy) + "," + escape(r.value) + "," + escape(r.marker); }
 	for (const auto& v : markers.visibility) { out += ";V," + escape(v.first) + "," + std::to_string((int)v.second); }
+	for (const std::string& m : markers.invisible) { out += ";H," + escape(m) + ",1"; }
 	return out;
 }
 
@@ -97,6 +98,7 @@ bool loadState(World& world, Markers& markers, const std::string& text, std::str
 		const std::vector<std::string> f = split(items[i], ',');
 		if (f.size() < 3) { continue; }
 		if (f[0] == "T" && f.size() >= 4) { markers.setRule(std::atoi(f[1].c_str()) == 1 ? 1 : 0, unescape(f[2]), unescape(f[3])); continue; }
+		if (f[0] == "H") { markers.invisible.insert(lowerCase(unescape(f[1]))); continue; }
 		if (f[0] == "V") {
 			const int v = std::atoi(f[2].c_str());
 			if (v >= 0 && v <= 4) { markers.visibility[unescape(f[1])] = (MarkerVisibility)v; }

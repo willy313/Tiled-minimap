@@ -5,8 +5,9 @@
 //                                               tiles: run-length bytes (state | (run length - 1) << 2), base64
 //   S,<map name>,<Tiled object ID>,<1 or 0>      a Tiled object switched solid or open by the game
 //   O,<map name>,<Tiled object ID>,<marker>      the marker the game gave a Tiled object (blank = none)
-//   T,<0 = class, 1 = name>,<value>,<marker>     'Show Tiled objects as marker'
-//   V,<marker>,<visibility>                      'Set marker visibility'
+//   T,<0 = class, 1 = name>,<value>,<marker>     'Add marker on Tiled objects by class or name'
+//   V,<marker>,<visibility>                      a marker's visibility (Markers window, or 'Set marker visibility')
+//   H,<marker>,1                                 'Make marker invisible'
 // Maps are found by name and objects by Tiled object ID, so the text still loads after maps are added or reordered.
 // A map whose size changed loses its tiles (its flags are kept).
 #pragma once

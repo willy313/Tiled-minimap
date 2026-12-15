@@ -58,6 +58,7 @@ void Markers::collect(World& world, const View& view, double margin, const std::
 		const int objectRoom = room;
 		if (name.empty()) { return; }
 		const std::string marker = lowerCase(name);
+		if (invisible.count(marker)) { return; }
 		const MarkerVisibility v = visibilityOf(marker);
 		switch (v) {
 		case MarkerVisibility::Hidden: return;

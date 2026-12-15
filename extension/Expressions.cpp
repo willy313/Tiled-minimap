@@ -48,7 +48,7 @@ int Extension::TiledObjectAt(int x, int y)
 	return -1;
 }
 
-// The marker the Tiled object shows (set by 'Set Tiled object marker', else by 'Show Tiled objects'); blank if none.
+// The marker the Tiled object shows (set by 'Change marker on one Tiled object', else by 'Add marker on Tiled objects by class or name'); blank if none.
 const TCHAR* Extension::TiledObjectMarker(int id, const TCHAR* map)
 {
 	const std::string n = DarkEdif::TStringToUTF8(map);

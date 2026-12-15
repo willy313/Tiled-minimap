@@ -48,11 +48,10 @@ std::wstring GetText(HWND h)
 const wchar_t* const kVisibility[] = {
 	L"Always",
 	L"When its map is discovered",
-	L"When its spot is discovered",
+	L"When its position is discovered",
 	L"Always, kept at the edge",
 	L"Hidden",
 };
-const wchar_t* const kVisibilityShort[] = { L"Always", L"Map discovered", L"Spot discovered", L"Always, at edge", L"Hidden" };
 const wchar_t* const kShowBy[] = { L"No, only events place it", L"By Tiled class", L"By Tiled object name" };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -431,7 +430,7 @@ struct Tip { int info; int label; const wchar_t* text; };
 const Tip kTips[] = {
 	{ IdListInfo, IdListLabel,
 		L"Each marker is a named picture for the minimap, up to 64.\r\n\r\n"
-		L"Events show a marker by its name (Show marker at object, Set marker visibility, ...), and Tiled objects of your "
+		L"Events show a marker by its name (Add marker on Fusion object, Make marker invisible, ...), and Tiled objects of your "
 		L"maps can show one by themselves (see Show on Tiled objects).\r\n\r\n"
 		L"The list is saved with this object. When several Tiled Minimap objects are used, the first one created sets up "
 		L"each marker." },
@@ -440,8 +439,8 @@ const Tip kTips[] = {
 		L"Letter case is ignored (Chest and chest are the same marker), so every marker needs a different name.\r\n\r\n"
 		L"If you rename a marker, change the events that use the old name too." },
 	{ IdPictureInfo, IdPictureLabel,
-		L"The picture drawn on the minimap at the marker's spot, at its own size (it is not scaled with the minimap).\r\n\r\n"
-		L"The hot spot (the blue cross) is the point placed on the spot: put it on the tip of a pin, or in the middle of "
+		L"The picture drawn on the minimap at the marker's position, at its own size (it is not scaled with the minimap).\r\n\r\n"
+		L"The hot spot (the blue cross) is the point placed on the position: put it on the tip of a pin, or in the middle of "
 		L"an icon.\r\n\r\n"
 		L"Edit picture opens Fusion's picture editor, where you can draw or import an image and move its hot spot. "
 		L"New markers start with a red map pin." },
@@ -449,10 +448,11 @@ const Tip kTips[] = {
 		L"When the marker is drawn:\r\n\r\n"
 		L"\x2022 Always: from the start, even on undiscovered parts of the map.\r\n"
 		L"\x2022 When its map is discovered: once the player has seen any part of the map it is on.\r\n"
-		L"\x2022 When its spot is discovered: once the player has seen the spot itself (the default).\r\n"
-		L"\x2022 Always, kept at the edge: always, and held at the edge of the minimap when its spot is outside the view, "
+		L"\x2022 When its position is discovered: once the player has seen the position itself (the default).\r\n"
+		L"\x2022 Always, kept at the edge: always, and held at the edge of the minimap when its position is outside the view, "
 		L"so it points the way (quest goals).\r\n"
-		L"\x2022 Hidden: not drawn, until the Set marker visibility action changes it." },
+		L"\x2022 Hidden: not drawn.\r\n\r\n"
+		L"The Make marker invisible action hides a marker whatever its visibility, until Make marker reappear." },
 	{ IdMatchInfo, IdMatchLabel,
 		L"Places this marker by itself on objects of your Tiled maps, so you don't need an event for each one:\r\n\r\n"
 		L"\x2022 No: only events place this marker.\r\n"
@@ -461,7 +461,7 @@ const Tip kTips[] = {
 		L"A Tiled object can show one marker, so two markers cannot match the same class or name." },
 	{ IdValueInfo, IdValueLabel,
 		L"The class or object name to look for, as written in Tiled, for example chest. Letter case is ignored.\r\n\r\n"
-		L"Every matching object on every map of the world shows this marker." },
+		L"Every matching object on every map of the world shows this marker. The action Add marker on Tiled objects by class or name does the same from events." },
 };
 
 struct State
@@ -503,13 +503,13 @@ std::wstring Summary(const MarkerSlot& m)
 	static const wchar_t* const when[] = {
 		L" is always drawn.",
 		L" is drawn once its map is discovered.",
-		L" is drawn once its spot is discovered.",
+		L" is drawn once its position is discovered.",
 		L" is always drawn, and kept at the minimap's edge when it is out of view.",
-		L" is hidden until an event changes its visibility.",
+		L" is hidden.",
 	};
 	s += when[m.visibility <= 4 ? m.visibility : 2];
 	if (m.showBy == MarkerSlots::ShowNone)
-		s += L" Events place it, for example with Show marker at object.";
+		s += L" Events place it, for example with Add marker on Fusion object.";
 	else if (value.empty())
 		s += m.showBy == MarkerSlots::ShowByClass ? L" Type the Tiled class to match." : L" Type the Tiled object name to match.";
 	else
@@ -666,7 +666,7 @@ void DrawRow(State& st, const DRAWITEMSTRUCT& di)
 	const std::wstring shown = name.empty() ? L"(no name)" : Wide(name);
 	DrawTextW(di.hDC, shown.c_str(), (int)shown.size(), &text, DT_LEFT | DT_BOTTOM | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
 
-	std::wstring detail = kVisibilityShort[m.visibility <= 4 ? m.visibility : 2];
+	std::wstring detail = kVisibility[m.visibility <= 4 ? m.visibility : 2];
 	const std::string value = MarkerSlots::GetText(m.tiledValue);
 	if (m.showBy != MarkerSlots::ShowNone)
 		detail += (m.showBy == MarkerSlots::ShowByClass ? L"  \x00B7  class " : L"  \x00B7  name ") + (value.empty() ? L"?" : Wide(value));

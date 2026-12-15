@@ -32,7 +32,7 @@ blank). A new game starts with *Exploration > Reset exploration*.
 The extension's names keep to four words:
 
 - A **map** is one Tiled map (`map1.tmx`). The **current map** is the one this Fusion frame shows: map positions (of the player,
-  of *Center view on*, of the position expressions and conditions) are inside it, or world positions when it is the whole world.
+  of *Centre view on*, of the position expressions and conditions) are inside it, or world positions when it is the whole world.
 - The **world** is all the maps together, as placed by the `.world` file.
 - The **minimap** is what this object draws: its size, view and background.
 - **Exploration** is what the player has found so far: the discovered places, and what the save actions keep.
@@ -40,12 +40,14 @@ The extension's names keep to four words:
 Other words:
 
 - A **room** is the open space inside the walls; the *Room background* fills it.
-- A **marker** is a named picture (a map pin until it is given one). Markers show Tiled objects (*Show Tiled objects as marker* picks them by class or name, in every
-  map), Fusion objects (*Show marker at Fusion object*, one marker per instance, following it) and the player.
-- *Set Tiled object marker* gives one Tiled object another marker: a chest shown as `chest closed` becomes `chest open`, and a blank
-  name hides it. `TiledObjectMarker$(` gives the marker an object shows.
+- A **marker** is a named picture (a map pin until it is given one). Markers show Tiled objects (*Add marker on Tiled objects by
+  class or name*, in every map), Fusion objects (*Add marker on Fusion object*, one marker per instance, following it) and the
+  player. *Add marker on Tiled objects by class or name* is a rule: it also covers maps not read yet; running it again for the
+  same class or name replaces the marker, and a blank marker name removes the rule.
+- *Change marker on one Tiled object* gives one Tiled object (by its ID) another marker: a chest shown as `chest closed` becomes
+  `chest open`, and a blank name hides it. `TiledObjectMarker$(` gives the marker an object shows.
 - **Solid** tiles are walls: they stop sight and are drawn as walls. Static walls come from the solid Tiled layers; walls that can
-  change (doors) are Tiled objects with the solid object property, switched with *Change Tiled object solid state*.
+  change (doors) are Tiled objects with the solid object property, switched with *Make Tiled object solid* and *Make Tiled object open*.
 
 ## Markers
 
@@ -58,7 +60,7 @@ tip explains it, and a sentence under the fields says what the marker will do.
 | --- | --- |
 | Name | The name used in the event editor (matched ignoring letter case, so every marker needs its own) |
 | Picture | Drawn unscaled with its hot spot (the blue cross) on the marker's position. New markers start with a red map pin; *Edit picture...* opens Fusion's picture editor |
-| Visibility | Always, when its map is discovered, when its spot is discovered (the default), always and kept at the edge of the minimap, or hidden |
+| Visibility | Always, When its map is discovered, When its position is discovered (the default), Always, kept at the edge (of the minimap), or Hidden |
 | Match | *By Tiled class* or *By Tiled object name*: Tiled objects with the class or name below show this marker, in every map |
 | Class / Object name | The class or object name to match (letter case ignored) |
 
@@ -68,9 +70,11 @@ its pictures are kept in the application's image bank. Each marker has its own c
 editing one never changes another.
 
 Each marker is set up by the first object created with it; minimap objects in later frames do not change a marker that is already
-known, so changes made by actions stay. The actions (*Set marker visibility*, *Show Tiled objects as marker*) change markers while
-the game runs, including ones that are not in the list. (*Set marker image* is no longer in the menu, since the Markers window sets
-pictures; events that already use it still work.)
+known, so changes made by actions stay. The actions (*Add marker on Tiled objects by class or name*, *Make marker invisible*)
+change markers while the game runs, including ones that are not in the list. *Make marker invisible* hides a marker whatever its
+visibility; *Make marker reappear* draws it again with the visibility from the Markers window. Both are saved with the
+exploration. (*Set marker image* and *Set marker visibility* are no longer in the menu, since the Markers window sets pictures
+and visibility; events that already use them still work.)
 
 Objects saved before the Markers window existed (when the markers were a list in the Properties panel) open with an empty list:
 add their markers again in the window.
@@ -98,25 +102,25 @@ groups are found. Tilesets and their images are only read for *Show Tiled layers
 
 ## Reveal and style
 
-- Each tile is hidden, *known* (revealed by an action, drawn at the **Known opacity**) or *visited* (seen by the player).
-- **Reveal mode**: *As visited* reveals everything inside the Fusion window (it works without a player object). *Sight* reveals what the player can see: a flood fill
+- Each tile is hidden, *known* (revealed by an action, drawn at the **Unexplored opacity**) or *visited* (seen by the player).
+- **Reveal mode** (`"as visited"`, `"sight"` or `"by action only"` in *Set reveal mode*): *As visited* reveals everything inside the Fusion window (it works without a player object). *Sight* reveals what the player can see: a flood fill
   from the player's tile through tiles that are not solid, inside the Fusion window; it crosses into neighbouring maps and also
   reveals the walls it touches. *By action only* leaves it to *Reveal map / section / whole world*, which work in every mode.
 - **Minimap detail**: *Tiles with walls* draws every tile and leaves walls out (outlined), so rooms show their shape; *Tiles without
   walls* draws the discovered area as plain shapes; *Screens* draws one block per Fusion-window-sized part of a map, the classic
-  room grid (no walls). *Set minimap detail* changes it while the game runs. (*Set show walls* and *Set block size* did this before;
+  room grid (no walls). *Set minimap detail* changes it while the game runs (`"tiles with walls"`, `"tiles without walls"` or `"screens"`). (*Set show walls* and *Set block size* did this before;
   they are no longer in the menu, but events that use them still work.)
-- **Properties panel**: *General* holds the world file, reveal mode, known opacity and minimap detail. *Style* has three folders:
+- **Properties panel**: *General* holds the world file, reveal mode, unexplored opacity and minimap detail. *Style* has three folders:
   *Room background* (Tiled layers, fill colour and opacity), *Outline* (width, colour, opacity) and *Minimap background* (the
   colour and opacity of the whole minimap rectangle, behind the maps; *Set minimap background* changes it while the game runs).
   *View* holds the zoom limits and **Keep view inside** (see View below).
-- **Known opacity** fades places revealed by an action but not seen yet: their fill, tiles and outline.
+- **Unexplored opacity** fades places revealed by an action that the player hasn't explored yet: their fill, tiles and outline.
 - **Room background**: discovered places are filled with the **Fill colour** at the **Fill opacity**. With **Show Tiled layers
   as room background** checked, the map's own tile and image layers are drawn over the fill, one dot per tile position in the
   average colour of what Tiled draws there (see-through pixels count less, so a tile that is half empty is half see-through,
   and shows the fill), walls included. The fill itself stays inside the walls. Fill opacity 0 shows the tiles only. **Room background layers** names the layers to use
-  (comma-separated, drawn in the map's order); blank uses every visible tile and image layer. *Set room background* changes
-  both while the game runs, *Set opacity* the fill and outline opacity.
+  (comma-separated, drawn in the map's order); blank uses every visible tile and image layer. *Show Tiled layers as room background* and
+  *Show fill colour only as room background* change it while the game runs, *Set opacity* the fill and outline opacity.
   - Tiles from a tileset image or a collection of images (including a part of an image) work. A tile bigger than the map's
     tiles covers every position it reaches, from the bottom-left corner of its place and moved by the tileset's offset, as in
     Tiled; with the tileset's render size set to *Map grid size* it fills one position. Bigger tiles that are flipped are
@@ -132,22 +136,23 @@ groups are found. Tilesets and their images are only read for *Show Tiled layers
     to decode; drawing costs about the same as the fill colour.
   - A map whose tileset or image cannot be read fires **On error** once (`Error$(` names the file) and is drawn with the fill
     colour.
-- **Colours**: each part (fill, outline) comes from, in order of precedence, *Set colours* for the map, the map's Tiled colour
-  properties, *Set colours* for its section, then everywhere (the Fill and Outline colour properties). -1 = none.
-- **Marker visibility**: always, when its map is discovered, when its spot is discovered (the default), always and kept at the edge
-  of the minimap, or hidden.
+- **Colours**: each part (fill, outline) comes from, in order of precedence, *Set map colours*, the map's Tiled colour
+  properties, *Set section colours*, then everywhere (the Fill and Outline colour properties, or *Set colours everywhere*). -1 = none.
+- **Marker visibility**: Always, When its map is discovered, When its position is discovered (the default), Always, kept at the
+  edge (of the minimap), or Hidden.
 - **Minimap positions** (`MinimapXOf(`, `MapXAt(`, `MapAt$(`, `SectionAt$(`) are Fusion frame coordinates on the layer of the
   minimap object. Put your own Fusion object on the same layer at `MinimapXOf(x)`, `MinimapYOf(y)` to show it on the minimap;
   use `MapXAt(XMouse)` to find the map position that was clicked. (`MapXAt(` and `MapYAt(` were called `GameXAt(` and `GameYAt(`.)
 
 ## View
 
-*Set zoom*, *Zoom by*, *Pan by*, *Center view on*, *Keep view centred on player* and *Fit whole world in view* move the view.
+*Set zoom*, *Zoom by*, *Pan by*, *Centre view on*, *Keep view centred on the player* (until *Stop centring view on player*) and
+*Fit whole world in view* move the view.
 The **View** group of the Properties panel limits it, and *Set view limits* changes the limits while the game runs:
 
 - **Minimum zoom** and **Maximum zoom**, in minimap pixels per world pixel (0.1 shows the world at a tenth of its size). 0 = no
   limit.
-- **Keep view inside**: *World* (the default) stops panning, zooming, following and centring at the edge of the world; *Explored
+- **Keep view inside** (`"nothing"`, `"world"` or `"explored area"` in the action): *World* (the default) stops panning, zooming, following and centring at the edge of the world; *Explored
   area* at the edge of the box around the discovered places (no limit until something is discovered); *Nothing* lets the view go
   anywhere. An area smaller than the minimap is centred in it.
 
@@ -195,12 +200,13 @@ Fast travel to a save point: on a click where `TiledObjectOnMinimapAt(XMouse, YM
 *Save exploration* writes a file (folders are created); *Load exploration* reads it. `ExplorationText$(` gives the same
 contents as one line of text, for games with their own save system; *Load exploration from text* puts it back. It holds the
 discovered tiles, which maps were entered or revealed, the solid objects switched on or off, the markers given to Tiled objects,
-which Tiled objects are shown as which marker and the marker visibilities. Maps are stored by name and objects by Tiled object ID, so a save
+which Tiled objects are shown as which marker, the marker visibilities and the markers made invisible. Maps are stored by name and objects by Tiled object ID, so a save
 still loads after you add maps. Markers of Fusion objects and the player are not saved: the frame's events set them.
 
 ## Errors
 
-Actions with a bad argument, and maps that cannot be read, fire **On error**; `Error$(` gives the message. `DebugInfo$(` shows the
+Actions with a bad argument, and maps that cannot be read, fire **On error**; `Error$(` (*Get last error*) gives the message.
+Choices in action parameters are words (`"sight"`, `"class"`), matched ignoring letter case. `DebugInfo$(` shows the
 build, what was loaded, the view, and draw counters, which helps when something does not appear.
 
 ## Building and testing

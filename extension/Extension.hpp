@@ -159,6 +159,7 @@ public:
 	int MapParam(const TCHAR* name, const char* what);         // map index (blank = the current map), or -1 (and an error)
 	bool CheckObject(int map, int id, const char* what);       // the map has that Tiled object (else an error)
 	void TiledNamesChanged();
+	void SetObjectSolid(int id, const TCHAR* map, bool solid, const char* what);
 	void ReadMarkerProperties(const EDITDATA* edPtr);   // the Markers window (EDITDATA::markers)
 	bool SetPicture(const std::string& marker, std::uint16_t imageId, int hotX, int hotY);   // hotX < 0: the image's own hot spot
 	const Session::Picture& DefaultPicture();
@@ -173,7 +174,7 @@ public:
 	void SetCurrentMap(const TCHAR* name);
 	void SetMarkerImage(const TCHAR* name, RunObject* object);
 	void SetMarkerVisibility(const TCHAR* name, int visibility);
-	void ShowTiledObjects(int matchBy, const TCHAR* value, const TCHAR* marker);
+	void ShowTiledObjects(const TCHAR* matchBy, const TCHAR* value, const TCHAR* marker);
 	void SetTiledObjectMarker(int id, const TCHAR* marker, const TCHAR* map);
 	void SetPlayerObject(RunObject* object, const TCHAR* marker);
 	void ShowMarkerAtObject(const TCHAR* marker, RunObject* object);
@@ -182,16 +183,16 @@ public:
 	void RevealSection(const TCHAR* section);
 	void RevealAll();
 	void ResetExploration();
-	void SetRevealMode(int mode);
+	void SetRevealMode(const TCHAR* mode);
 	void SetShowWalls(int show);
 	void SetBlockSize(int tiles);
-	void SetColors(int where, const TCHAR* name, int fill, int outline);
+	void SetColors(int fill, int outline);
 	void SetOutlineWidth(int width);
 	void SetKnownOpacity(int opacity);
 	void SetMinimapBackground(int color, int opacity);
 	void SetCollisionLayers(const TCHAR* names);
 	void SetSolidObjectProperty(const TCHAR* name);
-	void SetTiledObjectSolid(int id, int solid, const TCHAR* map);
+	void SetTiledObjectSolid(int id, const TCHAR* map);
 	void SetSectionProperty(const TCHAR* name);
 	void SetFillColourProperty(const TCHAR* name);
 	void SetOutlineColourProperty(const TCHAR* name);
@@ -199,16 +200,23 @@ public:
 	void ZoomBy(float factor);
 	void PanBy(int dx, int dy);
 	void CenterOn(int x, int y);
-	void FollowPlayer(int follow);
+	void FollowPlayer();
 	void FitWorld();
 	void SetMinimapSize(int w, int h);
 	void SaveExploration(const TCHAR* path);
 	void LoadExploration(const TCHAR* path);
 	void LoadExplorationText(const TCHAR* text);
-	void SetRoomBackground(int mode, const TCHAR* layers);
+	void SetRoomBackground(const TCHAR* layers);
 	void SetOpacity(int fill, int outline);
-	void SetMinimapDetail(int detail);
-	void SetViewLimits(float minimum, float maximum, int keepInside);
+	void SetMinimapDetail(const TCHAR* detail);
+	void SetViewLimits(float minimum, float maximum, const TCHAR* keepInside);
+	void MakeMarkerInvisible(const TCHAR* name);
+	void MakeMarkerReappear(const TCHAR* name);
+	void SetSectionColors(const TCHAR* section, int fill, int outline);
+	void SetMapColors(const TCHAR* map, int fill, int outline);
+	void MakeTiledObjectOpen(int id, const TCHAR* map);
+	void ShowFillColourOnly();
+	void StopFollowingPlayer();
 
 	// ======================================
 	// Conditions

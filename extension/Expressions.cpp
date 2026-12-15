@@ -153,8 +153,13 @@ int Extension::TiledObjectY(int id, const TCHAR* map)
 ///
 
 const TCHAR* Extension::CurrentWorld() { return Text(world().isLoaded() ? session->worldPath : std::string()); }
-const TCHAR* Extension::TriggeringMap() { return Text(triggeringMap); }
-const TCHAR* Extension::TriggeringSection() { return Text(triggeringSection); }
+const TCHAR* Extension::LastDiscoveredMap() { return Text(session->lastDiscoveredMap); }
+const TCHAR* Extension::LastDiscoveredSection() { return Text(session->lastDiscoveredSection); }
+
+const TCHAR* Extension::CurrentSection()
+{
+	return Text(currentMap >= 0 && currentMap < (int)world().rooms.size() && world().ensureLoaded(currentMap) ? world().rooms[currentMap].section : std::string());
+}
 
 static float Percent(long long visited, long long total) { return total > 0 ? (float)(100.0 * visited / total) : 0.0f; }
 

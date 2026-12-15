@@ -784,7 +784,7 @@ static void testViewLimits() {
 	CHECK(ext2.minZoom == 0.75f && ext2.maxZoom == 3 && ext2.keepInside == 2 && ext2.Zoom() == 0.75f);
 }
 
-// "On map discovered" and "On map entered", with the map in TriggeringMap$
+// "On map/section discovered" and "On map/section entered"; LastDiscoveredMap$ / LastDiscoveredSection$
 static void testMapTriggers() {
 	newApp("A");
 	EDITDATA ed = newObject(200, 100);
@@ -794,10 +794,11 @@ static void testMapTriggers() {
 	Extension ext(&obj, &ed, nullptr);
 	std::vector<std::string> fired;
 	ext.Runtime.onEvent = [&](int id) {
-		if (id == CondId::OnMapDiscovered) { fired.push_back("discovered " + std::string(ext.TriggeringMap())); }
-		if (id == CondId::OnMapEntered) { fired.push_back("entered " + std::string(ext.TriggeringMap())); }
-		if (id == CondId::OnSectionDiscovered) { fired.push_back("section discovered " + std::string(ext.TriggeringSection()) + " by " + ext.TriggeringMap()); }
-		if (id == CondId::OnSectionEntered) { fired.push_back("section entered " + std::string(ext.TriggeringSection())); }
+		const auto entered = [&]() { return ext.world().rooms[ext.enteredMap].name; };   // the player's map (the current map in a one-map frame)
+		if (id == CondId::OnMapDiscovered) { fired.push_back("discovered " + std::string(ext.LastDiscoveredMap())); }
+		if (id == CondId::OnMapEntered) { fired.push_back("entered " + entered()); }
+		if (id == CondId::OnSectionDiscovered) { fired.push_back("section discovered " + std::string(ext.LastDiscoveredSection()) + " by " + ext.LastDiscoveredMap()); }
+		if (id == CondId::OnSectionEntered) { fired.push_back("section entered " + ext.world().rooms[ext.enteredMap].section); }
 	};
 	CHECK(ext.OnMapEntered() && ext.OnMapDiscovered() && ext.OnSectionEntered() && ext.OnSectionDiscovered());
 	RunObject player;
@@ -821,6 +822,8 @@ static void testMapTriggers() {
 	player.ho.x = 1000;
 	ext.Handle();
 	CHECK((fired == std::vector<std::string>{ "entered a" }));
+	CHECK(std::string(ext.LastDiscoveredMap()) == "b" && std::string(ext.LastDiscoveredSection()) == "castle");   // kept after the events
+	CHECK(std::string(ext.CurrentMap()) == "a" && std::string(ext.CurrentSection()) == "castle");
 	fired.clear();
 	// Reveal actions fire "On map discovered" on the next Handle()
 	ext.RevealMap(_T("c"));
@@ -828,10 +831,12 @@ static void testMapTriggers() {
 	CHECK(fired.empty());
 	ext.Handle();
 	CHECK((fired == std::vector<std::string>{ "section discovered caves by c", "discovered c" }));
+	CHECK(std::string(ext.LastDiscoveredMap()) == "c" && std::string(ext.LastDiscoveredSection()) == "caves");
 	fired.clear();
 	// Loading an exploration does not fire; resetting it and discovering again does
 	const std::string saved = ext.ExplorationText();
 	ext.ResetExploration();
+	CHECK(std::string(ext.LastDiscoveredMap()).empty() && std::string(ext.LastDiscoveredSection()).empty());
 	ext.Handle();
 	CHECK(fired.empty());
 	ext.LoadExplorationText(saved.c_str());
@@ -851,9 +856,9 @@ static void testMapTriggers() {
 	// Without a player object: the current map counts as entered
 	fired.clear();
 	Extension noPlayer(&obj, &ed, nullptr);
-	noPlayer.Runtime.onEvent = [&](int id) { if (id == CondId::OnMapEntered) { fired.push_back("entered " + std::string(noPlayer.TriggeringMap())); } };
+	noPlayer.Runtime.onEvent = [&](int id) { if (id == CondId::OnMapEntered) { fired.push_back("entered " + std::string(noPlayer.CurrentMap()) + " " + noPlayer.CurrentSection()); } };
 	noPlayer.Handle();
-	CHECK((fired == std::vector<std::string>{ "entered a" }));
+	CHECK((fired == std::vector<std::string>{ "entered a castle" }));
 }
 
 // "Object overlaps marker on minimap" and the expressions for markers on the minimap

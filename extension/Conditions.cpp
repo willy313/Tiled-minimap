@@ -38,7 +38,8 @@ bool Extension::IsSectionDiscovered(const TCHAR* section)
 
 bool Extension::IsWorldDiscovered() { return world().isLoaded() && minimap::isWorldDiscovered(world()); }
 
-// Triggered from Handle(); TriggeringMap$ and TriggeringSection$ give the map and its section
+// Triggered from Handle(). LastDiscoveredMap$ / LastDiscoveredSection$ give what was discovered; for the entered events,
+// CurrentMap$ / CurrentSection$ give where the player is (one map per frame)
 bool Extension::OnSectionDiscovered() { return true; }
 bool Extension::OnSectionEntered() { return true; }
 
@@ -48,7 +49,7 @@ bool Extension::IsDiscoveredAt(int x, int y)
 	return ToWorld(x, y, wx, wy) && minimap::isRevealedAt(world(), wx, wy);
 }
 
-// Triggered from Handle(); TriggeringMap$ gives the map
+// Triggered from Handle(), see OnSectionDiscovered
 bool Extension::OnMapEntered() { return true; }
 bool Extension::OnMapDiscovered() { return true; }
 

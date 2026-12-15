@@ -95,8 +95,9 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	LinkExpression(18, MapExploredPercent);
 	LinkExpression(19, SectionExploredPercent);
 	LinkExpression(20, SectionAt);
-	LinkExpression(21, TriggeringMap);
-	LinkExpression(22, TriggeringSection);
+	LinkExpression(21, LastDiscoveredMap);
+	LinkExpression(22, LastDiscoveredSection);
+	LinkExpression(23, CurrentSection);
 	// END LINKS
 
 	const auto& props = edPtr->Props;
@@ -567,17 +568,15 @@ REFLAG Extension::Handle()
 		const auto sectionOf = [&](int r) { return world().ensureLoaded(r) ? world().rooms[r].section : std::string(); };
 		for (int r : discovered)
 		{
-			triggeringMap = world().rooms[r].name;
-			triggeringSection = sectionOf(r);
-			if (!triggeringSection.empty() && sectionsKnown.insert(minimap::lowerCase(triggeringSection)).second)
+			session->lastDiscoveredMap = world().rooms[r].name;
+			session->lastDiscoveredSection = sectionOf(r);
+			if (!session->lastDiscoveredSection.empty() && sectionsKnown.insert(minimap::lowerCase(session->lastDiscoveredSection)).second)
 				Runtime.GenerateEvent(CondId::OnSectionDiscovered);
 			Runtime.GenerateEvent(CondId::OnMapDiscovered);
 		}
 		if (entered)
 		{
-			triggeringMap = world().rooms[in].name;
-			triggeringSection = sectionOf(in);
-			const std::string key = minimap::lowerCase(triggeringSection);
+			const std::string key = minimap::lowerCase(sectionOf(in));
 			const bool newSection = !key.empty() && key != enteredSection;
 			enteredSection = key;
 			if (newSection)

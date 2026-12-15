@@ -136,11 +136,11 @@
 				],
 				[
 					20,
-					"Set Tiled layers as solid"
+					"Assign Tiled layers as solid"
 				],
 				[
 					21,
-					"Set Tiled objects as solid"
+					"Assign Tiled objects as solid"
 				],
 				[
 					22,
@@ -272,7 +272,6 @@
 					1,
 					"Map has been discovered"
 				],
-				"Separator",
 				[
 					10,
 					"All maps in world have been discovered"
@@ -305,14 +304,9 @@
 					0,
 					"Get current map"
 				],
-				"Separator",
 				[
-					21,
-					"Get triggering map"
-				],
-				[
-					22,
-					"Get triggering section"
+					23,
+					"Get current section"
 				]
 			],
 			[
@@ -366,6 +360,15 @@
 				[
 					18,
 					"Get map explored percent"
+				],
+				"Separator",
+				[
+					22,
+					"Get name of last discovered section"
+				],
+				[
+					21,
+					"Get name of last discovered map"
 				]
 			],
 			[
@@ -1153,11 +1156,15 @@
 				]
 			},
 			{
-				"Title": "TriggeringMap$(",
+				"Title": "LastDiscoveredMap$(",
 				"Returns": "Text"
 			},
 			{
-				"Title": "TriggeringSection$(",
+				"Title": "LastDiscoveredSection$(",
+				"Returns": "Text"
+			},
+			{
+				"Title": "CurrentSection$(",
 				"Returns": "Text"
 			}
 		],

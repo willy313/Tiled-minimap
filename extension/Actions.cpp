@@ -31,6 +31,8 @@ void Extension::LoadWorld(const TCHAR* path)
 		return SetError(error);
 	}
 	session->worldPath = p;
+	session->lastDiscoveredMap.clear();
+	session->lastDiscoveredSection.clear();
 	enteredMap = -2;
 	enteredSection.clear();
 	exploredBounds.clear();
@@ -152,6 +154,8 @@ void Extension::ResetExploration()
 	minimap::resetReveal(world());
 	explorer.invalidate();
 	SyncDiscovered();
+	session->lastDiscoveredMap.clear();
+	session->lastDiscoveredSection.clear();
 }
 
 void Extension::SetRevealMode(int mode)

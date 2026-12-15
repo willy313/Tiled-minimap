@@ -66,6 +66,8 @@ public:
 		Picture defaultPicture;                    // the map pin, for markers without a picture of their own
 		std::set<std::string> knownMarkers;        // set up from an object's Markers list already (lower case)
 		std::set<int> reportedMapErrors, reportedPictureErrors;
+		// The map discovered last and its section (LastDiscoveredMap$, LastDiscoveredSection$); kept between frames
+		std::string lastDiscoveredMap, lastDiscoveredSection;
 	};
 	Session* session = nullptr;
 	minimap::World& world() { return session->world; }
@@ -97,12 +99,11 @@ public:
 	struct ObjectMarker { int fixed; std::string marker; double x, y; };
 	std::vector<ObjectMarker> objectMarkers;
 
-	// "On map entered" and "On map discovered": the map the player is in (-2 = none yet), the maps known to be discovered
-	// (fired once each, from Handle()), and the map of the event being fired (TriggeringMap$)
+	// "On map/section entered" and "On map/section discovered": the map and section the player is in (-2 / blank = none
+	// yet), and the maps known to be discovered (each fires once, from Handle())
 	int enteredMap = -2;
 	std::string enteredSection;                  // lower case, blank = none
 	std::vector<char> knownDiscovered;
-	std::string triggeringMap, triggeringSection;
 	void SyncDiscovered();                       // takes what is discovered now as known, without firing
 
 	// Errors: Error$ gives the last one; "On error" fires once for each, from Handle()
@@ -249,8 +250,9 @@ public:
 	float MapExploredPercent(const TCHAR* map);
 	float SectionExploredPercent(const TCHAR* section);
 	const TCHAR* SectionAt(int x, int y);
-	const TCHAR* TriggeringMap();
-	const TCHAR* TriggeringSection();
+	const TCHAR* LastDiscoveredMap();
+	const TCHAR* LastDiscoveredSection();
+	const TCHAR* CurrentSection();
 
 	// ======================================
 	// Runtime

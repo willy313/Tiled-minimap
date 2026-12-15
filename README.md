@@ -183,7 +183,10 @@ Fast travel to a save point: on a click where `TiledObjectOnMinimapAt(XMouse, YM
 - Checks: **Map has been discovered**, **Section has been discovered** (some map of it), **All maps in section have been
   discovered**, **All maps in world have been discovered** and **Position has been discovered**. A map counts as discovered once
   some of it was seen or revealed by an action. A blank map or section name means the current map, or its section.
-- `TriggeringMap$(` and `TriggeringSection$(` give the map of the event and its section. `MapExploredPercent(map)` and `SectionExploredPercent(section)` give how much of a
+- `LastDiscoveredMap$(` and `LastDiscoveredSection$(` give the map discovered last and its section; read them in *On map
+  discovered* or at any time later (they are cleared when the exploration is reset). In *On map entered* and *On section
+  entered*, `CurrentMap$(` and `CurrentSection$(` give where the player is (with one map per frame).
+- `MapExploredPercent(map)` and `SectionExploredPercent(section)` give how much of a
   map or section was visited (blank = the current map, or its section); `ExploredPercent(` gives it for the whole world, and
   `CurrentWorld$(` the world file that is loaded.
 

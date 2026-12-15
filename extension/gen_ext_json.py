@@ -53,8 +53,8 @@ act("Style", "SetOutlineWidth", "Set outline width", "Set outline width to %0", 
 act("Style", "SetKnownOpacity", "Set known opacity", "Set known opacity to %0", (I, "Opacity 0 to 100 of places revealed by an action but not seen yet (overrides the property)"))
 act("Style", "SetMinimapBackground", "Set minimap background", "Set minimap background colour to %0, opacity %1", (I, "Background colour, behind the maps (overrides the property)"), (I, "Background opacity 0 to 100 (0 = no background)"))
 
-act("Tiled properties", "SetCollisionLayers", "Set Tiled layers as solid", "Set solid Tiled layers to %0", (T, "Tile layer names, separated by commas (overrides the property)"))
-act("Tiled properties", "SetSolidObjectProperty", "Set Tiled objects as solid", "Set solid Tiled object property to %0", (T, "Object property name (bool) (overrides the property)"))
+act("Tiled properties", "SetCollisionLayers", "Assign Tiled layers as solid", "Set solid Tiled layers to %0", (T, "Tile layer names, separated by commas (overrides the property)"))
+act("Tiled properties", "SetSolidObjectProperty", "Assign Tiled objects as solid", "Set solid Tiled object property to %0", (T, "Object property name (bool) (overrides the property)"))
 act("Tiled properties", "SetTiledObjectSolid", "Change Tiled object solid state", "Set Tiled object %0 in map %2 solid: %1", (I, "Tiled object ID (an object marked with the solid object property, e.g. a door)"),
     (I, "1 = solid (blocks sight, drawn as wall), 0 = open (sight passes, drawn as open space)"), (T, "Map name (blank = the current map)"))
 act("Tiled properties", "SetSectionProperty", "Assign Tiled section property", "Set section property to %0", (T, "Map property name (string) (overrides the property)"))
@@ -123,8 +123,9 @@ exp("World", "CurrentWorld", "Get current world", "CurrentWorld$(", T)
 exp("Exploration", "MapExploredPercent", "Get map explored percent", "MapExploredPercent(", F, (T, "Map name (blank = current)"))
 exp("Exploration", "SectionExploredPercent", "Get section explored percent", "SectionExploredPercent(", F, (T, "Section name (blank = current)"))
 exp("Positions", "SectionAt", "Get section name from minimap X/Y pos", "SectionAt$(", T, (I, "X pos on minimap"), (I, "Y pos on minimap"))
-exp("World", "TriggeringMap", "Get triggering map", "TriggeringMap$(", T)
-exp("World", "TriggeringSection", "Get triggering section", "TriggeringSection$(", T)
+exp("Exploration", "LastDiscoveredMap", "Get name of last discovered map", "LastDiscoveredMap$(", T)
+exp("Exploration", "LastDiscoveredSection", "Get name of last discovered section", "LastDiscoveredSection$(", T)
+exp("World", "CurrentSection", "Get current section", "CurrentSection$(", T)
 
 # ---------------------------------------------------------------- menus: function names, "---" separator, "(Text)" greyed heading, {"sub": name, "items": [...]}
 MENUS = {
@@ -150,14 +151,13 @@ MENUS = {
                    {"sub": "Exploration", "items": [
                        "(First time discovering area)", "OnSectionDiscovered", "OnMapDiscovered", "---",
                        "(Entering area)", "OnSectionEntered", "OnMapEntered", "---",
-                       "(Check if area is discovered)", "IsSectionDiscovered", "IsMapVisited", "---",
-                       "IsWorldDiscovered", "IsSectionRevealed", "IsDiscoveredAt"]},
+                       "(Check if area is discovered)", "IsSectionDiscovered", "IsMapVisited", "IsWorldDiscovered", "IsSectionRevealed", "IsDiscoveredAt"]},
                    "---", "OnError", "---"],
     "expressions": ["---",
-                    {"sub": "World", "items": ["CurrentWorld", "CurrentMap", "---", "TriggeringMap", "TriggeringSection"]},
+                    {"sub": "World", "items": ["CurrentWorld", "CurrentMap", "CurrentSection"]},
                     {"sub": "Markers", "items": ["(Tiled objects)", "TiledObjectAt", "TiledObjectMarker", "TiledObjectX", "TiledObjectY", "---",
                                                  "(Minimap)", "MarkerOnMinimapAt", "TiledObjectOnMinimapAt"]},
-                    {"sub": "Exploration", "items": ["ExploredPercent", "SectionExploredPercent", "MapExploredPercent"]},
+                    {"sub": "Exploration", "items": ["ExploredPercent", "SectionExploredPercent", "MapExploredPercent", "---", "LastDiscoveredSection", "LastDiscoveredMap"]},
                     {"sub": "View", "items": ["Zoom"]},
                     {"sub": "Positions", "items": ["(Get minimap position from map)", "MinimapXOf", "MinimapYOf", "---",
                                                    "(Get map position from minimap)", "MapXAt", "MapYAt", "---",

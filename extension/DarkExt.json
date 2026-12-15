@@ -223,30 +223,68 @@
 		"ConditionMenu": [
 			"Separator",
 			[
-				1,
-				"Map has been visited"
+				"Markers",
+				[
+					6,
+					"Object overlaps marker on minimap"
+				]
 			],
 			[
-				2,
-				"Section is fully revealed"
-			],
-			[
-				3,
-				"Position is discovered"
-			],
-			"Separator",
-			[
-				6,
-				"Object overlaps marker on minimap"
-			],
-			"Separator",
-			[
-				4,
-				"On map entered"
-			],
-			[
-				5,
-				"On map discovered"
+				"Exploration",
+				[
+					7,
+					"First time discovering area",
+					true
+				],
+				[
+					7,
+					"On section discovered"
+				],
+				[
+					5,
+					"On map discovered"
+				],
+				"Separator",
+				[
+					8,
+					"Entering area",
+					true
+				],
+				[
+					8,
+					"On section entered"
+				],
+				[
+					4,
+					"On map entered"
+				],
+				"Separator",
+				[
+					9,
+					"Check if area is discovered",
+					true
+				],
+				[
+					9,
+					"Section has been discovered"
+				],
+				[
+					1,
+					"Map has been discovered"
+				],
+				"Separator",
+				[
+					10,
+					"All maps in world have been discovered"
+				],
+				[
+					2,
+					"All maps in section have been discovered"
+				],
+				[
+					3,
+					"Position has been discovered"
+				]
 			],
 			"Separator",
 			[
@@ -271,6 +309,10 @@
 				[
 					21,
 					"Get triggering map"
+				],
+				[
+					22,
+					"Get triggering section"
 				]
 			],
 			[
@@ -282,7 +324,7 @@
 				],
 				[
 					4,
-					"Get Tiled object ID at position"
+					"Get Tiled object ID at map position"
 				],
 				[
 					5,
@@ -304,11 +346,11 @@
 				],
 				[
 					13,
-					"Get marker name on minimap at position"
+					"Get marker name at minimap position"
 				],
 				[
 					14,
-					"Get Tiled object ID on minimap at position"
+					"Get Tiled object ID at minimap position"
 				]
 			],
 			[
@@ -831,27 +873,27 @@
 				"Triggered": true
 			},
 			{
-				"Title": "%o : Map %0 has been visited",
+				"Title": "%o : Map %0 has been discovered",
 				"Triggered": false,
 				"Parameters": [
 					[
 						"Text",
-						"Map name (the Tiled map's file name, with or without folder and extension)"
+						"Map name (blank = the current map)"
 					]
 				]
 			},
 			{
-				"Title": "%o : Section %0 is fully revealed",
+				"Title": "%o : All maps in section %0 have been discovered",
 				"Triggered": false,
 				"Parameters": [
 					[
 						"Text",
-						"Section name"
+						"Section name (blank = the current map's section)"
 					]
 				]
 			},
 			{
-				"Title": "%o : Position (%0, %1) is discovered",
+				"Title": "%o : Position (%0, %1) has been discovered",
 				"Triggered": false,
 				"Parameters": [
 					[
@@ -885,6 +927,28 @@
 						"Marker name (blank = any marker). Only markers drawn on the minimap count"
 					]
 				]
+			},
+			{
+				"Title": "%o : On section discovered",
+				"Triggered": true
+			},
+			{
+				"Title": "%o : On section entered",
+				"Triggered": true
+			},
+			{
+				"Title": "%o : Section %0 has been discovered",
+				"Triggered": false,
+				"Parameters": [
+					[
+						"Text",
+						"Section name (blank = the current map's section)"
+					]
+				]
+			},
+			{
+				"Title": "%o : All maps in the world have been discovered",
+				"Triggered": false
 			}
 		],
 		"Expressions": [
@@ -910,11 +974,11 @@
 				"Parameters": [
 					[
 						"Integer",
-						"X in the current map"
+						"X pos"
 					],
 					[
 						"Integer",
-						"Y in the current map (gives -1 if no Tiled object is there)"
+						"Y pos"
 					]
 				]
 			},
@@ -928,7 +992,7 @@
 					],
 					[
 						"Text",
-						"Map name (blank = the current map)"
+						"Map name (blank = current)"
 					]
 				]
 			},
@@ -938,7 +1002,7 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Map X (inside the current map, or in the world when the current map is 'Whole world'): gives the frame X where it appears on the minimap"
+						"X pos"
 					]
 				]
 			},
@@ -948,7 +1012,7 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Map Y: gives the frame Y where it appears on the minimap"
+						"Y pos"
 					]
 				]
 			},
@@ -958,7 +1022,7 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Frame X of a point on the minimap: gives the X there, in the current map"
+						"X pos on minimap"
 					]
 				]
 			},
@@ -968,7 +1032,7 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Frame Y of a point on the minimap: gives the Y there, in the current map"
+						"Y pos on minimap"
 					]
 				]
 			},
@@ -978,11 +1042,11 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Frame X on the minimap"
+						"X pos on minimap"
 					],
 					[
 						"Integer",
-						"Frame Y on the minimap (blank if no discovered map is there)"
+						"Y pos on minimap"
 					]
 				]
 			},
@@ -1000,11 +1064,11 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Frame X on the minimap"
+						"X pos on minimap"
 					],
 					[
 						"Integer",
-						"Frame Y on the minimap (gives the top marker drawn there, blank if none)"
+						"Y pos on minimap"
 					]
 				]
 			},
@@ -1014,11 +1078,11 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Frame X on the minimap"
+						"X pos on minimap"
 					],
 					[
 						"Integer",
-						"Frame Y on the minimap (gives the Tiled object whose marker is drawn there, -1 if none; MapAt$ gives its map)"
+						"Y pos on minimap"
 					]
 				]
 			},
@@ -1032,7 +1096,7 @@
 					],
 					[
 						"Text",
-						"Map name (blank = the current map); gives the X of the object's centre in that map"
+						"Map name (blank = current)"
 					]
 				]
 			},
@@ -1046,7 +1110,7 @@
 					],
 					[
 						"Text",
-						"Map name (blank = the current map); gives the Y of the object's centre in that map"
+						"Map name (blank = current)"
 					]
 				]
 			},
@@ -1060,7 +1124,7 @@
 				"Parameters": [
 					[
 						"Text",
-						"Map name (blank = the current map)"
+						"Map name (blank = current)"
 					]
 				]
 			},
@@ -1070,7 +1134,7 @@
 				"Parameters": [
 					[
 						"Text",
-						"Section name (blank = the current map's section)"
+						"Section name (blank = current)"
 					]
 				]
 			},
@@ -1080,16 +1144,20 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Frame X on the minimap"
+						"X pos on minimap"
 					],
 					[
 						"Integer",
-						"Frame Y on the minimap (blank if no discovered map is there)"
+						"Y pos on minimap"
 					]
 				]
 			},
 			{
 				"Title": "TriggeringMap$(",
+				"Returns": "Text"
+			},
+			{
+				"Title": "TriggeringSection$(",
 				"Returns": "Text"
 			}
 		],

@@ -8,6 +8,10 @@ namespace CondId {
 	constexpr int OnMapEntered = 4;
 	constexpr int OnMapDiscovered = 5;
 	constexpr int ObjectOverlapsMarker = 6;
+	constexpr int OnSectionDiscovered = 7;
+	constexpr int OnSectionEntered = 8;
+	constexpr int IsSectionDiscovered = 9;
+	constexpr int IsWorldDiscovered = 10;
 }
 namespace PropId {
 	constexpr int WorldFile = 1;

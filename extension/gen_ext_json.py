@@ -86,41 +86,45 @@ act("View", "SetViewLimits", "Set view limits", "Set view limits: zoom from %0 t
 
 # ---------------------------------------------------------------- conditions
 con("", "OnError", "On error", "%o : On error", triggered=True)
-con("", "IsMapVisited", "Map has been visited", "%o : Map %0 has been visited", MAP)
-con("", "IsSectionRevealed", "Section is fully revealed", "%o : Section %0 is fully revealed", (T, "Section name"))
-con("", "IsDiscoveredAt", "Position is discovered", "%o : Position (%0, %1) is discovered", (I, "X " + XY_INFO), (I, "Y"))
+con("", "IsMapVisited", "Map has been discovered", "%o : Map %0 has been discovered", (T, "Map name (blank = the current map)"))
+con("", "IsSectionRevealed", "All maps in section have been discovered", "%o : All maps in section %0 have been discovered", (T, "Section name (blank = the current map's section)"))
+con("", "IsDiscoveredAt", "Position has been discovered", "%o : Position (%0, %1) has been discovered", (I, "X " + XY_INFO), (I, "Y"))
 # Added later
 con("", "OnMapEntered", "On map entered", "%o : On map entered", triggered=True)
 con("", "OnMapDiscovered", "On map discovered", "%o : On map discovered", triggered=True)
 con("", "ObjectOverlapsMarker", "Object overlaps marker on minimap", "%o : %0 overlaps marker %1 on the minimap",
     (OBJ, "Object to test (e.g. a mouse pointer or cursor object); the instances that overlap a marker stay selected"),
     (T, "Marker name (blank = any marker). Only markers drawn on the minimap count"))
+con("", "OnSectionDiscovered", "On section discovered", "%o : On section discovered", triggered=True)
+con("", "OnSectionEntered", "On section entered", "%o : On section entered", triggered=True)
+con("", "IsSectionDiscovered", "Section has been discovered", "%o : Section %0 has been discovered", (T, "Section name (blank = the current map's section)"))
+con("", "IsWorldDiscovered", "All maps in world have been discovered", "%o : All maps in the world have been discovered")
 
 # ---------------------------------------------------------------- expressions
 exp("World", "CurrentMap", "Get current map", "CurrentMap$(", T)
 exp("Exploration", "ExploredPercent", "Get total explored percent", "ExploredPercent(", F)
 exp("View", "Zoom", "Get current zoom", "Zoom(", F)
 exp("Save", "ExplorationText", "Get explored area as text", "ExplorationText$(", T)
-exp("Markers", "TiledObjectAt", "Get Tiled object ID at position", "TiledObjectAt(", I, (I, "X in the current map"), (I, "Y in the current map (gives -1 if no Tiled object is there)"))
-exp("Markers", "TiledObjectMarker", "Get marker name at Tiled object ID", "TiledObjectMarker$(", T, (I, "Tiled object ID"), (T, "Map name (blank = the current map)"))
-exp("Positions", "MinimapXOf", "Get minimap X pos from map", "MinimapXOf(", I, (I, "Map X " + XY_INFO + ": gives the frame X where it appears on the minimap"))
-exp("Positions", "MinimapYOf", "Get minimap Y pos from map", "MinimapYOf(", I, (I, "Map Y: gives the frame Y where it appears on the minimap"))
-exp("Positions", "MapXAt", "Get map X pos from minimap", "MapXAt(", I, (I, "Frame X of a point on the minimap: gives the X there, in the current map"))
-exp("Positions", "MapYAt", "Get map Y pos from minimap", "MapYAt(", I, (I, "Frame Y of a point on the minimap: gives the Y there, in the current map"))
-exp("Positions", "MapAt", "Get map name from minimap X/Y pos", "MapAt$(", T, (I, "Frame X on the minimap"), (I, "Frame Y on the minimap (blank if no discovered map is there)"))
+exp("Markers", "TiledObjectAt", "Get Tiled object ID at map position", "TiledObjectAt(", I, (I, "X pos"), (I, "Y pos"))
+exp("Markers", "TiledObjectMarker", "Get marker name at Tiled object ID", "TiledObjectMarker$(", T, (I, "Tiled object ID"), (T, "Map name (blank = current)"))
+exp("Positions", "MinimapXOf", "Get minimap X pos from map", "MinimapXOf(", I, (I, "X pos"))
+exp("Positions", "MinimapYOf", "Get minimap Y pos from map", "MinimapYOf(", I, (I, "Y pos"))
+exp("Positions", "MapXAt", "Get map X pos from minimap", "MapXAt(", I, (I, "X pos on minimap"))
+exp("Positions", "MapYAt", "Get map Y pos from minimap", "MapYAt(", I, (I, "Y pos on minimap"))
+exp("Positions", "MapAt", "Get map name from minimap X/Y pos", "MapAt$(", T, (I, "X pos on minimap"), (I, "Y pos on minimap"))
 exp("Debug", "Error", "Error$", "Error$(", T)
 exp("Debug", "DebugInfo", "DebugInfo$", "DebugInfo$(", T)
 # Added later
-exp("Markers", "MarkerOnMinimapAt", "Get marker name on minimap at position", "MarkerOnMinimapAt$(", T, (I, "Frame X on the minimap"), (I, "Frame Y on the minimap (gives the top marker drawn there, blank if none)"))
-exp("Markers", "TiledObjectOnMinimapAt", "Get Tiled object ID on minimap at position", "TiledObjectOnMinimapAt(", I, (I, "Frame X on the minimap"),
-    (I, "Frame Y on the minimap (gives the Tiled object whose marker is drawn there, -1 if none; MapAt$ gives its map)"))
-exp("Markers", "TiledObjectX", "Get Tiled object X pos from ID", "TiledObjectX(", I, (I, "Tiled object ID"), (T, "Map name (blank = the current map); gives the X of the object's centre in that map"))
-exp("Markers", "TiledObjectY", "Get Tiled object Y pos from ID", "TiledObjectY(", I, (I, "Tiled object ID"), (T, "Map name (blank = the current map); gives the Y of the object's centre in that map"))
+exp("Markers", "MarkerOnMinimapAt", "Get marker name at minimap position", "MarkerOnMinimapAt$(", T, (I, "X pos on minimap"), (I, "Y pos on minimap"))
+exp("Markers", "TiledObjectOnMinimapAt", "Get Tiled object ID at minimap position", "TiledObjectOnMinimapAt(", I, (I, "X pos on minimap"), (I, "Y pos on minimap"))
+exp("Markers", "TiledObjectX", "Get Tiled object X pos from ID", "TiledObjectX(", I, (I, "Tiled object ID"), (T, "Map name (blank = current)"))
+exp("Markers", "TiledObjectY", "Get Tiled object Y pos from ID", "TiledObjectY(", I, (I, "Tiled object ID"), (T, "Map name (blank = current)"))
 exp("World", "CurrentWorld", "Get current world", "CurrentWorld$(", T)
-exp("Exploration", "MapExploredPercent", "Get map explored percent", "MapExploredPercent(", F, (T, "Map name (blank = the current map)"))
-exp("Exploration", "SectionExploredPercent", "Get section explored percent", "SectionExploredPercent(", F, (T, "Section name (blank = the current map's section)"))
-exp("Positions", "SectionAt", "Get section name from minimap X/Y pos", "SectionAt$(", T, (I, "Frame X on the minimap"), (I, "Frame Y on the minimap (blank if no discovered map is there)"))
+exp("Exploration", "MapExploredPercent", "Get map explored percent", "MapExploredPercent(", F, (T, "Map name (blank = current)"))
+exp("Exploration", "SectionExploredPercent", "Get section explored percent", "SectionExploredPercent(", F, (T, "Section name (blank = current)"))
+exp("Positions", "SectionAt", "Get section name from minimap X/Y pos", "SectionAt$(", T, (I, "X pos on minimap"), (I, "Y pos on minimap"))
 exp("World", "TriggeringMap", "Get triggering map", "TriggeringMap$(", T)
+exp("World", "TriggeringSection", "Get triggering section", "TriggeringSection$(", T)
 
 # ---------------------------------------------------------------- menus: function names, "---" separator, "(Text)" greyed heading, {"sub": name, "items": [...]}
 MENUS = {
@@ -141,10 +145,16 @@ MENUS = {
         {"sub": "Save and load", "items": ["SaveExploration", "LoadExploration", "---", "LoadExplorationText"]},
         "---",
     ],
-    "conditions": ["---", "IsMapVisited", "IsSectionRevealed", "IsDiscoveredAt", "---", "ObjectOverlapsMarker", "---",
-                   "OnMapEntered", "OnMapDiscovered", "---", "OnError", "---"],
+    "conditions": ["---",
+                   {"sub": "Markers", "items": ["ObjectOverlapsMarker"]},
+                   {"sub": "Exploration", "items": [
+                       "(First time discovering area)", "OnSectionDiscovered", "OnMapDiscovered", "---",
+                       "(Entering area)", "OnSectionEntered", "OnMapEntered", "---",
+                       "(Check if area is discovered)", "IsSectionDiscovered", "IsMapVisited", "---",
+                       "IsWorldDiscovered", "IsSectionRevealed", "IsDiscoveredAt"]},
+                   "---", "OnError", "---"],
     "expressions": ["---",
-                    {"sub": "World", "items": ["CurrentWorld", "CurrentMap", "---", "TriggeringMap"]},
+                    {"sub": "World", "items": ["CurrentWorld", "CurrentMap", "---", "TriggeringMap", "TriggeringSection"]},
                     {"sub": "Markers", "items": ["(Tiled objects)", "TiledObjectAt", "TiledObjectMarker", "TiledObjectX", "TiledObjectY", "---",
                                                  "(Minimap)", "MarkerOnMinimapAt", "TiledObjectOnMinimapAt"]},
                     {"sub": "Exploration", "items": ["ExploredPercent", "SectionExploredPercent", "MapExploredPercent"]},

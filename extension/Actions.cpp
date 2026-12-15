@@ -32,6 +32,7 @@ void Extension::LoadWorld(const TCHAR* path)
 	}
 	session->worldPath = p;
 	enteredMap = -2;
+	enteredSection.clear();
 	exploredBounds.clear();
 	AttachWorld(true);
 	SyncDiscovered();

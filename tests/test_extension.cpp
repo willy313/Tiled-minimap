@@ -375,9 +375,14 @@ static void testFrameMap() {
 	CHECK(countErrors(ext) == 2 && std::string(ext.Error()).find("not a saved") != std::string::npos);
 
 	// Reveal actions
-	CHECK(!ext.IsSectionRevealed(_T("castle")));
+	CHECK(!ext.IsSectionRevealed(_T("caves")) && !ext.IsSectionDiscovered(_T("caves")) && !ext.IsWorldDiscovered());
 	ext.RevealSection(_T("castle"));
-	CHECK(ext.IsSectionRevealed(_T("castle")) && !ext.IsMapVisited(_T("b")) && std::string(ext.MapAt(ext.MinimapXOf(170), ext.MinimapYOf(10))) == "b");
+	CHECK(ext.IsSectionRevealed(_T("castle")) && ext.IsSectionRevealed(_T("")) && ext.IsSectionDiscovered(_T("CASTLE")) && !ext.IsSectionRevealed(_T("nothing")));
+	CHECK(ext.IsMapVisited(_T("b")) && std::string(ext.MapAt(ext.MinimapXOf(170), ext.MinimapYOf(10))) == "b");   // revealed counts as discovered
+	ext.RevealSection(_T("caves"));
+	CHECK(ext.IsSectionDiscovered(_T("caves")) && ext.IsSectionRevealed(_T("caves")));
+	ext.RevealAll();
+	CHECK(ext.IsWorldDiscovered());
 	ext.RevealMap(_T(""));   // the current map
 	ext.RevealMap(_T("nowhere"));
 	ext.Handle();
@@ -483,7 +488,7 @@ static void testWholeWorld() {
 	player.ho.x = 170; player.ho.y = 50;
 	ext.SetPlayerObject(&player, _T(""));
 	ext.Handle();   // as visited: everything in the Fusion window (640 x 480 at 0,0)
-	CHECK(ext.IsMapVisited(_T("b")) && !ext.IsMapVisited(_T("a")) && ext.IsDiscoveredAt(10, 10) && ext.IsDiscoveredAt(170, 50) && !ext.IsDiscoveredAt(-40, 10));
+	CHECK(ext.IsMapVisited(_T("b")) && ext.IsMapVisited(_T("a")) && ext.world().states[1].entered && !ext.world().states[0].entered && ext.IsDiscoveredAt(10, 10) && ext.IsDiscoveredAt(170, 50) && !ext.IsDiscoveredAt(-40, 10));
 	mockRunHeader().winX = 100;
 	CHECK(ext.VisibleArea().x == 100 && ext.VisibleArea().w == 640);
 	mockRunHeader().rh3.rh3WindowSx = 320;
@@ -514,7 +519,7 @@ static void testWholeWorld() {
 	ext2.SetCurrentMap(_T("a"));
 	player.ho.x = 44; player.ho.y = 44;
 	ext2.Handle();
-	CHECK(!ext2.IsMapVisited(_T("b")) && ext2.IsMapVisited(_T("a")));
+	CHECK(!ext2.world().states[1].entered && ext2.IsMapVisited(_T("a")));
 }
 
 // "Show Tiled layers as room background": each tile drawn in the average colour of its picture, over the fill
@@ -791,19 +796,21 @@ static void testMapTriggers() {
 	ext.Runtime.onEvent = [&](int id) {
 		if (id == CondId::OnMapDiscovered) { fired.push_back("discovered " + std::string(ext.TriggeringMap())); }
 		if (id == CondId::OnMapEntered) { fired.push_back("entered " + std::string(ext.TriggeringMap())); }
+		if (id == CondId::OnSectionDiscovered) { fired.push_back("section discovered " + std::string(ext.TriggeringSection()) + " by " + ext.TriggeringMap()); }
+		if (id == CondId::OnSectionEntered) { fired.push_back("section entered " + std::string(ext.TriggeringSection())); }
 	};
-	CHECK(ext.OnMapEntered() && ext.OnMapDiscovered());
+	CHECK(ext.OnMapEntered() && ext.OnMapDiscovered() && ext.OnSectionEntered() && ext.OnSectionDiscovered());
 	RunObject player;
 	player.fixed = 1;
 	Edif::Runtime::Objects()[1] = &player;
 	player.ho.x = 44; player.ho.y = 44;
 	ext.SetPlayerObject(&player, _T(""));
 	ext.Handle();
-	CHECK((fired == std::vector<std::string>{ "discovered a", "entered a" }));
+	CHECK((fired == std::vector<std::string>{ "section discovered castle by a", "discovered a", "section entered castle", "entered a" }));
 	fired.clear();
 	ext.Handle();
 	CHECK(fired.empty());
-	// Into map b (world x 160..240): discovered, then entered
+	// Into map b (world x 160..240): discovered, then entered; same section (castle), so no section events
 	player.ho.x = 200; player.ho.y = 40;
 	ext.Handle();
 	CHECK((fired == std::vector<std::string>{ "discovered b", "entered b" }));
@@ -820,7 +827,7 @@ static void testMapTriggers() {
 	ext.RevealSection(_T("castle"));
 	CHECK(fired.empty());
 	ext.Handle();
-	CHECK((fired == std::vector<std::string>{ "discovered c" }));
+	CHECK((fired == std::vector<std::string>{ "section discovered caves by c", "discovered c" }));
 	fired.clear();
 	// Loading an exploration does not fire; resetting it and discovering again does
 	const std::string saved = ext.ExplorationText();
@@ -833,14 +840,14 @@ static void testMapTriggers() {
 	ext.ResetExploration();
 	player.ho.x = 44;
 	ext.Handle();
-	CHECK((fired == std::vector<std::string>{ "discovered a" }));
+	CHECK((fired == std::vector<std::string>{ "section discovered castle by a", "discovered a" }));
 	fired.clear();
 	// A new object (next frame, same world): the player's map counts as entered, maps found earlier do not fire again
 	Extension next(&obj, &ed, nullptr);
 	next.Runtime.onEvent = ext.Runtime.onEvent;
 	next.SetPlayerObject(&player, _T(""));
 	next.Handle();
-	CHECK((fired == std::vector<std::string>{ "entered a" }));
+	CHECK((fired == std::vector<std::string>{ "section entered castle", "entered a" }));
 	// Without a player object: the current map counts as entered
 	fired.clear();
 	Extension noPlayer(&obj, &ed, nullptr);

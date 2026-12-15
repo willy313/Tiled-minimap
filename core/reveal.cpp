@@ -164,7 +164,26 @@ bool isSectionRevealed(World& world, const std::string& section) {
 	for (size_t i = 0; i < world.rooms.size(); ++i) {
 		if (!world.rooms[i].loaded || lowerCase(world.rooms[i].section) != lowerCase(section)) { continue; }
 		any = true;
-		if (!world.states[i].entered && !world.states[i].revealed) { return false; }
+		if (!world.states[i].discovered) { return false; }
+	}
+	return any;
+}
+
+bool isSectionDiscovered(World& world, const std::string& section) {
+	world.ensureAllLoaded();
+	for (size_t i = 0; i < world.rooms.size(); ++i) {
+		if (world.rooms[i].loaded && world.states[i].discovered && lowerCase(world.rooms[i].section) == lowerCase(section)) { return true; }
+	}
+	return false;
+}
+
+bool isWorldDiscovered(World& world) {
+	world.ensureAllLoaded();
+	bool any = false;
+	for (size_t i = 0; i < world.rooms.size(); ++i) {
+		if (!world.rooms[i].loaded) { continue; }
+		any = true;
+		if (!world.states[i].discovered) { return false; }
 	}
 	return any;
 }

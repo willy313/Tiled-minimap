@@ -7,17 +7,40 @@
 // Triggered from Handle() for each error, see SetError
 bool Extension::OnError() { return true; }
 
+// "Map has been discovered": some of it seen, or revealed by an action
 bool Extension::IsMapVisited(const TCHAR* map)
 {
 	const std::string n = DarkEdif::TStringToUTF8(map);
 	const int r = n.empty() ? currentMap : world().findRoom(n);
-	return r >= 0 && world().states[r].entered;
+	return r >= 0 && world().states[r].discovered;
 }
 
+std::string Extension::SectionParam(const TCHAR* section)
+{
+	const std::string n = DarkEdif::TStringToUTF8(section ? section : _T(""));
+	if (!n.empty() || currentMap < 0 || !world().ensureLoaded(currentMap))
+		return n;
+	return world().rooms[currentMap].section;
+}
+
+// "All maps in section have been discovered"
 bool Extension::IsSectionRevealed(const TCHAR* section)
 {
-	return minimap::isSectionRevealed(world(), DarkEdif::TStringToUTF8(section));
+	const std::string n = SectionParam(section);
+	return !n.empty() && minimap::isSectionRevealed(world(), n);
 }
+
+bool Extension::IsSectionDiscovered(const TCHAR* section)
+{
+	const std::string n = SectionParam(section);
+	return !n.empty() && minimap::isSectionDiscovered(world(), n);
+}
+
+bool Extension::IsWorldDiscovered() { return world().isLoaded() && minimap::isWorldDiscovered(world()); }
+
+// Triggered from Handle(); TriggeringMap$ and TriggeringSection$ give the map and its section
+bool Extension::OnSectionDiscovered() { return true; }
+bool Extension::OnSectionEntered() { return true; }
 
 bool Extension::IsDiscoveredAt(int x, int y)
 {

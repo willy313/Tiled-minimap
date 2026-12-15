@@ -232,6 +232,7 @@ static void testAsVisitedAndActions() {
 	CHECK(!isSectionRevealed(w, "castle"));   // a was entered, b was not
 	revealSection(w, "Castle");
 	CHECK(isSectionRevealed(w, "castle") && !isSectionRevealed(w, "caves") && !isSectionRevealed(w, "nothing"));
+	CHECK(isSectionDiscovered(w, "Castle") && !isSectionDiscovered(w, "caves") && !isSectionDiscovered(w, "nothing") && !isWorldDiscovered(w));
 	CHECK(w.states[b].at(w.rooms[b], 3, 3) == Known && w.states[a].at(w.rooms[a], 0, 5) == Visited && w.states[b].discovered);
 	CHECK(w.states[c].at(w.rooms[c], 3, 3) == Hidden && !w.states[c].discovered);
 	CHECK(isRevealedAt(w, 200, 40) && !isRevealedAt(w, 20, 90));
@@ -269,6 +270,12 @@ static void testAsVisitedAndActions() {
 	w.setObjectSolid(a, 5, false);
 	w.setObjectMarker(a, 9, "open");
 	resetReveal(w);
+	{
+		World w2 = loadTestWorld();
+		CHECK(!isWorldDiscovered(w2));
+		revealAll(w2);
+		CHECK(isWorldDiscovered(w2));
+	}
 	CHECK(!isRevealedAt(w, 44, 44) && !w.states[a].entered && !w.states[a].discovered && !w.states[b].revealed);
 	CHECK(w.rooms[a].isSolid(10, 5) && !w.states[a].objectMarker(9));
 }

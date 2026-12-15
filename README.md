@@ -84,7 +84,7 @@ name, so it fits an existing project. Names are matched ignoring letter case, an
 | --- | --- | --- | --- |
 | Solid Tiled layers | `Collision` | tile layer names, comma-separated | Non-empty tiles are walls that never change |
 | Solid Tiled object property | `Collision` | object property, bool | Objects where it is true are walls (the object's class is ignored) |
-| Section property | `section` | map property, string | Groups maps, for *Reveal section* and *Section is fully revealed* |
+| Section property | `section` | map property, string | Groups maps, for *Reveal section*, the section conditions and events |
 | Fill colour property | `fill_color` | map property, color | That map's fill colour |
 | Outline colour property | `outline_color` | map property, color | That map's outline colour |
 
@@ -178,7 +178,12 @@ Fast travel to a save point: on a click where `TiledObjectOnMinimapAt(XMouse, YM
   is in; without a player object, for the current map).
 - **On map discovered** fires when a map is first discovered: by the player, or by a reveal action. Loading an exploration does
   not fire it.
-- `TriggeringMap$(` gives the map of the event. `MapExploredPercent(map)` and `SectionExploredPercent(section)` give how much of a
+- **On section discovered** fires with the first discovered map of a section; **On section entered** when the player moves into
+  a map of another section. Maps without a section fire neither.
+- Checks: **Map has been discovered**, **Section has been discovered** (some map of it), **All maps in section have been
+  discovered**, **All maps in world have been discovered** and **Position has been discovered**. A map counts as discovered once
+  some of it was seen or revealed by an action. A blank map or section name means the current map, or its section.
+- `TriggeringMap$(` and `TriggeringSection$(` give the map of the event and its section. `MapExploredPercent(map)` and `SectionExploredPercent(section)` give how much of a
   map or section was visited (blank = the current map, or its section); `ExploredPercent(` gives it for the whole world, and
   `CurrentWorld$(` the world file that is loaded.
 

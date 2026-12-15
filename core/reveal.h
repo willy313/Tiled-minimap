@@ -50,8 +50,13 @@ void revealAll(World& world);
 // Forgets everything that was discovered, the solid objects switched on or off and the markers the game gave Tiled objects.
 void resetReveal(World& world);
 
-// True if every room of the section has been entered or revealed by an action. False if no room has that section.
+// True if every map of the section has been discovered (some of it seen, or revealed by an action). False if no map has
+// that section.
 bool isSectionRevealed(World& world, const std::string& section);
+// True if some map of the section has been discovered.
+bool isSectionDiscovered(World& world, const std::string& section);
+// True if every map of the world that could be read has been discovered.
+bool isWorldDiscovered(World& world);
 // True if the tile at the world position is Known or Visited.
 bool isRevealedAt(World& world, double wx, double wy);
 

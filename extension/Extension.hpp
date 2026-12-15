@@ -100,8 +100,9 @@ public:
 	// "On map entered" and "On map discovered": the map the player is in (-2 = none yet), the maps known to be discovered
 	// (fired once each, from Handle()), and the map of the event being fired (TriggeringMap$)
 	int enteredMap = -2;
+	std::string enteredSection;                  // lower case, blank = none
 	std::vector<char> knownDiscovered;
-	std::string triggeringMap;
+	std::string triggeringMap, triggeringSection;
 	void SyncDiscovered();                       // takes what is discovered now as known, without firing
 
 	// Errors: Error$ gives the last one; "On error" fires once for each, from Handle()
@@ -218,6 +219,11 @@ public:
 	bool OnMapEntered();
 	bool OnMapDiscovered();
 	bool ObjectOverlapsMarker(int oiList, const TCHAR* marker);   // conditions get the object as an OI list index
+	bool OnSectionDiscovered();
+	bool OnSectionEntered();
+	bool IsSectionDiscovered(const TCHAR* section);
+	bool IsWorldDiscovered();
+	std::string SectionParam(const TCHAR* section);   // blank = the current map's section
 
 	// ======================================
 	// Expressions
@@ -244,6 +250,7 @@ public:
 	float SectionExploredPercent(const TCHAR* section);
 	const TCHAR* SectionAt(int x, int y);
 	const TCHAR* TriggeringMap();
+	const TCHAR* TriggeringSection();
 
 	// ======================================
 	// Runtime

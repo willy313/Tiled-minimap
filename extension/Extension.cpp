@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstring>
 #include <fstream>
+#include <set>
 #include <sstream>
 
 ///
@@ -69,6 +70,10 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	LinkCondition(4, OnMapEntered);
 	LinkCondition(5, OnMapDiscovered);
 	LinkCondition(6, ObjectOverlapsMarker);
+	LinkCondition(7, OnSectionDiscovered);
+	LinkCondition(8, OnSectionEntered);
+	LinkCondition(9, IsSectionDiscovered);
+	LinkCondition(10, IsWorldDiscovered);
 	LinkExpression(0, CurrentMap);
 	LinkExpression(1, ExploredPercent);
 	LinkExpression(2, Zoom);
@@ -91,6 +96,7 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	LinkExpression(19, SectionExploredPercent);
 	LinkExpression(20, SectionAt);
 	LinkExpression(21, TriggeringMap);
+	LinkExpression(22, TriggeringSection);
 	// END LINKS
 
 	const auto& props = edPtr->Props;
@@ -538,10 +544,15 @@ REFLAG Extension::Handle()
 			explorer.updateWithoutPlayer(world(), VisibleArea(), currentMap);   // as visited: the Fusion window, even without a player
 		ClampView();   // also after following the player, and as the explored area grows
 
-		// Maps discovered since the last frame (by the player or by a reveal action), then the map the player moved into
+		// Maps discovered since the last frame (by the player or by a reveal action), then the map the player moved into.
+		// A section is discovered with its first map, and entered when the player moves into a map of another section.
 		std::vector<int> discovered;
 		if (knownDiscovered.size() != world().states.size())
 			SyncDiscovered();
+		std::set<std::string> sectionsKnown;   // lower case
+		for (std::size_t i = 0; i < knownDiscovered.size(); ++i)
+			if (knownDiscovered[i] && world().rooms[i].loaded && !world().rooms[i].section.empty())
+				sectionsKnown.insert(minimap::lowerCase(world().rooms[i].section));
 		for (std::size_t i = 0; i < knownDiscovered.size(); ++i)
 		{
 			const bool now = world().states[i].discovered;
@@ -553,14 +564,24 @@ REFLAG Extension::Handle()
 		const bool entered = in >= 0 && in != enteredMap;
 		if (entered)
 			enteredMap = in;
+		const auto sectionOf = [&](int r) { return world().ensureLoaded(r) ? world().rooms[r].section : std::string(); };
 		for (int r : discovered)
 		{
 			triggeringMap = world().rooms[r].name;
+			triggeringSection = sectionOf(r);
+			if (!triggeringSection.empty() && sectionsKnown.insert(minimap::lowerCase(triggeringSection)).second)
+				Runtime.GenerateEvent(CondId::OnSectionDiscovered);
 			Runtime.GenerateEvent(CondId::OnMapDiscovered);
 		}
 		if (entered)
 		{
 			triggeringMap = world().rooms[in].name;
+			triggeringSection = sectionOf(in);
+			const std::string key = minimap::lowerCase(triggeringSection);
+			const bool newSection = !key.empty() && key != enteredSection;
+			enteredSection = key;
+			if (newSection)
+				Runtime.GenerateEvent(CondId::OnSectionEntered);
 			Runtime.GenerateEvent(CondId::OnMapEntered);
 		}
 		// Maps (and their tile colours) are read lazily, also while drawing: report the ones that failed, once

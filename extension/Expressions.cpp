@@ -154,6 +154,7 @@ int Extension::TiledObjectY(int id, const TCHAR* map)
 
 const TCHAR* Extension::CurrentWorld() { return Text(world().isLoaded() ? session->worldPath : std::string()); }
 const TCHAR* Extension::TriggeringMap() { return Text(triggeringMap); }
+const TCHAR* Extension::TriggeringSection() { return Text(triggeringSection); }
 
 static float Percent(long long visited, long long total) { return total > 0 ? (float)(100.0 * visited / total) : 0.0f; }
 
@@ -168,15 +169,9 @@ float Extension::MapExploredPercent(const TCHAR* map)
 
 float Extension::SectionExploredPercent(const TCHAR* section)
 {
-	std::string n = DarkEdif::TStringToUTF8(section ? section : _T(""));
+	const std::string n = SectionParam(section);
 	if (n.empty())
-	{
-		if (currentMap < 0 || !world().ensureLoaded(currentMap))
-			return 0;
-		n = world().rooms[currentMap].section;
-		if (n.empty())
-			return 0;
-	}
+		return 0;
 	long long visited = 0, total = 0;
 	minimap::countSectionExplored(world(), n, visited, total);
 	return Percent(visited, total);

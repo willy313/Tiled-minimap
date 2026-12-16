@@ -323,142 +323,171 @@
 			[
 				"World",
 				[
-					0,
-					"Get current world"
+					"World, sections and maps",
+					[
+						0,
+						"Get current world"
+					],
+					[
+						1,
+						"Get current section"
+					],
+					[
+						2,
+						"Get current map"
+					],
+					"Separator",
+					[
+						3,
+						"Get section name at minimap X/Y pos"
+					],
+					[
+						4,
+						"Get map name at minimap X/Y pos"
+					]
 				],
 				[
-					1,
-					"Get current map"
-				],
-				[
-					2,
-					"Get current section"
+					"Map and minimap positions",
+					[
+						5,
+						"Get map position from minimap",
+						true
+					],
+					[
+						5,
+						"Get map X pos from minimap X pos"
+					],
+					[
+						6,
+						"Get map Y pos from minimap Y pos"
+					],
+					"Separator",
+					[
+						7,
+						"Get minimap position from map",
+						true
+					],
+					[
+						7,
+						"Get minimap X pos from map X pos"
+					],
+					[
+						8,
+						"Get minimap Y pos from map Y pos"
+					]
 				]
 			],
 			[
 				"Markers",
 				[
-					3,
-					"Tiled objects",
+					9,
+					"Object overlaps marker",
 					true
 				],
 				[
-					3,
-					"Get Tiled object ID at map position"
+					9,
+					"Get overlapped marker's name"
 				],
 				[
-					4,
-					"Get marker name from Tiled object ID"
+					10,
+					"Get overlapped marker's Tiled object ID"
 				],
 				[
-					5,
-					"Get Tiled object X pos from ID"
+					11,
+					"Get overlapped marker's section name"
 				],
 				[
-					6,
-					"Get Tiled object Y pos from ID"
+					12,
+					"Get overlapped marker's map name"
+				],
+				[
+					13,
+					"Get overlapped marker's X pos in its map"
+				],
+				[
+					14,
+					"Get overlapped marker's Y pos in its map"
 				],
 				"Separator",
 				[
-					7,
-					"Minimap",
-					true
+					15,
+					"Get marker name at minimap X/Y pos"
+				]
+			],
+			[
+				"Tiled objects",
+				[
+					16,
+					"Get Tiled object ID at minimap X/Y pos"
 				],
 				[
-					7,
-					"Get marker name at minimap position"
+					17,
+					"Get Tiled object ID at map X/Y pos"
+				],
+				"Separator",
+				[
+					18,
+					"Get Tiled object X pos in its map"
 				],
 				[
-					8,
-					"Get Tiled object ID at minimap position"
+					19,
+					"Get Tiled object Y pos in its map"
+				],
+				[
+					20,
+					"Get marker name of Tiled object"
 				]
 			],
 			[
 				"Exploration",
 				[
-					9,
+					21,
 					"Get total explored percent"
 				],
 				[
-					10,
+					22,
 					"Get section explored percent"
 				],
 				[
-					11,
+					23,
 					"Get map explored percent"
 				],
 				"Separator",
 				[
-					12,
-					"Get name of last discovered section"
+					24,
+					"Get last discovered section name"
 				],
 				[
-					13,
-					"Get name of last discovered map"
+					25,
+					"Get last discovered map name"
 				]
 			],
 			[
 				"View",
 				[
-					14,
+					26,
 					"Get current zoom"
-				]
-			],
-			[
-				"Positions",
-				[
-					15,
-					"Get minimap position from map",
-					true
 				],
 				[
-					15,
-					"Get minimap X pos from map"
+					27,
+					"Get current view centre X pos"
 				],
 				[
-					16,
-					"Get minimap Y pos from map"
-				],
-				"Separator",
-				[
-					17,
-					"Get map position from minimap",
-					true
-				],
-				[
-					17,
-					"Get map X pos from minimap"
-				],
-				[
-					18,
-					"Get map Y pos from minimap"
-				],
-				"Separator",
-				[
-					19,
-					"Get name from minimap",
-					true
-				],
-				[
-					19,
-					"Get section name from minimap X/Y pos"
-				],
-				[
-					20,
-					"Get map name from minimap X/Y pos"
+					28,
+					"Get current view centre Y pos"
 				]
 			],
 			[
 				"Save",
 				[
-					21,
+					29,
 					"Get explored area as text"
 				]
 			],
 			[
 				"Debug minimap",
 				[
-					22,
+					30,
 					"Get last error"
 				]
 			],
@@ -987,21 +1016,75 @@
 				"Returns": "Text"
 			},
 			{
-				"Title": "CurrentMap$(",
-				"Returns": "Text"
-			},
-			{
 				"Title": "CurrentSection$(",
 				"Returns": "Text"
 			},
 			{
-				"Title": "TiledObjectIDAtMapPos(",
+				"Title": "CurrentMap$(",
+				"Returns": "Text"
+			},
+			{
+				"Title": "SectionNameAtMinimapPos$(",
+				"Returns": "Text",
+				"Parameters": [
+					[
+						"Integer",
+						"X pos on minimap"
+					],
+					[
+						"Integer",
+						"Y pos on minimap"
+					]
+				]
+			},
+			{
+				"Title": "MapNameAtMinimapPos$(",
+				"Returns": "Text",
+				"Parameters": [
+					[
+						"Integer",
+						"X pos on minimap"
+					],
+					[
+						"Integer",
+						"Y pos on minimap"
+					]
+				]
+			},
+			{
+				"Title": "MapXPosFromMinimapXPos(",
+				"Returns": "Integer",
+				"Parameters": [
+					[
+						"Integer",
+						"X pos on minimap"
+					]
+				]
+			},
+			{
+				"Title": "MapYPosFromMinimapYPos(",
+				"Returns": "Integer",
+				"Parameters": [
+					[
+						"Integer",
+						"Y pos on minimap"
+					]
+				]
+			},
+			{
+				"Title": "MinimapXPosFromMapXPos(",
 				"Returns": "Integer",
 				"Parameters": [
 					[
 						"Integer",
 						"X pos"
-					],
+					]
+				]
+			},
+			{
+				"Title": "MinimapYPosFromMapYPos(",
+				"Returns": "Integer",
+				"Parameters": [
 					[
 						"Integer",
 						"Y pos"
@@ -1009,46 +1092,28 @@
 				]
 			},
 			{
-				"Title": "MarkerNameFromTiledObjectID$(",
-				"Returns": "Text",
-				"Parameters": [
-					[
-						"Integer",
-						"Tiled object ID"
-					],
-					[
-						"Text",
-						"Map name (blank = current)"
-					]
-				]
+				"Title": "OverlappedMarkerName$(",
+				"Returns": "Text"
 			},
 			{
-				"Title": "TiledObjectXPos(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"Tiled object ID"
-					],
-					[
-						"Text",
-						"Map name (blank = current)"
-					]
-				]
+				"Title": "OverlappedMarkerTiledObjectID(",
+				"Returns": "Integer"
 			},
 			{
-				"Title": "TiledObjectYPos(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"Tiled object ID"
-					],
-					[
-						"Text",
-						"Map name (blank = current)"
-					]
-				]
+				"Title": "OverlappedMarkerSectionName$(",
+				"Returns": "Text"
+			},
+			{
+				"Title": "OverlappedMarkerMapName$(",
+				"Returns": "Text"
+			},
+			{
+				"Title": "OverlappedMarkerXPosInItsMap(",
+				"Returns": "Integer"
+			},
+			{
+				"Title": "OverlappedMarkerYPosInItsMap(",
+				"Returns": "Integer"
 			},
 			{
 				"Title": "MarkerNameAtMinimapPos$(",
@@ -1079,6 +1144,62 @@
 				]
 			},
 			{
+				"Title": "TiledObjectIDAtMapPos(",
+				"Returns": "Integer",
+				"Parameters": [
+					[
+						"Integer",
+						"X pos"
+					],
+					[
+						"Integer",
+						"Y pos"
+					]
+				]
+			},
+			{
+				"Title": "TiledObjectXPosInItsMap(",
+				"Returns": "Integer",
+				"Parameters": [
+					[
+						"Integer",
+						"Tiled object ID"
+					],
+					[
+						"Text",
+						"Map name (blank = current)"
+					]
+				]
+			},
+			{
+				"Title": "TiledObjectYPosInItsMap(",
+				"Returns": "Integer",
+				"Parameters": [
+					[
+						"Integer",
+						"Tiled object ID"
+					],
+					[
+						"Text",
+						"Map name (blank = current)"
+					]
+				]
+			},
+			{
+				"Title": "MarkerNameOfTiledObject$(",
+				"Returns": "Text",
+				"Parameters": [
+					[
+						"Integer",
+						"Tiled object ID"
+					],
+					[
+						"Text",
+						"Map name (blank = current)"
+					]
+				]
+			},
+			{
 				"Title": "TotalExploredPercent(",
 				"Returns": "Float"
 			},
@@ -1103,11 +1224,11 @@
 				]
 			},
 			{
-				"Title": "LastDiscoveredSection$(",
+				"Title": "LastDiscoveredSectionName$(",
 				"Returns": "Text"
 			},
 			{
-				"Title": "LastDiscoveredMap$(",
+				"Title": "LastDiscoveredMapName$(",
 				"Returns": "Text"
 			},
 			{
@@ -1115,72 +1236,12 @@
 				"Returns": "Float"
 			},
 			{
-				"Title": "MinimapXPosFromMap(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"X pos"
-					]
-				]
+				"Title": "CurrentViewCentreXPos(",
+				"Returns": "Integer"
 			},
 			{
-				"Title": "MinimapYPosFromMap(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"Y pos"
-					]
-				]
-			},
-			{
-				"Title": "MapXPosFromMinimap(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"X pos on minimap"
-					]
-				]
-			},
-			{
-				"Title": "MapYPosFromMinimap(",
-				"Returns": "Integer",
-				"Parameters": [
-					[
-						"Integer",
-						"Y pos on minimap"
-					]
-				]
-			},
-			{
-				"Title": "SectionNameFromMinimapPos$(",
-				"Returns": "Text",
-				"Parameters": [
-					[
-						"Integer",
-						"X pos on minimap"
-					],
-					[
-						"Integer",
-						"Y pos on minimap"
-					]
-				]
-			},
-			{
-				"Title": "MapNameFromMinimapPos$(",
-				"Returns": "Text",
-				"Parameters": [
-					[
-						"Integer",
-						"X pos on minimap"
-					],
-					[
-						"Integer",
-						"Y pos on minimap"
-					]
-				]
+				"Title": "CurrentViewCentreYPos(",
+				"Returns": "Integer"
 			},
 			{
 				"Title": "ExploredAreaAsText$(",

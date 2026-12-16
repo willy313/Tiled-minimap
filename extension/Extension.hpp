@@ -67,7 +67,7 @@ public:
 		Picture defaultPicture;                    // the map pin, for markers without a picture of their own
 		std::set<std::string> knownMarkers;        // set up from an object's Markers list already (lower case)
 		std::set<int> reportedMapErrors, reportedPictureErrors;
-		// The map discovered last and its section (LastDiscoveredMap$, LastDiscoveredSection$); kept between frames
+		// The map discovered last and its section (LastDiscoveredMapName$, LastDiscoveredSectionName$); kept between frames
 		std::string lastDiscoveredMap, lastDiscoveredSection;
 	};
 	Session* session = nullptr;
@@ -132,6 +132,12 @@ public:
 	unsigned markerPictures = ~0u;                  // Session::pictureVersion when they were drawn
 	long long handleCalls = 0;
 	long long lastDisplayHandle = -1;               // handleCalls at the last Display(): markers are only "drawn" if it was recent
+	// The marker the last true 'Object overlaps marker on minimap' found (the top one of the first object it found);
+	// the Overlapped marker expressions read it only in the frame it was found in (overlapHandle == handleCalls)
+	minimap::MarkerToDraw overlapped;
+	long long overlapHandle = -1;
+	const minimap::MarkerToDraw* Overlapped() const { return overlapHandle == handleCalls ? &overlapped : nullptr; }
+	int OverlappedMap();                            // the map the overlapped marker is in, -1 if none
 	long long redraws = 0;                          // frames in which the canvas was painted (the tests check it is not every frame)
 	// What the whole picture depends on, besides the view and the world: a change paints all of it again
 	struct Look {
@@ -244,24 +250,32 @@ public:
 	float CurrentZoom();
 	const TCHAR* ExploredAreaAsText();
 	int TiledObjectIDAtMapPos(int x, int y);
-	const TCHAR* MarkerNameFromTiledObjectID(int id, const TCHAR* map);
-	int MinimapXPosFromMap(int x);
-	int MinimapYPosFromMap(int y);
-	int MapXPosFromMinimap(int x);
-	int MapYPosFromMinimap(int y);
-	const TCHAR* MapNameFromMinimapPos(int x, int y);
+	const TCHAR* MarkerNameOfTiledObject(int id, const TCHAR* map);
+	int MinimapXPosFromMapXPos(int x);
+	int MinimapYPosFromMapYPos(int y);
+	int MapXPosFromMinimapXPos(int x);
+	int MapYPosFromMinimapYPos(int y);
+	const TCHAR* MapNameAtMinimapPos(int x, int y);
 	const TCHAR* LastError();
 	const TCHAR* MarkerNameAtMinimapPos(int x, int y);
 	int TiledObjectIDAtMinimapPos(int x, int y);
-	int TiledObjectXPos(int id, const TCHAR* map);
-	int TiledObjectYPos(int id, const TCHAR* map);
+	int TiledObjectXPosInItsMap(int id, const TCHAR* map);
+	int TiledObjectYPosInItsMap(int id, const TCHAR* map);
 	const TCHAR* CurrentWorld();
 	float MapExploredPercent(const TCHAR* map);
 	float SectionExploredPercent(const TCHAR* section);
-	const TCHAR* SectionNameFromMinimapPos(int x, int y);
-	const TCHAR* LastDiscoveredMap();
-	const TCHAR* LastDiscoveredSection();
+	const TCHAR* SectionNameAtMinimapPos(int x, int y);
+	const TCHAR* LastDiscoveredMapName();
+	const TCHAR* LastDiscoveredSectionName();
 	const TCHAR* CurrentSection();
+	const TCHAR* OverlappedMarkerName();
+	int OverlappedMarkerTiledObjectID();
+	const TCHAR* OverlappedMarkerSectionName();
+	const TCHAR* OverlappedMarkerMapName();
+	int OverlappedMarkerXPosInItsMap();
+	int OverlappedMarkerYPosInItsMap();
+	int CurrentViewCentreXPos();
+	int CurrentViewCentreYPos();
 
 	// ======================================
 	// Runtime

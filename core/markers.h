@@ -41,9 +41,11 @@ struct MarkerToDraw {
 	double x = 0, y = 0;               // minimap pixels
 	bool keepAtEdge = false;           // the extension moves it inside the minimap
 	int map = -1, objectId = 0;       // the Tiled object it shows; map -1 = not a Tiled object (player, Fusion object)
+	double worldX = 0, worldY = 0;     // where it is in the world (world pixels; for a Tiled object, its centre)
 
 	bool operator==(const MarkerToDraw& o) const {
-		return marker == o.marker && x == o.x && y == o.y && keepAtEdge == o.keepAtEdge && map == o.map && objectId == o.objectId && name == o.name;
+		return marker == o.marker && x == o.x && y == o.y && keepAtEdge == o.keepAtEdge && map == o.map && objectId == o.objectId && name == o.name
+			&& worldX == o.worldX && worldY == o.worldY;
 	}
 };
 

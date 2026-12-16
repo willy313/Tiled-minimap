@@ -37,7 +37,7 @@ bool Extension::IsSectionDiscovered(const TCHAR* section)
 
 bool Extension::AreAllMapsInWorldDiscovered() { return world().isLoaded() && minimap::isWorldDiscovered(world()); }
 
-// Triggered from Handle(). LastDiscoveredMap$ / LastDiscoveredSection$ give what was discovered; for the entered events,
+// Triggered from Handle(). LastDiscoveredMapName$ / LastDiscoveredSectionName$ give what was discovered; for the entered events,
 // CurrentMap$ / CurrentSection$ give where the player is (one map per frame)
 bool Extension::OnSectionDiscovered() { return true; }
 bool Extension::OnSectionEntered() { return true; }
@@ -60,14 +60,14 @@ bool Extension::ObjectOverlapsMarker(int oiList, const TCHAR* marker)
 	if (!MarkersShown() || markersToDraw.empty())
 		return false;
 	const std::string want = minimap::lowerCase(DarkEdif::TStringToUTF8(marker ? marker : _T("")));
-	struct Box { int x0, y0, x1, y1; const std::string* marker; };
+	struct Box { int x0, y0, x1, y1; const minimap::MarkerToDraw* marker; };
 	std::vector<Box> boxes;   // top first, in frame coordinates
 	const int ox = MapOriginX(), oy = MapOriginY();
 	for (auto it = markersToDraw.rbegin(); it != markersToDraw.rend(); ++it)
 	{
 		int x0, y0, x1, y1;
 		if (MarkerBox(*it, x0, y0, x1, y1))
-			boxes.push_back({ x0 + ox, y0 + oy, x1 + ox, y1 + oy, &it->marker });
+			boxes.push_back({ x0 + ox, y0 + oy, x1 + ox, y1 + oy, &*it });
 	}
 	std::vector<RunObjectMultiPlatPtr> hits;
 	for (RunObjectMultiPlatPtr o : DarkEdif::ObjectIterator(rhPtr, (short)oiList, DarkEdif::Selection::Implicit))
@@ -79,8 +79,15 @@ bool Extension::ObjectOverlapsMarker(int oiList, const TCHAR* marker)
 		{
 			if (x0 >= b.x1 || y0 >= b.y1 || x1 <= b.x0 || y1 <= b.y0)
 				continue;
-			if (want.empty() || *b.marker == want)
+			if (want.empty() || b.marker->marker == want)
+			{
+				if (hits.empty())   // the Overlapped marker expressions give the marker of the first object found
+				{
+					overlapped = *b.marker;
+					overlapHandle = handleCalls;
+				}
 				hits.push_back(o);
+			}
 			break;   // only the top marker it overlaps counts
 		}
 	}

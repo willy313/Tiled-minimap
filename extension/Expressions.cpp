@@ -21,6 +21,21 @@ float Extension::TotalExploredPercent()
 
 float Extension::CurrentZoom() { return (float)view.zoom; }
 
+// The world position at the middle of the minimap, in the current map's pixels (as 'Centre view on' takes them)
+int Extension::CurrentViewCentreXPos()
+{
+	double ox, oy;
+	MapOrigin(ox, oy);
+	return Floor(view.centerX - ox);
+}
+
+int Extension::CurrentViewCentreYPos()
+{
+	double ox, oy;
+	MapOrigin(ox, oy);
+	return Floor(view.centerY - oy);
+}
+
 const TCHAR* Extension::ExploredAreaAsText() { return Text(minimap::saveState(world(), session->markers)); }
 
 ///
@@ -49,7 +64,7 @@ int Extension::TiledObjectIDAtMapPos(int x, int y)
 }
 
 // The marker the Tiled object shows (set by 'Change marker on one Tiled object', else by 'Add marker on Tiled objects by class or name'); blank if none.
-const TCHAR* Extension::MarkerNameFromTiledObjectID(int id, const TCHAR* map)
+const TCHAR* Extension::MarkerNameOfTiledObject(int id, const TCHAR* map)
 {
 	const int r = FindMap(map);
 	const minimap::TiledObject* o = r >= 0 && world().ensureLoaded(r) ? world().maps[r].findObject(id) : nullptr;
@@ -62,28 +77,28 @@ const TCHAR* Extension::MarkerNameFromTiledObjectID(int id, const TCHAR* map)
 /// there appears at that spot of the minimap. Map positions are inside the current map (or world positions).
 ///
 
-int Extension::MinimapXPosFromMap(int x)
+int Extension::MinimapXPosFromMapXPos(int x)
 {
 	double ox, oy;
 	MapOrigin(ox, oy);
 	return MapOriginX() + view.pixelX(x + ox);
 }
 
-int Extension::MinimapYPosFromMap(int y)
+int Extension::MinimapYPosFromMapYPos(int y)
 {
 	double ox, oy;
 	MapOrigin(ox, oy);
 	return MapOriginY() + view.pixelY(y + oy);
 }
 
-int Extension::MapXPosFromMinimap(int x)
+int Extension::MapXPosFromMinimapXPos(int x)
 {
 	double ox, oy;
 	MapOrigin(ox, oy);
 	return Floor(view.toWorldX(x - MapOriginX()) - ox);
 }
 
-int Extension::MapYPosFromMinimap(int y)
+int Extension::MapYPosFromMinimapYPos(int y)
 {
 	double ox, oy;
 	MapOrigin(ox, oy);
@@ -97,13 +112,13 @@ static int DiscoveredMapAt(Extension& ext, int x, int y)
 	return r >= 0 && ext.world().states[r].discovered ? r : -1;
 }
 
-const TCHAR* Extension::MapNameFromMinimapPos(int x, int y)
+const TCHAR* Extension::MapNameAtMinimapPos(int x, int y)
 {
 	const int r = DiscoveredMapAt(*this, x, y);
 	return Text(r >= 0 ? world().maps[r].name : std::string());
 }
 
-const TCHAR* Extension::SectionNameFromMinimapPos(int x, int y)
+const TCHAR* Extension::SectionNameAtMinimapPos(int x, int y)
 {
 	const int r = DiscoveredMapAt(*this, x, y);
 	return Text(r >= 0 && world().ensureLoaded(r) ? world().maps[r].section : std::string());
@@ -132,14 +147,14 @@ static const minimap::TiledObject* FindObject(Extension& ext, int id, const TCHA
 	return map >= 0 && ext.world().ensureLoaded(map) ? ext.world().maps[map].findObject(id) : nullptr;
 }
 
-int Extension::TiledObjectXPos(int id, const TCHAR* map)
+int Extension::TiledObjectXPosInItsMap(int id, const TCHAR* map)
 {
 	int r;
 	const minimap::TiledObject* o = FindObject(*this, id, map, r);
 	return o ? Floor(o->x - world().maps[r].x) : 0;
 }
 
-int Extension::TiledObjectYPos(int id, const TCHAR* map)
+int Extension::TiledObjectYPosInItsMap(int id, const TCHAR* map)
 {
 	int r;
 	const minimap::TiledObject* o = FindObject(*this, id, map, r);
@@ -147,12 +162,63 @@ int Extension::TiledObjectYPos(int id, const TCHAR* map)
 }
 
 ///
+/// THE OVERLAPPED MARKER: the one the last true 'Object overlaps marker on minimap' found, in this frame only.
+/// A Tiled object's marker is in the object's own map, even where it is drawn over a neighbouring map; any other
+/// marker (the player, a Fusion object) is in the map under its position.
+///
+
+int Extension::OverlappedMap()
+{
+	const minimap::MarkerToDraw* m = Overlapped();
+	if (!m)
+		return -1;
+	const int r = m->map >= 0 ? m->map : world().mapAt(m->worldX, m->worldY);
+	return r >= 0 && r < (int)world().maps.size() ? r : -1;
+}
+
+const TCHAR* Extension::OverlappedMarkerName()
+{
+	const minimap::MarkerToDraw* m = Overlapped();
+	return Text(m ? m->name : std::string());
+}
+
+int Extension::OverlappedMarkerTiledObjectID()
+{
+	const minimap::MarkerToDraw* m = Overlapped();
+	return m && m->map >= 0 ? m->objectId : -1;
+}
+
+const TCHAR* Extension::OverlappedMarkerSectionName()
+{
+	const int r = OverlappedMap();
+	return Text(r >= 0 && world().ensureLoaded(r) ? world().maps[r].section : std::string());
+}
+
+const TCHAR* Extension::OverlappedMarkerMapName()
+{
+	const int r = OverlappedMap();
+	return Text(r >= 0 ? world().maps[r].name : std::string());
+}
+
+int Extension::OverlappedMarkerXPosInItsMap()
+{
+	const int r = OverlappedMap();
+	return r >= 0 ? Floor(overlapped.worldX - world().maps[r].x) : 0;
+}
+
+int Extension::OverlappedMarkerYPosInItsMap()
+{
+	const int r = OverlappedMap();
+	return r >= 0 ? Floor(overlapped.worldY - world().maps[r].y) : 0;
+}
+
+///
 /// WORLD AND EXPLORATION
 ///
 
 const TCHAR* Extension::CurrentWorld() { return Text(world().isLoaded() ? session->worldPath : std::string()); }
-const TCHAR* Extension::LastDiscoveredMap() { return Text(session->lastDiscoveredMap); }
-const TCHAR* Extension::LastDiscoveredSection() { return Text(session->lastDiscoveredSection); }
+const TCHAR* Extension::LastDiscoveredMapName() { return Text(session->lastDiscoveredMap); }
+const TCHAR* Extension::LastDiscoveredSectionName() { return Text(session->lastDiscoveredSection); }
 
 const TCHAR* Extension::CurrentSection()
 {

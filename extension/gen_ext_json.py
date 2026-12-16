@@ -29,17 +29,22 @@ MINIMAP_XY = ((I, "X pos on minimap"), (I, "Y pos on minimap"))
 ACT, CON, EXP = [], [], []   # (submenu, fn, title, params[, triggered | returns]), in menu order until ids are applied
 LABELS = {}                  # fn -> menu name
 MENUS = {"actions": ["---"], "conditions": ["---"], "expressions": ["---"]}   # each menu is set apart from Fusion's own by separators
-_menu = {"kind": None, "items": None, "sub": ""}
+_menu = {"kind": None, "items": None, "sub": "", "top": None}
 
 
 def menu(kind):
     _menu.update(kind=kind, items=MENUS[kind], sub="")
 
 
-def sub(name):
+def sub(name, inside=False):
+    """Starts a submenu of the menu; with inside=True, a submenu of the last top-level submenu instead."""
     s = {"sub": name, "items": []}
-    MENUS[_menu["kind"]].append(s)
-    _menu.update(items=s["items"], sub=name)
+    if inside:
+        _menu["top"]["items"].append(s)
+        _menu.update(items=s["items"])   # entries keep the top-level submenu as their group
+    else:
+        MENUS[_menu["kind"]].append(s)
+        _menu.update(items=s["items"], sub=name, top=s)
 
 
 def heading(text): _menu["items"].append("(" + text + ")")
@@ -182,40 +187,49 @@ end()
 # ---------------------------------------------------------------- expressions
 menu("expressions")
 sub("World")
+sub("World, sections and maps", inside=True)
 exp("CurrentWorld", "Get current world", T)
-exp("CurrentMap", "Get current map", T)
 exp("CurrentSection", "Get current section", T)
-sub("Markers")
-heading("Tiled objects")
-exp("TiledObjectIDAtMapPos", "Get Tiled object ID at map position", I, *XY)
-exp("MarkerNameFromTiledObjectID", "Get marker name from Tiled object ID", T, TILED_ID, MAP_EXP)
-exp("TiledObjectXPos", "Get Tiled object X pos from ID", I, TILED_ID, MAP_EXP)
-exp("TiledObjectYPos", "Get Tiled object Y pos from ID", I, TILED_ID, MAP_EXP)
+exp("CurrentMap", "Get current map", T)
 sep()
-heading("Minimap")
-exp("MarkerNameAtMinimapPos", "Get marker name at minimap position", T, *MINIMAP_XY)
-exp("TiledObjectIDAtMinimapPos", "Get Tiled object ID at minimap position", I, *MINIMAP_XY)
+exp("SectionNameAtMinimapPos", "Get section name at minimap X/Y pos", T, *MINIMAP_XY)
+exp("MapNameAtMinimapPos", "Get map name at minimap X/Y pos", T, *MINIMAP_XY)
+sub("Map and minimap positions", inside=True)
+heading("Get map position from minimap")
+exp("MapXPosFromMinimapXPos", "Get map X pos from minimap X pos", I, (I, "X pos on minimap"))
+exp("MapYPosFromMinimapYPos", "Get map Y pos from minimap Y pos", I, (I, "Y pos on minimap"))
+sep()
+heading("Get minimap position from map")
+exp("MinimapXPosFromMapXPos", "Get minimap X pos from map X pos", I, (I, "X pos"))
+exp("MinimapYPosFromMapYPos", "Get minimap Y pos from map Y pos", I, (I, "Y pos"))
+sub("Markers")
+heading("Object overlaps marker")   # valid in the frame where 'Object overlaps marker on minimap' was true
+exp("OverlappedMarkerName", "Get overlapped marker's name", T)
+exp("OverlappedMarkerTiledObjectID", "Get overlapped marker's Tiled object ID", I)
+exp("OverlappedMarkerSectionName", "Get overlapped marker's section name", T)
+exp("OverlappedMarkerMapName", "Get overlapped marker's map name", T)
+exp("OverlappedMarkerXPosInItsMap", "Get overlapped marker's X pos in its map", I)
+exp("OverlappedMarkerYPosInItsMap", "Get overlapped marker's Y pos in its map", I)
+sep()
+exp("MarkerNameAtMinimapPos", "Get marker name at minimap X/Y pos", T, *MINIMAP_XY)
+sub("Tiled objects")
+exp("TiledObjectIDAtMinimapPos", "Get Tiled object ID at minimap X/Y pos", I, *MINIMAP_XY)
+exp("TiledObjectIDAtMapPos", "Get Tiled object ID at map X/Y pos", I, *XY)
+sep()
+exp("TiledObjectXPosInItsMap", "Get Tiled object X pos in its map", I, TILED_ID, MAP_EXP)
+exp("TiledObjectYPosInItsMap", "Get Tiled object Y pos in its map", I, TILED_ID, MAP_EXP)
+exp("MarkerNameOfTiledObject", "Get marker name of Tiled object", T, TILED_ID, MAP_EXP)
 sub("Exploration")
 exp("TotalExploredPercent", "Get total explored percent", F)
 exp("SectionExploredPercent", "Get section explored percent", F, (T, "Section name (blank = current)"))
 exp("MapExploredPercent", "Get map explored percent", F, MAP_EXP)
 sep()
-exp("LastDiscoveredSection", "Get name of last discovered section", T)
-exp("LastDiscoveredMap", "Get name of last discovered map", T)
+exp("LastDiscoveredSectionName", "Get last discovered section name", T)
+exp("LastDiscoveredMapName", "Get last discovered map name", T)
 sub("View")
 exp("CurrentZoom", "Get current zoom", F)
-sub("Positions")
-heading("Get minimap position from map")
-exp("MinimapXPosFromMap", "Get minimap X pos from map", I, (I, "X pos"))
-exp("MinimapYPosFromMap", "Get minimap Y pos from map", I, (I, "Y pos"))
-sep()
-heading("Get map position from minimap")
-exp("MapXPosFromMinimap", "Get map X pos from minimap", I, (I, "X pos on minimap"))
-exp("MapYPosFromMinimap", "Get map Y pos from minimap", I, (I, "Y pos on minimap"))
-sep()
-heading("Get name from minimap")
-exp("SectionNameFromMinimapPos", "Get section name from minimap X/Y pos", T, *MINIMAP_XY)
-exp("MapNameFromMinimapPos", "Get map name from minimap X/Y pos", T, *MINIMAP_XY)
+exp("CurrentViewCentreXPos", "Get current view centre X pos", I)
+exp("CurrentViewCentreYPos", "Get current view centre Y pos", I)
 sub("Save")
 exp("ExploredAreaAsText", "Get explored area as text", T)
 sub("Debug minimap")

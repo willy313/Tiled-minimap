@@ -78,7 +78,7 @@ void Markers::collect(World& world, const View& view, double margin, const std::
 		}
 		const double sx = view.toScreenX(wx), sy = view.toScreenY(wy);
 		const bool keep = v == MarkerVisibility::AlwaysAtEdge;
-		if (keep || (sx >= -margin && sy >= -margin && sx < view.width + margin && sy < view.height + margin)) { out.push_back({ marker, name, sx, sy, keep, objectMap, objectId }); }
+		if (keep || (sx >= -margin && sy >= -margin && sx < view.width + margin && sy < view.height + margin)) { out.push_back({ marker, name, sx, sy, keep, objectMap, objectId, wx, wy }); }
 	};
 	// Objects a rule gives a marker, unless the game changed it
 	for (const Matched& m : matched_) {

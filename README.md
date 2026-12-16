@@ -45,7 +45,7 @@ Other words:
   player. *Add marker on Tiled objects by class or name* is a rule: it also covers maps not read yet; running it again for the
   same class or name replaces the marker, and a blank marker name removes the rule.
 - *Change marker on one Tiled object* gives one Tiled object (by its ID) another marker: a chest shown as `chest closed` becomes
-  `chest open`, and a blank name hides it. `MarkerNameFromTiledObjectID$(` gives the marker an object shows.
+  `chest open`, and a blank name hides it. `MarkerNameOfTiledObject$(` gives the marker an object shows.
 - **Solid** tiles are walls: they stop sight and are drawn as walls. Static walls come from the solid Tiled layers; walls that can
   change (doors) are Tiled objects with the solid object property, switched with *Make Tiled object solid* and *Make Tiled object open*.
 
@@ -140,14 +140,15 @@ groups are found. Tilesets and their images are only read for *Show Tiled layers
   properties, *Set section colours*, then everywhere (the Fill and Outline colour properties, or *Set colours everywhere*). -1 = none.
 - **Marker visibility**: Always, When its map is discovered, When its position is discovered (the default), Always, kept at the
   edge (of the minimap), or Hidden.
-- **Minimap positions** (`MinimapXPosFromMap(`, `MapXPosFromMinimap(`, `MapNameFromMinimapPos$(`, `SectionNameFromMinimapPos$(`) are Fusion frame coordinates on the layer of the
-  minimap object. Put your own Fusion object on the same layer at `MinimapXPosFromMap(x)`, `MinimapYPosFromMap(y)` to show it on the minimap;
-  use `MapXPosFromMinimap(XMouse)` to find the map position that was clicked.
+- **Minimap positions** (`MinimapXPosFromMapXPos(`, `MapXPosFromMinimapXPos(`, `MapNameAtMinimapPos$(`, `SectionNameAtMinimapPos$(`) are Fusion frame coordinates on the layer of the
+  minimap object. Put your own Fusion object on the same layer at `MinimapXPosFromMapXPos(x)`, `MinimapYPosFromMapYPos(y)` to show it on the minimap;
+  use `MapXPosFromMinimapXPos(XMouse)` to find the map position that was clicked.
 
 ## View
 
 *Set zoom*, *Zoom by*, *Pan by*, *Centre view on*, *Keep view centred on the player* (until *Stop centring view on player*) and
-*Fit whole world in view* move the view.
+*Fit whole world in view* move the view. `CurrentZoom(` gives the zoom, and `CurrentViewCentreXPos(`,
+`CurrentViewCentreYPos(` the position at the middle of the minimap, in the current map's pixels (as *Centre view on* takes it).
 The **View** group of the Properties panel limits it, and *Set view limits* changes the limits while the game runs:
 
 - **Minimum zoom** and **Maximum zoom**, in minimap pixels per world pixel (0.1 shows the world at a tenth of its size). 0 = no
@@ -166,15 +167,37 @@ last frame do not. Where markers overlap, the top one counts (the player's marke
 - **Object overlaps marker on minimap** (condition): the instances of an object (a cursor, a mouse pointer object, or any object
   on the minimap's layer) whose box overlaps a marker stay selected. Give a marker name, or leave it blank for any marker. Use it
   with any input: a mouse click, a key, a gamepad button.
+- When it is true, the **overlapped marker** expressions (*Markers* menu) tell you about the marker it found (the top marker under
+  the first instance found). Read them in the same event, or in later events of the same frame; on the next frame they are blank
+  again, until the condition is true again.
+
+| Expression | Gives |
+| --- | --- |
+| `OverlappedMarkerName$(` | the marker's name |
+| `OverlappedMarkerTiledObjectID(` | the Tiled object it shows; -1 for the player's and Fusion objects' markers |
+| `OverlappedMarkerMapName$(`, `OverlappedMarkerSectionName$(` | the map it is in, and that map's section |
+| `OverlappedMarkerXPosInItsMap(`, `OverlappedMarkerYPosInItsMap(` | its position in that map (map pixels) |
+
+A Tiled object's marker is in the object's own map, even where its picture is drawn over a neighbouring map. The player's and
+Fusion objects' markers are in the map under their position (blank and 0 outside every map). With no marker found this frame the
+expressions give blank, -1 and 0.
+
+**Fast travel** to a save point (a *Pointer* object follows the mouse on the minimap's layer):
+
+| Conditions | Actions |
+| --- | --- |
+| User clicks with left button; *Pointer*: Object overlaps marker on minimap `"save"` | Global string A = `OverlappedMarkerMapName$( "Minimap" )`; Global value A = `OverlappedMarkerXPosInItsMap( "Minimap" )`; Global value B = `OverlappedMarkerYPosInItsMap( "Minimap" )`; jump to the frame of that map |
+| Start of frame | Set the player's position to (Global value A, Global value B) |
+
+The other ways to look at the minimap:
+
 - `MarkerNameAtMinimapPos$(x, y)` gives the marker drawn at a point of the minimap (frame coordinates), blank if none.
-- `TiledObjectIDAtMinimapPos(x, y)` gives the Tiled object whose marker is drawn there, -1 if none. `MapNameFromMinimapPos$(x, y)` gives its map
-  (or the map of the point), and `TiledObjectXPos(id, map)`, `TiledObjectYPos(id, map)` its position in that map.
-
-Fast travel to a save point: on a click where `TiledObjectIDAtMinimapPos(XMouse, YMouse)` is not -1, keep the ID and
-`MapNameFromMinimapPos$(XMouse, YMouse)` in values, jump to the frame of that map, and put the player at `TiledObjectXPos(id, map)`,
-`TiledObjectYPos(id, map)`.
-
-`TiledObjectIDAtMapPos(x, y)` gives the Tiled object at a map position (not a minimap one), -1 if none.
+- `TiledObjectIDAtMinimapPos(x, y)` gives the Tiled object whose marker is drawn there, -1 if none.
+- `TiledObjectXPosInItsMap(id, map)`, `TiledObjectYPosInItsMap(id, map)` give a Tiled object's position in its map, and
+  `MarkerNameOfTiledObject$(id, map)` the marker it shows.
+- `TiledObjectIDAtMapPos(x, y)` gives the Tiled object at a map position (not a minimap one), -1 if none.
+- `MapNameAtMinimapPos$(x, y)` and `SectionNameAtMinimapPos$(x, y)` give the discovered map at a point of the minimap, and its
+  section (blank if none). This is the map under the point, which is not always the map of a marker drawn there.
 
 ## Events for maps
 
@@ -187,7 +210,7 @@ Fast travel to a save point: on a click where `TiledObjectIDAtMinimapPos(XMouse,
 - Checks: **Map has been discovered**, **Section has been discovered** (some map of it), **All maps in section have been
   discovered**, **All maps in world have been discovered** and **Position has been discovered**. A map counts as discovered once
   some of it was seen or revealed by an action. A blank map or section name means the current map, or its section.
-- `LastDiscoveredMap$(` and `LastDiscoveredSection$(` give the map discovered last and its section; read them in *On map
+- `LastDiscoveredMapName$(` and `LastDiscoveredSectionName$(` give the map discovered last and its section; read them in *On map
   discovered* or at any time later (they are cleared when the exploration is reset). In *On map entered* and *On section
   entered*, `CurrentMap$(` and `CurrentSection$(` give where the player is (with one map per frame).
 - `MapExploredPercent(map)` and `SectionExploredPercent(section)` give how much of a

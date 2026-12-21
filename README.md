@@ -18,6 +18,8 @@ The map is drawn straight into the frame (manual display). Direct3D 9 or 11 disp
 1. Place a **Tiled Minimap** object and resize it: its rectangle is the minimap. Put it on a layer that does not scroll (a HUD layer
    with X/Y coefficient 0) to keep it on screen.
 2. In its properties, set **World file** to your `.world` file (the maps are found next to it), or use *Load world file*.
+   A game with only one map can give its `.tmx` or `.tmj` file instead: it is a world of that one map, and it is the current
+   map whatever the frame is called.
 3. Name each frame like its Tiled map (frame `map1` shows `map1.tmx`, the usual setup with one map per frame). Otherwise use
    *World > Set current map* with a map name, or a blank name when one frame holds every map at its `.world` position.
 4. At the start of each frame: *Markers > Set player object* with your player's Active object and a marker name such as `player`.

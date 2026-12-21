@@ -47,9 +47,18 @@ void World::clear() {
 	tileColors_.clear();
 }
 
+// A single Tiled map loaded without a .world file: a world of that one map, at 0,0
+static bool isMapFile(const std::string& path) {
+	const size_t dot = path.find_last_of('.'), slash = path.find_last_of("/\\");
+	if (dot == std::string::npos || (slash != std::string::npos && dot < slash)) { return false; }
+	const std::string ext = lowerCase(path.substr(dot));
+	return ext == ".tmx" || ext == ".tmj";
+}
+
 bool World::load(const std::string& worldPath, const FileReader& reader, std::string& error) {
 	std::string text;
 	clear();
+	if (isMapFile(worldPath)) { return loadMap(worldPath, reader, error); }
 	if (!reader(worldPath, text)) { error = "Could not read the world file: " + worldPath; return false; }
 	return loadFromText(text, worldPath, reader, error);
 }
@@ -64,6 +73,22 @@ bool World::loadFromText(const std::string& text, const std::string& worldPath, 
 		error = "Could not read the world file " + worldPath + ": " + e.what();
 		return false;
 	}
+}
+
+bool World::loadMap(const std::string& mapPath, const FileReader& reader, std::string& error) {
+	clear();
+	reader_ = reader;
+	Map r;
+	r.fileName = r.path = mapPath;
+	r.name = nameFromFile(mapPath);
+	maps.push_back(std::move(r));
+	states.assign(1, MapState());
+	if (!ensureLoaded(0)) {   // its size is only known once it is read
+		error = maps[0].loadError.empty() ? "Could not read the map file: " + mapPath : maps[0].loadError;
+		clear();
+		return false;
+	}
+	return true;
 }
 
 bool World::readWorld(const std::string& text, const std::string& worldPath, std::string& error) {

@@ -72,7 +72,7 @@ def exp(fn, label, returns, *params):   # the name typed in the expression edito
 # ---------------------------------------------------------------- actions
 menu("actions")
 sub("World")
-act("LoadWorldFile", "Load world file", "Load world file %0", (T, "Path to the Tiled .world file (map files are found next to it)"))
+act("LoadWorldFile", "Load world file", "Load world file %0", (T, "Path to a Tiled .world file (map files are found next to it), or to a single .tmx or .tmj map"))
 act("SetCurrentMap", "Set current map", "Set current map to %0", (T, "Map name, or blank = this frame holds the whole world. Without this action, the map named like the frame is shown"))
 
 sub("Markers")
@@ -260,7 +260,7 @@ def bgr(rgb): return ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >> 16)   # Fus
 
 PROPS = [
     group("General", "World, reveal and minimap detail. The actions of the same name change them while the game runs."),
-    prop("World file", "Editbox String", "Tiled .world file to load when the object is created. Leave blank to load it later with the 'Load world file' action, or to keep the world of the previous frame.", ""),
+    prop("World file", "Editbox String", "Tiled .world file, or a single .tmx or .tmj map, to load when the object is created. Leave blank to load it later with the 'Load world file' action, or to keep the world of the previous frame.", ""),
     prop("Reveal mode", "Combo Box", "As visited: everything inside the Fusion window appears. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything.", "As visited", Items=["As visited", "Sight", "By action only"]),
     prop("Unexplored opacity (%)", "Editbox Number", "Places revealed by an action that the player hasn't explored yet are drawn at this opacity (100 = no difference).", 50),
     prop("Minimap detail", "Combo Box", "How maps are drawn on the minimap. Tiles with walls: every tile, with the walls (solid Tiled layers and objects) left out and outlined, so rooms show their shape. Tiles without walls: every tile of the discovered area as one plain shape. Screens: one block per Fusion window-sized part of a map, the classic room grid. 'Set minimap detail' changes it while the game runs.", "Tiles with walls", Items=["Tiles with walls", "Tiles without walls", "Screens"]),

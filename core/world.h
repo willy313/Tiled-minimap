@@ -114,7 +114,8 @@ public:
 	bool compressPictures = true;         // pictures use 256 colours at most, 1 byte a tile (see TilePicture); forgetPictures() after a change
 	std::vector<std::string> warnings;    // problems found while reading maps that did not stop them (the extension reports them)
 
-	// Reads a .world file (only the map list; maps are read later, when needed). Replaces the current world and its state.
+	// Reads a .world file (only the map list; maps are read later, when needed), or a single .tmx/.tmj map, which makes a
+	// world of that one map at 0,0. Replaces the current world and its state.
 	bool load(const std::string& worldPath, const FileReader& reader, std::string& error);
 	// Same, from text already read. The path is only used to find the map files.
 	bool loadFromText(const std::string& text, const std::string& worldPath, const FileReader& reader, std::string& error);
@@ -157,6 +158,7 @@ public:
 
 private:
 	bool readWorld(const std::string& text, const std::string& worldPath, std::string& error);
+	bool loadMap(const std::string& mapPath, const FileReader& reader, std::string& error);
 	bool readMap(int map);                // ensureLoaded without the out-of-memory guard
 	bool makePicture(int map, const MapFile& file);
 	void remember(const MapChange& change);

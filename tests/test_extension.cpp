@@ -1084,6 +1084,42 @@ static void testOverlappedMarker() {
 	CHECK(ext.CurrentViewCentreXPos() == -3 + 20);   // 10 minimap pixels at zoom 0.5
 }
 
+// A single Tiled map loaded without a .world file: it is the current map whatever the frame is called
+static void testSingleMap() {
+	newApp("Level 1");
+	EDITDATA ed = newObject(200, 100);
+	ed.Props.values["World file"] = "data/a.tmx";
+	ed.Props.values["Reveal mode"] = "Sight";
+	RunObject obj;
+	Extension ext(&obj, &ed, nullptr);
+	CHECK(ext.world().maps.size() == 1 && std::string(ext.CurrentMap()) == "a" && std::string(ext.CurrentSection()) == "castle");
+	CHECK(std::string(ext.CurrentWorld()) == "data/a.tmx" && std::string(ext.LastError()).empty());
+	RunObject player;
+	player.fixed = 1;
+	Edif::Runtime::Objects()[1] = &player;
+	player.ho.x = 44; player.ho.y = 44;
+	ext.SetPlayerObject(&player, _T(""));
+	ext.Handle();
+	CHECK(ext.IsMapDiscovered(_T("")) && ext.MapExploredPercent(_T("a")) > 5 && ext.TotalExploredPercent() == ext.MapExploredPercent(_T("")));
+	clearFrame();
+	ext.Display();
+	CHECK(at(ext.MinimapXPosFromMapXPos(44) + 2, ext.MinimapYPosFromMapYPos(44)) != 0);
+	// Saved and loaded like a world
+	const std::string saved = DarkEdif::TStringToUTF8(ext.ExploredAreaAsText());
+	ext.ResetExploration();
+	CHECK(!ext.IsMapDiscovered(_T("")));
+	ext.LoadExplorationFromText(DarkEdif::UTF8ToTString(saved).c_str());
+	CHECK(ext.IsMapDiscovered(_T("")) && std::string(ext.LastError()).empty());
+	// Then a world: the frame name picks the map again
+	ext.LoadWorldFile(_T("data/test.world"));
+	CHECK(ext.world().maps.size() == 5 && std::string(ext.CurrentMap()).empty() && !std::string(ext.LastError()).empty());
+	ext.LoadWorldFile(_T("data/b.tmx"));
+	CHECK(ext.world().maps.size() == 1 && std::string(ext.CurrentMap()) == "b");
+	ext.LoadWorldFile(_T("data/missing.tmj"));
+	CHECK(ext.world().maps.empty() && std::string(ext.LastError()).find("missing.tmj") != std::string::npos);
+	Edif::Runtime::Objects().erase(1);
+}
+
 // World and exploration expressions; the minimap is only drawn again when something changed
 static void testWorldExpressions() {
 	newApp("A");
@@ -1267,6 +1303,7 @@ int main() {
 	testMapTriggers();
 	testMarkersOnMinimap();
 	testOverlappedMarker();
+	testSingleMap();
 	testWorldExpressions();
 	testPaintsOnlyWhatChanged();
 	newApp("");   // frees the last shared world

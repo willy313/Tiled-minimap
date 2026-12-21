@@ -92,6 +92,15 @@ static void testLoading() {
 	std::string err;
 	World empty;
 	CHECK(!empty.load("data/empty.world", readFile, err) && err.find("lists no maps") != std::string::npos);
+	// A single map without a .world file: a world of that one map, at 0,0, read straight away
+	World single;
+	CHECK(single.load("data/a.tmx", readFile, err) && single.maps.size() == 1 && single.states.size() == 1);
+	CHECK(single.maps[0].name == "a" && single.maps[0].loaded && single.maps[0].x == 0 && single.maps[0].width == 160 && single.maps[0].height == 80);
+	CHECK(single.maps[0].section == "castle" && single.mapAt(159, 79) == 0 && single.mapAt(160, 0) == -1);
+	CHECK(!single.load("data/X.TMJ", readFile, err) && err == "Could not read the map file: data/X.TMJ");   // the extension in any letter case
+	CHECK(single.load("data/c.tmj", readFile, err) && single.maps[0].name == "c" && single.maps[0].height == 40);
+	CHECK(!single.load("data/nope.tmx", readFile, err) && single.maps.empty() && !err.empty());
+	CHECK(!single.load("data/dir.tmx/test.world", readFile, err));   // a folder with a dot is not a map file
 	CHECK(!empty.load("data/missing.world", readFile, err));
 	MapFile m;
 	std::string text;

@@ -499,7 +499,7 @@
 				"Parameters": [
 					[
 						"Text",
-						"Path to the Tiled .world file (map files are found next to it)"
+						"Path to a Tiled .world file (map files are found next to it), or to a single .tmx or .tmj map"
 					]
 				]
 			},
@@ -1261,7 +1261,7 @@
 			{
 				"Title": "World file",
 				"Type": "Editbox String",
-				"Info": "Tiled .world file to load when the object is created. Leave blank to load it later with the 'Load world file' action, or to keep the world of the previous frame.",
+				"Info": "Tiled .world file, or a single .tmx or .tmj map, to load when the object is created. Leave blank to load it later with the 'Load world file' action, or to keep the world of the previous frame.",
 				"DefaultState": ""
 			},
 			{

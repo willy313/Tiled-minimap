@@ -397,6 +397,8 @@ void Extension::AttachWorld(bool fit)
 	{
 		const std::string frame = FrameName();
 		currentMap = world().findMap(frame);
+		if (currentMap < 0 && world().maps.size() == 1)   // a world of one map (a map file loaded alone): it is the current map
+			currentMap = 0;
 		currentMapName = currentMap >= 0 ? world().maps[currentMap].name : std::string();
 		if (currentMap < 0)
 		{

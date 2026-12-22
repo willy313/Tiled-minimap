@@ -31,11 +31,11 @@ namespace PropId {
 	constexpr int MinimumZoom = 23;
 	constexpr int MaximumZoom = 24;
 	constexpr int KeepViewInside = 25;
-	constexpr int SolidTiledLayers = 27;
-	constexpr int SolidTiledObjectProperty = 28;
+	constexpr int CollisionTiledLayers = 27;
+	constexpr int CollisionTiledObjectProperty = 28;
 	constexpr int SectionProperty = 29;
 	constexpr int FillColourProperty = 30;
 	constexpr int OutlineColourProperty = 31;
 	constexpr int MarkerListButton = 33;
-	inline const char* const Titles[] = { "General", "World file", "Reveal mode", "Unexplored opacity (%)", "Minimap detail", "Style", "Room background", "Show Tiled layers as room background", "Compress Tiled background (Use 256 colours)", "Room background layers", "Fill colour", "Fill opacity (%)", "", "Outline", "Outline width", "Outline colour", "Outline opacity (%)", "", "Minimap background", "Background colour", "Background opacity (%)", "", "View", "Minimum zoom", "Maximum zoom", "Keep view inside", "Tiled properties", "Solid Tiled layers", "Solid Tiled object property", "Section property", "Fill colour property", "Outline colour property", "Markers", "Marker list" };
+	inline const char* const Titles[] = { "General", "World file", "Reveal mode", "Unexplored opacity (%)", "Minimap detail", "Style", "Room background", "Show Tiled layers as room background", "Compress Tiled background (Use 256 colours)", "Room background layers", "Fill colour", "Fill opacity (%)", "", "Outline", "Outline width", "Outline colour", "Outline opacity (%)", "", "Minimap background", "Background colour", "Background opacity (%)", "", "View", "Minimum zoom", "Maximum zoom", "Keep view inside", "Tiled properties", "Collision Tiled layers", "Collision Tiled object property", "Section property", "Fill colour property", "Outline colour property", "Markers", "Marker list" };
 }

@@ -36,7 +36,7 @@ int Extension::CurrentViewCentreYPos()
 	return Floor(view.centerY - oy);
 }
 
-const TCHAR* Extension::ExploredAreaAsText() { return Text(minimap::saveState(world(), session->markers)); }
+const TCHAR* Extension::ExplorationAsText() { return Text(minimap::saveState(world(), session->markers)); }
 
 ///
 /// TILED OBJECTS

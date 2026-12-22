@@ -248,7 +248,7 @@ static void testFrameMap() {
 	CHECK(std::string(ext.LastError()).find("no Tiled object with ID 42") != std::string::npos);
 
 	// Opening the door (a solid object) reveals the rest of a on the next Handle()
-	ext.MakeTiledObjectOpen(5, _T(""));
+	ext.TurnOffTiledObjectCollision(5, _T(""));
 	ext.Handle();
 	clearFrame();
 	ext.Display();
@@ -339,7 +339,7 @@ static void testFrameMap() {
 	clearFrame();
 	ext.Display();
 	CHECK(at(209, py) != fusion(0x00FF00) && ext.session->markers.visibilityOf("player") == minimap::MarkerVisibility::AlwaysAtEdge);
-	CHECK(std::string(ext.ExploredAreaAsText()).find(";H,player,1") != std::string::npos);
+	CHECK(std::string(ext.ExplorationAsText()).find(";H,player,1") != std::string::npos);
 	ext.MakeMarkerReappear(_T("PLAYER"));
 	clearFrame();
 	ext.Display();
@@ -375,8 +375,8 @@ static void testFrameMap() {
 	CHECK(ext.style.sections["castle"].fill == 0x010203 && ext.style.sections["castle"].outline == -1);
 	ext.style.sections.clear();
 	ext.style.maps.clear();
-	// Plain blocks: the wall corner is filled too
-	ext.SetMinimapDetail(_T("Tiles without walls"));
+	// Plain blocks: the collision corner is filled too
+	ext.SetMinimapDetail(_T("Tiles without collisions"));
 	clearFrame();
 	ext.Display();
 	CHECK(!ext.style.showWalls && ext.blockTiles == 1);
@@ -384,30 +384,30 @@ static void testFrameMap() {
 	ext.SetMinimapDetail(_T(" screens "));
 	ext.Handle();
 	CHECK(!ext.style.showWalls && ext.style.blockTiles == 0 && ext.style.blockW == 640);
-	ext.SetMinimapDetail(_T("tiles with walls"));
+	ext.SetMinimapDetail(_T("tiles with collisions"));
 	CHECK(ext.style.showWalls && ext.blockTiles == 1);
 	ext.SetMinimapDetail(_T("2"));
 	ext.Handle();
 	CHECK(std::string(ext.LastError()).find("Set minimap detail") != std::string::npos);
-	ext.SetMinimapDetail(_T("tiles with walls"));
+	ext.SetMinimapDetail(_T("tiles with collisions"));
 
 	// Save and load, as text and as a file
-	const std::string saved = ext.ExploredAreaAsText();
+	const std::string saved = ext.ExplorationAsText();
 	CHECK(saved.rfind("TMM3;R,a,", 0) == 0 && saved.find(";S,a,5,0") != std::string::npos && saved.find(";O,a,9,locked") != std::string::npos);
 	CHECK(saved.find(";T,0,chest,Chest") != std::string::npos && saved.find(";V,enemy,0") != std::string::npos);
 	ext.ResetExploration();
 	CHECK(ext.TotalExploredPercent() == 0 && !ext.IsMapDiscovered(_T("a")) && std::string(ext.MarkerNameOfTiledObject(9, _T(""))) == "Chest" && ext.world().maps[0].isSolid(10, 5));
 	ext.LoadExplorationFromText(saved.c_str());
-	CHECK(std::string(ext.ExploredAreaAsText()) == saved && ext.IsMapDiscovered(_T("a")));
+	CHECK(std::string(ext.ExplorationAsText()) == saved && ext.IsMapDiscovered(_T("a")));
 	const std::string file = std::string(std::getenv("TMPDIR") ? std::getenv("TMPDIR") : "/tmp") + "/minimap_test/saves/slot1.txt";
 	std::remove(file.c_str());
 	ext.SaveExploration(file.c_str());
 	ext.ResetExploration();
 	ext.LoadExploration(file.c_str());
-	CHECK(std::string(ext.ExploredAreaAsText()) == saved && !std::ifstream(file + ".part"));
+	CHECK(std::string(ext.ExplorationAsText()) == saved && !std::ifstream(file + ".part"));
 	ext.SaveExploration(file.c_str());   // over the earlier save
 	ext.LoadExploration(file.c_str());
-	CHECK(std::string(ext.ExploredAreaAsText()) == saved && !std::ifstream(file + ".part"));
+	CHECK(std::string(ext.ExplorationAsText()) == saved && !std::ifstream(file + ".part"));
 	ext.Runtime.events.clear();
 	ext.LoadExploration(_T("data/no_such_save.txt"));
 	ext.LoadExplorationFromText(_T("rubbish"));
@@ -454,9 +454,9 @@ static void testFrameMap() {
 	CHECK(countErrors(ext) == 1 && std::string(ext.LastError()).find("reveal mode") != std::string::npos);
 
 	// Tiled names: the maps are read again
-	ext.AssignTiledLayersAsSolid(_T("Walls"));
+	ext.AssignTiledCollisionLayers(_T("Walls"));
 	CHECK(ext.world().ensureLoaded(4) && ext.world().maps[4].isSolid(0, 0) && ext.world().ensureLoaded(0) && !ext.world().maps[0].isSolid(0, 0));
-	ext.AssignTiledObjectsAsSolid(_T(""));
+	ext.AssignTiledCollisionObjectProperty(_T(""));
 	ext.AssignSectionProperty(_T("zone"));
 	CHECK(ext.world().ensureLoaded(0) && ext.world().maps[0].section.empty() && !ext.world().maps[0].isSolid(2, 2));
 	ext.AssignFillColourProperty(_T("x"));
@@ -477,14 +477,14 @@ static void testFrames() {
 	{
 		Extension ext(&obj, &ed, nullptr);
 		ext.SetPlayerObject(&player, _T("player"));
-		ext.MakeTiledObjectOpen(5, _T(""));
+		ext.TurnOffTiledObjectCollision(5, _T(""));
 		ext.AddMarkerOnTiledObjects(_T(" Name "), _T("door"), _T("door"));
 		ext.Handle();
 		CHECK(ext.IsMapDiscovered(_T("a")));
 	}
 	// Next frame "b": same world file; its other Tiled names are not used (the world is already loaded)
 	mockRunHeader().app.frame.name = "b";
-	ed.Props.values["Solid Tiled layers"] = "Walls";
+	ed.Props.values["Collision Tiled layers"] = "Walls";
 	{
 		Extension ext(&obj, &ed, nullptr);
 		CHECK(std::string(ext.CurrentMap()) == "b" && ext.IsMapDiscovered(_T("a")) && !ext.world().maps[0].isSolid(10, 5));
@@ -533,7 +533,7 @@ static void testWholeWorld() {
 	mockRunHeader().rh3.rh3WindowSx = 320;
 	CHECK(ext.VisibleArea().w == 320);
 	mockRunHeader().winX = 0;
-	ext.MakeTiledObjectSolid(5, _T(""));
+	ext.TurnOnTiledObjectCollision(5, _T(""));
 	ext.Handle();
 	CHECK(std::string(ext.LastError()).find("give a map name") != std::string::npos);
 	CHECK(ext.TiledObjectIDAtMapPos(84, 44) == 5);
@@ -803,8 +803,8 @@ static void testViewLimits() {
 	ext.SetZoom(2);
 	ext.CentreViewOn(-1000, -1000);
 	CHECK(ext.view.centerX == -1000 && ext.view.centerY == -1000);
-	// Explored area: nothing discovered yet, so no limit; then the box around the discovered tiles
-	ext.SetViewLimits(0, 0, _T("explored area"));
+	// Discovered area: nothing discovered yet, so no limit; then the box around the discovered tiles
+	ext.SetViewLimits(0, 0, _T("discovered area"));
 	CHECK(ext.view.centerX == -1000);
 	RunObject player;
 	player.fixed = 1;
@@ -829,7 +829,7 @@ static void testViewLimits() {
 	ed2.Props.values["World file"] = "data/test.world";
 	ed2.Props.values["Minimum zoom"] = "0.75";
 	ed2.Props.values["Maximum zoom"] = "3";
-	ed2.Props.values["Keep view inside"] = "Explored area";
+	ed2.Props.values["Keep view inside"] = "Discovered area";
 	Extension ext2(&obj, &ed2, nullptr);
 	CHECK(ext2.minZoom == 0.75f && ext2.maxZoom == 3 && ext2.keepInside == 2 && ext2.CurrentZoom() == 0.75f);
 }
@@ -884,7 +884,7 @@ static void testMapTriggers() {
 	CHECK(std::string(ext.LastDiscoveredMapName()) == "c" && std::string(ext.LastDiscoveredSectionName()) == "caves");
 	fired.clear();
 	// Loading an exploration does not fire; resetting it and discovering again does
-	const std::string saved = ext.ExploredAreaAsText();
+	const std::string saved = ext.ExplorationAsText();
 	ext.ResetExploration();
 	CHECK(std::string(ext.LastDiscoveredMapName()).empty() && std::string(ext.LastDiscoveredSectionName()).empty());
 	ext.Handle();
@@ -1105,7 +1105,7 @@ static void testSingleMap() {
 	ext.Display();
 	CHECK(at(ext.MinimapXPosFromMapXPos(44) + 2, ext.MinimapYPosFromMapYPos(44)) != 0);
 	// Saved and loaded like a world
-	const std::string saved = DarkEdif::TStringToUTF8(ext.ExploredAreaAsText());
+	const std::string saved = DarkEdif::TStringToUTF8(ext.ExplorationAsText());
 	ext.ResetExploration();
 	CHECK(!ext.IsMapDiscovered(_T("")));
 	ext.LoadExplorationFromText(DarkEdif::UTF8ToTString(saved).c_str());
@@ -1168,7 +1168,7 @@ static void testWorldExpressions() {
 	setPicture(ext, "anything", green);   // a marker picture changed, but no marker shown uses it
 	ext.Display();
 	CHECK(ext.redraws == r + 3 && ext.markersToDraw.empty());
-	ext.MakeTiledObjectOpen(5, _T(""));   // the door opens: more is discovered
+	ext.TurnOffTiledObjectCollision(5, _T(""));   // the door opens: more is discovered
 	ext.Handle();
 	ext.Display();
 	CHECK(ext.redraws == r + 4);
@@ -1236,7 +1236,7 @@ static void testPaintsOnlyWhatChanged() {
 				thing.ho.x = std::clamp(thing.ho.x + random(9) - 4, -80, 250);
 				did = "walk";
 			} else if (what == 14) {
-				random(2) ? scrolled.MakeTiledObjectOpen(5, _T("a")) : scrolled.MakeTiledObjectSolid(5, _T("a"));
+				random(2) ? scrolled.TurnOffTiledObjectCollision(5, _T("a")) : scrolled.TurnOnTiledObjectCollision(5, _T("a"));
 				did = "door";
 			} else if (what == 15) {
 				const TCHAR* maps[] = { _T("a"), _T("b"), _T("c"), _T("d"), _T("t1"), _T("t4") };
@@ -1255,7 +1255,7 @@ static void testPaintsOnlyWhatChanged() {
 				for (Extension* e : both) {
 					if (t == 0) { e->ShowTiledLayersAsRoomBackground(_T("")); }
 					if (t == 1) { e->ShowFillColourOnly(); }
-					if (t == 2) { e->SetMinimapDetail(walls ? _T("tiles with walls") : _T("tiles without walls")); }
+					if (t == 2) { e->SetMinimapDetail(walls ? _T("tiles with collisions") : _T("tiles without collisions")); }
 					if (t == 3) { e->SetOutlineWidth(width); }
 				}
 				did = "style";

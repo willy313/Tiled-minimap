@@ -147,24 +147,24 @@
 				"Tiled properties",
 				[
 					24,
-					"Solids are the collisions/walls",
+					"Collisions",
 					true
 				],
 				[
 					24,
-					"Assign Tiled layers as solid"
+					"Assign Tiled collision layers"
 				],
 				[
 					25,
-					"Assign Tiled objects as solid"
+					"Assign Tiled collision object property"
 				],
 				[
 					26,
-					"Make Tiled object solid"
+					"Turn on Tiled object collision"
 				],
 				[
 					27,
-					"Make Tiled object open"
+					"Turn off Tiled object collision"
 				],
 				"Separator",
 				[
@@ -481,7 +481,7 @@
 				"Save",
 				[
 					29,
-					"Get explored area as text"
+					"Get exploration as text"
 				]
 			],
 			[
@@ -499,7 +499,7 @@
 				"Parameters": [
 					[
 						"Text",
-						"Path to a Tiled .world file (map files are found next to it), or to a single .tmx or .tmj map"
+						"World or map file (.world, .tmx or .tmj)"
 					]
 				]
 			},
@@ -508,7 +508,7 @@
 				"Parameters": [
 					[
 						"Text",
-						"Map name, or blank = this frame holds the whole world. Without this action, the map named like the frame is shown"
+						"Map name (blank = the whole world)"
 					]
 				]
 			},
@@ -517,7 +517,7 @@
 				"Parameters": [
 					[
 						"Text",
-						"Marker name. The marker is hidden everywhere until 'Make marker reappear'; saved with the exploration"
+						"Marker name (e.g. chest)"
 					]
 				]
 			},
@@ -526,7 +526,7 @@
 				"Parameters": [
 					[
 						"Text",
-						"Marker name. The marker is drawn again, with its visibility from the Markers window"
+						"Marker name (e.g. chest)"
 					]
 				]
 			},
@@ -539,11 +539,11 @@
 					],
 					[
 						"Text",
-						"Class or name to match (e.g. chest), in every map of the world"
+						"Class or name (e.g. chest)"
 					],
 					[
 						"Text",
-						"Marker name (its picture comes from the Markers window). Running it again for the same class or name replaces the marker; blank = remove"
+						"Marker name (blank = remove)"
 					]
 				]
 			},
@@ -552,11 +552,11 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Tiled object ID (e.g. from an alterable value, or TiledObjectIDAtMapPos)"
+						"Tiled object ID"
 					],
 					[
 						"Text",
-						"Marker name (e.g. chest open; blank = no marker). Saved with the exploration"
+						"Marker name (e.g. chest open; blank = none)"
 					],
 					[
 						"Text",
@@ -569,11 +569,11 @@
 				"Parameters": [
 					[
 						"Object",
-						"Active object: its position drives the reveal, every frame"
+						"Player object"
 					],
 					[
 						"Text",
-						"Marker name for the player (e.g. player; blank = no marker)"
+						"Marker name (e.g. player; blank = none)"
 					]
 				]
 			},
@@ -582,11 +582,11 @@
 				"Parameters": [
 					[
 						"Text",
-						"Marker name"
+						"Marker name (e.g. enemy)"
 					],
 					[
 						"Object",
-						"Active object: one marker per instance, following it"
+						"Object"
 					]
 				]
 			},
@@ -595,7 +595,7 @@
 				"Parameters": [
 					[
 						"Object",
-						"Active object"
+						"Object"
 					]
 				]
 			},
@@ -613,7 +613,7 @@
 				"Parameters": [
 					[
 						"Text",
-						"Section name (the map property set by 'section')"
+						"Section name"
 					]
 				]
 			},
@@ -637,7 +637,7 @@
 				"Parameters": [
 					[
 						"Text",
-						"Minimap detail: \"tiles with walls\", \"tiles without walls\" or \"screens\""
+						"Minimap detail: \"tiles with collisions\", \"tiles without collisions\" or \"screens\""
 					]
 				]
 			},
@@ -646,7 +646,7 @@
 				"Parameters": [
 					[
 						"Text",
-						"Tile and image layer names, separated by commas (blank = every visible tile and image layer)"
+						"Layer names, separated by commas (blank = all visible layers)"
 					]
 				]
 			},
@@ -718,7 +718,7 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Outline width in screen pixels"
+						"Outline width in pixels"
 					]
 				]
 			},
@@ -727,7 +727,7 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Opacity 0 to 100 of places revealed by an action that the player hasn't explored yet"
+						"Opacity 0 to 100 of discovered places the player hasn't explored"
 					]
 				]
 			},
@@ -736,16 +736,16 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Background colour, behind the maps"
+						"Background colour"
 					],
 					[
 						"Integer",
-						"Background opacity 0 to 100 (0 = no background)"
+						"Background opacity 0 to 100 (0 = none)"
 					]
 				]
 			},
 			{
-				"Title": "Assign Tiled layers as solid: %0",
+				"Title": "Assign Tiled collision layers: %0",
 				"Parameters": [
 					[
 						"Text",
@@ -754,20 +754,20 @@
 				]
 			},
 			{
-				"Title": "Assign Tiled objects as solid by property %0",
+				"Title": "Assign Tiled collision object property: %0",
 				"Parameters": [
 					[
 						"Text",
-						"Object property name (bool)"
+						"Object property name (true/false)"
 					]
 				]
 			},
 			{
-				"Title": "Make Tiled object %0 in map %1 solid",
+				"Title": "Turn on collision of Tiled object %0 in map %1",
 				"Parameters": [
 					[
 						"Integer",
-						"Tiled object ID (an object marked with the solid object property, e.g. a door)"
+						"Tiled object ID (e.g. a door)"
 					],
 					[
 						"Text",
@@ -776,11 +776,11 @@
 				]
 			},
 			{
-				"Title": "Make Tiled object %0 in map %1 open",
+				"Title": "Turn off collision of Tiled object %0 in map %1",
 				"Parameters": [
 					[
 						"Integer",
-						"Tiled object ID (an object marked with the solid object property, e.g. a door). Sight passes and it is drawn as open space"
+						"Tiled object ID (e.g. a door)"
 					],
 					[
 						"Text",
@@ -820,7 +820,7 @@
 				"Parameters": [
 					[
 						"Float",
-						"Minimap pixels per world pixel (e.g. 0.1)"
+						"Zoom (1 = full size, 0.5 = half size)"
 					]
 				]
 			},
@@ -851,11 +851,11 @@
 				"Parameters": [
 					[
 						"Integer",
-						"X pos"
+						"X pos in map"
 					],
 					[
 						"Integer",
-						"Y pos"
+						"Y pos in map"
 					]
 				]
 			},
@@ -873,7 +873,7 @@
 				"Parameters": [
 					[
 						"Float",
-						"Minimum zoom, in minimap pixels per world pixel (0 = no limit)"
+						"Minimum zoom (1 = full size, 0 = no limit)"
 					],
 					[
 						"Float",
@@ -881,7 +881,7 @@
 					],
 					[
 						"Text",
-						"Keep view inside: \"nothing\", \"world\" or \"explored area\". When the area is smaller than the minimap, it is centred"
+						"Keep view inside: \"nothing\", \"world\" or \"discovered area\""
 					]
 				]
 			},
@@ -912,7 +912,7 @@
 				"Parameters": [
 					[
 						"Text",
-						"File path written by 'Save exploration'"
+						"File path (from Save exploration)"
 					]
 				]
 			},
@@ -921,7 +921,7 @@
 				"Parameters": [
 					[
 						"Text",
-						"Text from the ExploredAreaAsText$ expression (for games with their own save system); same contents as the file"
+						"Text from Get exploration as text"
 					]
 				]
 			}
@@ -933,11 +933,11 @@
 				"Parameters": [
 					[
 						"Object",
-						"Object to test (e.g. a mouse pointer or cursor object); the instances that overlap a marker stay selected"
+						"Object (e.g. a mouse pointer)"
 					],
 					[
 						"Text",
-						"Marker name (blank = any marker). Only markers drawn on the minimap count"
+						"Marker name (blank = any)"
 					]
 				]
 			},
@@ -997,11 +997,11 @@
 				"Parameters": [
 					[
 						"Integer",
-						"X pos"
+						"X pos in map"
 					],
 					[
 						"Integer",
-						"Y pos"
+						"Y pos in map"
 					]
 				]
 			},
@@ -1077,7 +1077,7 @@
 				"Parameters": [
 					[
 						"Integer",
-						"X pos"
+						"X pos in map"
 					]
 				]
 			},
@@ -1087,7 +1087,7 @@
 				"Parameters": [
 					[
 						"Integer",
-						"Y pos"
+						"Y pos in map"
 					]
 				]
 			},
@@ -1149,11 +1149,11 @@
 				"Parameters": [
 					[
 						"Integer",
-						"X pos"
+						"X pos in map"
 					],
 					[
 						"Integer",
-						"Y pos"
+						"Y pos in map"
 					]
 				]
 			},
@@ -1244,7 +1244,7 @@
 				"Returns": "Integer"
 			},
 			{
-				"Title": "ExploredAreaAsText$(",
+				"Title": "ExplorationAsText$(",
 				"Returns": "Text"
 			},
 			{
@@ -1267,7 +1267,7 @@
 			{
 				"Title": "Reveal mode",
 				"Type": "Combo Box",
-				"Info": "As visited: everything inside the Fusion window appears. Sight: what the player can see appears, tile by tile. By action only: only the reveal actions show anything.",
+				"Info": "How places are discovered (shown on the minimap). As visited: what is in the Fusion window. Sight: what the player can see. By action only: only the reveal actions. Explored places are the ones the player has visited.",
 				"DefaultState": "As visited",
 				"Items": [
 					"As visited",
@@ -1278,17 +1278,17 @@
 			{
 				"Title": "Unexplored opacity (%)",
 				"Type": "Editbox Number",
-				"Info": "Places revealed by an action that the player hasn't explored yet are drawn at this opacity (100 = no difference).",
+				"Info": "Discovered places the player hasn't explored yet (e.g. revealed by an action) are drawn at this opacity. 100 = no difference.",
 				"DefaultState": 50
 			},
 			{
 				"Title": "Minimap detail",
 				"Type": "Combo Box",
-				"Info": "How maps are drawn on the minimap. Tiles with walls: every tile, with the walls (solid Tiled layers and objects) left out and outlined, so rooms show their shape. Tiles without walls: every tile of the discovered area as one plain shape. Screens: one block per Fusion window-sized part of a map, the classic room grid. 'Set minimap detail' changes it while the game runs.",
-				"DefaultState": "Tiles with walls",
+				"Info": "Tiles with collisions: rooms with their outlines. Tiles without collisions: one plain shape. Screens: one block per screen, like a classic room grid.",
+				"DefaultState": "Tiles with collisions",
 				"Items": [
-					"Tiles with walls",
-					"Tiles without walls",
+					"Tiles with collisions",
+					"Tiles without collisions",
 					"Screens"
 				]
 			},
@@ -1300,7 +1300,7 @@
 			{
 				"Title": "Room background",
 				"Type": "Folder",
-				"Info": "Inside the walls: what discovered places are filled with."
+				"Info": "What discovered places are filled with."
 			},
 			{
 				"Title": "Show Tiled layers as room background",
@@ -1338,7 +1338,7 @@
 			{
 				"Title": "Outline",
 				"Type": "Folder",
-				"Info": "Drawn where open space meets a wall, and around the discovered area."
+				"Info": "Drawn around the collisions and the discovered area."
 			},
 			{
 				"Title": "Outline width",
@@ -1389,24 +1389,24 @@
 			{
 				"Title": "Minimum zoom",
 				"Type": "Editbox Float",
-				"Info": "Smallest zoom, in minimap pixels per world pixel (0.1 = a tenth of the size). 0 = no limit.",
+				"Info": "Smallest zoom (1 = full size, 0.1 = a tenth). 0 = no limit.",
 				"DefaultState": 0.0
 			},
 			{
 				"Title": "Maximum zoom",
 				"Type": "Editbox Float",
-				"Info": "Largest zoom, in minimap pixels per world pixel. 0 = no limit.",
+				"Info": "Largest zoom (1 = full size). 0 = no limit.",
 				"DefaultState": 0.0
 			},
 			{
 				"Title": "Keep view inside",
 				"Type": "Combo Box",
-				"Info": "Panning, zooming, following the player and centring stop at the edge of this area. World: every map. Explored area: the discovered places. When the area is smaller than the minimap, it is centred.",
+				"Info": "The view stops at the edge of this area.",
 				"DefaultState": "World",
 				"Items": [
 					"Nothing",
 					"World",
-					"Explored area"
+					"Discovered area"
 				]
 			},
 			{
@@ -1415,15 +1415,15 @@
 				"Info": "Names used in your Tiled project. Blank turns the feature off."
 			},
 			{
-				"Title": "Solid Tiled layers",
+				"Title": "Collision Tiled layers",
 				"Type": "Editbox String",
-				"Info": "Tile layer names, separated by commas: their non-empty tiles are walls that never change.",
+				"Info": "Tile layer names, separated by commas: their tiles are collisions that never change.",
 				"DefaultState": "Collision"
 			},
 			{
-				"Title": "Solid Tiled object property",
+				"Title": "Collision Tiled object property",
 				"Type": "Editbox String",
-				"Info": "True/false object property that makes an object a wall, e.g. a door that can open.",
+				"Info": "True/false object property that makes an object a collision, e.g. a door that can open.",
 				"DefaultState": "Collision"
 			},
 			{

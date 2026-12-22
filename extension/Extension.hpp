@@ -198,9 +198,9 @@ public:
 	void SetOutlineWidth(int width);
 	void SetUnexploredOpacity(int opacity);
 	void SetMinimapBackground(int color, int opacity);
-	void AssignTiledLayersAsSolid(const TCHAR* names);
-	void AssignTiledObjectsAsSolid(const TCHAR* name);
-	void MakeTiledObjectSolid(int id, const TCHAR* map);
+	void AssignTiledCollisionLayers(const TCHAR* names);
+	void AssignTiledCollisionObjectProperty(const TCHAR* name);
+	void TurnOnTiledObjectCollision(int id, const TCHAR* map);
 	void AssignSectionProperty(const TCHAR* name);
 	void AssignFillColourProperty(const TCHAR* name);
 	void AssignOutlineColourProperty(const TCHAR* name);
@@ -222,7 +222,7 @@ public:
 	void MakeMarkerReappear(const TCHAR* name);
 	void SetSectionColours(const TCHAR* section, int fill, int outline);
 	void SetMapColours(const TCHAR* map, int fill, int outline);
-	void MakeTiledObjectOpen(int id, const TCHAR* map);
+	void TurnOffTiledObjectCollision(int id, const TCHAR* map);
 	void ShowFillColourOnly();
 	void StopCentringViewOnPlayer();
 
@@ -248,7 +248,7 @@ public:
 	const TCHAR* CurrentMap();
 	float TotalExploredPercent();
 	float CurrentZoom();
-	const TCHAR* ExploredAreaAsText();
+	const TCHAR* ExplorationAsText();
 	int TiledObjectIDAtMapPos(int x, int y);
 	const TCHAR* MarkerNameOfTiledObject(int id, const TCHAR* map);
 	int MinimapXPosFromMapXPos(int x);

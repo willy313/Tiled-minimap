@@ -37,19 +37,22 @@ The extension's names keep to four words:
   of *Centre view on*, of the position expressions and conditions) are inside it, or world positions when it is the whole world.
 - The **world** is all the maps together, as placed by the `.world` file.
 - The **minimap** is what this object draws: its size, view and background.
-- **Exploration** is what the player has found so far: the discovered places, and what the save actions keep.
+- **Exploration** is what the player has found so far, and what the save actions keep. A **discovered** place is shown on the
+  minimap (seen by the player or revealed by an action); an **explored** place is one the player has visited. The explored
+  percentages count explored places.
 
 Other words:
 
-- A **room** is the open space inside the walls; the *Room background* fills it.
+- A **room** is the open space inside the collisions; the *Room background* fills it.
 - A **marker** is a named picture (a map pin until it is given one). Markers show Tiled objects (*Add marker on Tiled objects by
   class or name*, in every map), Fusion objects (*Add marker on Fusion object*, one marker per instance, following it) and the
   player. *Add marker on Tiled objects by class or name* is a rule: it also covers maps not read yet; running it again for the
   same class or name replaces the marker, and a blank marker name removes the rule.
 - *Change marker on one Tiled object* gives one Tiled object (by its ID) another marker: a chest shown as `chest closed` becomes
   `chest open`, and a blank name hides it. `MarkerNameOfTiledObject$(` gives the marker an object shows.
-- **Solid** tiles are walls: they stop sight and are drawn as walls. Static walls come from the solid Tiled layers; walls that can
-  change (doors) are Tiled objects with the solid object property, switched with *Make Tiled object solid* and *Make Tiled object open*.
+- **Collisions** stop sight and are drawn as the rooms' edges. Fixed collisions come from the collision Tiled layers; ones that can
+  change (doors) are Tiled objects with the collision object property, switched with *Turn on Tiled object collision* and
+  *Turn off Tiled object collision*.
 
 ## Markers
 
@@ -87,8 +90,8 @@ name, so it fits an existing project. Names are matched ignoring letter case, an
 
 | Property | Default | Where in Tiled | Meaning |
 | --- | --- | --- | --- |
-| Solid Tiled layers | `Collision` | tile layer names, comma-separated | Non-empty tiles are walls that never change |
-| Solid Tiled object property | `Collision` | object property, bool | Objects where it is true are walls (the object's class is ignored) |
+| Collision Tiled layers | `Collision` | tile layer names, comma-separated | Non-empty tiles are collisions that never change |
+| Collision Tiled object property | `Collision` | object property, bool | Objects where it is true are collisions (the object's class is ignored) |
 | Section property | `section` | map property, string | Groups maps, for *Reveal section*, the section conditions and events |
 | Fill colour property | `fill_color` | map property, color | That map's fill colour |
 | Outline colour property | `outline_color` | map property, color | That map's outline colour |
@@ -105,20 +108,20 @@ groups are found. Tilesets and their images are only read for *Show Tiled layers
 
 - Each tile is hidden, *known* (revealed by an action, drawn at the **Unexplored opacity**) or *visited* (seen by the player).
 - **Reveal mode** (`"as visited"`, `"sight"` or `"by action only"` in *Set reveal mode*): *As visited* reveals everything inside the Fusion window (it works without a player object). *Sight* reveals what the player can see: a flood fill
-  from the player's tile through tiles that are not solid, inside the Fusion window; it crosses into neighbouring maps and also
-  reveals the walls it touches. *By action only* leaves it to *Reveal map / section / whole world*, which work in every mode.
-- **Minimap detail**: *Tiles with walls* draws every tile and leaves walls out (outlined), so rooms show their shape; *Tiles without
-  walls* draws the discovered area as plain shapes; *Screens* draws one block per Fusion-window-sized part of a map, the classic
-  room grid (no walls). *Set minimap detail* changes it while the game runs (`"tiles with walls"`, `"tiles without walls"` or `"screens"`).
+  from the player's tile through tiles that are not collisions, inside the Fusion window; it crosses into neighbouring maps and also
+  reveals the collisions it touches. *By action only* leaves it to *Reveal map / section / whole world*, which work in every mode.
+- **Minimap detail**: *Tiles with collisions* draws every tile and leaves collisions out (outlined), so rooms show their shape;
+  *Tiles without collisions* draws the discovered area as plain shapes; *Screens* draws one block per Fusion-window-sized part of
+  a map, the classic room grid (no collisions). *Set minimap detail* changes it while the game runs (`"tiles with collisions"`, `"tiles without collisions"` or `"screens"`).
 - **Properties panel**: *General* holds the world file, reveal mode, unexplored opacity and minimap detail. *Style* has three folders:
   *Room background* (Tiled layers, fill colour and opacity), *Outline* (width, colour, opacity) and *Minimap background* (the
   colour and opacity of the whole minimap rectangle, behind the maps; *Set minimap background* changes it while the game runs).
   *View* holds the zoom limits and **Keep view inside** (see View below).
-- **Unexplored opacity** fades places revealed by an action that the player hasn't explored yet: their fill, tiles and outline.
+- **Unexplored opacity** fades discovered places that the player hasn't explored yet (revealed by an action): their fill, tiles and outline.
 - **Room background**: discovered places are filled with the **Fill colour** at the **Fill opacity**. With **Show Tiled layers
   as room background** checked, the map's own tile and image layers are drawn over the fill, one dot per tile position in the
   average colour of what Tiled draws there (see-through pixels count less, so a tile that is half empty is half see-through,
-  and shows the fill), walls included. The fill itself stays inside the walls. Fill opacity 0 shows the tiles only. **Room background layers** names the layers to use
+  and shows the fill), collisions included. The fill itself stays inside the collisions. Fill opacity 0 shows the tiles only. **Room background layers** names the layers to use
   (comma-separated, drawn in the map's order); blank uses every visible tile and image layer. *Show Tiled layers as room background* and
   *Show fill colour only as room background* change it while the game runs, *Set opacity* the fill and outline opacity.
   **Compress Tiled background (Use 256 colours)** (checked by default) keeps these colours in a quarter of the memory, 1 byte
@@ -153,9 +156,8 @@ groups are found. Tilesets and their images are only read for *Show Tiled layers
 `CurrentViewCentreYPos(` the position at the middle of the minimap, in the current map's pixels (as *Centre view on* takes it).
 The **View** group of the Properties panel limits it, and *Set view limits* changes the limits while the game runs:
 
-- **Minimum zoom** and **Maximum zoom**, in minimap pixels per world pixel (0.1 shows the world at a tenth of its size). 0 = no
-  limit.
-- **Keep view inside** (`"nothing"`, `"world"` or `"explored area"` in the action): *World* (the default) stops panning, zooming, following and centring at the edge of the world; *Explored
+- **Minimum zoom** and **Maximum zoom**: 1 = full size, 0.1 = a tenth. 0 = no limit.
+- **Keep view inside** (`"nothing"`, `"world"` or `"discovered area"` in the action): *World* (the default) stops panning, zooming, following and centring at the edge of the world; *Discovered
   area* at the edge of the box around the discovered places (no limit until something is discovered); *Nothing* lets the view go
   anywhere. An area smaller than the minimap is centred in it.
 
@@ -221,9 +223,9 @@ The other ways to look at the minimap:
 
 ## Saving
 
-*Save exploration* writes a file (folders are created); *Load exploration* reads it. `ExploredAreaAsText$(` gives the same
+*Save exploration* writes a file (folders are created); *Load exploration* reads it. `ExplorationAsText$(` gives the same
 contents as one line of text, for games with their own save system; *Load exploration from text* puts it back. It holds the
-discovered tiles, which maps were entered or revealed, the solid objects switched on or off, the markers given to Tiled objects,
+discovered tiles, which maps were entered or revealed, the Tiled object collisions turned on or off, the markers given to Tiled objects,
 which Tiled objects are shown as which marker, the marker visibilities and the markers made invisible. Maps are stored by name and objects by Tiled object ID, so a save
 still loads after you add maps. Markers of Fusion objects and the player are not saved: the frame's events set them.
 
@@ -237,7 +239,7 @@ The extension writes nothing else while the game runs: no temporary files, logs 
 ## Memory
 
 Each map is read from disk the first time it is needed and then kept in memory until the game closes, shared by every
-minimap object and frame. A map takes about half a byte a tile (walls and what was discovered, 2 bits each), plus 1 byte a
+minimap object and frame. A map takes about half a byte a tile (collisions and what was discovered, 2 bits each), plus 1 byte a
 tile for the Tiled background when it is shown (4 bytes with *Compress Tiled background* unchecked). Tiled objects keep their
 shape, not a list of tiles. A world of 64 maps of 400 x 400 tiles (10 million tiles) uses about 7 MB, or 18 MB with the
 Tiled background. While a map file is read, its tile layers briefly take 4 bytes a tile each. A map too big for the memory
@@ -323,7 +325,7 @@ tools/bench/run.sh
 | `core/render` | Map shapes cached as merged rectangles; colours; view (pan, zoom); which part of the minimap a change alters |
 | `core/scroll_canvas` | The minimap's picture kept between frames: scrolled, and painted only where something changed |
 | `core/tile_colors` | One colour per tile for *Show Tiled layers as room background* (images decoded with `third_party/stb`) |
-| `core/tile_grid` | Compact per-tile storage: 2 bits a tile (walls, exploration), 256-colour pictures |
+| `core/tile_grid` | Compact per-tile storage: 2 bits a tile (collisions, exploration), 256-colour pictures |
 | `core/markers` | Markers of Tiled objects, Fusion objects and the player: what is visible, and where |
 | `extension/` | DarkEdif glue: actions, conditions, expressions, drawing; `MarkersDialog.cpp` is the Markers window, `MarkerSlots.hpp` its list |
 | `tools/bench/` | Drawing benchmark on a generated large world |

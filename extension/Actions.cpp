@@ -210,9 +210,9 @@ void Extension::ShowTiledLayersAsRoomBackground(const TCHAR* layers)
 // Minimap detail: the property's three choices, as show walls and block size
 void Extension::SetMinimapDetail(const TCHAR* text)
 {
-	const int detail = Choice(text, { "tiles with walls", "tiles without walls", "screens" });
+	const int detail = Choice(text, { "tiles with collisions", "tiles without collisions", "screens" });
 	if (detail < 0)
-		return SetError("Set minimap detail: use \"tiles with walls\", \"tiles without walls\" or \"screens\".");
+		return SetError("Set minimap detail: use \"tiles with collisions\", \"tiles without collisions\" or \"screens\".");
 	style.showWalls = detail == 0;
 	blockTiles = detail == 2 ? 0 : 1;
 	style.blockTiles = blockTiles;
@@ -242,8 +242,8 @@ void Extension::TiledNamesChanged()
 	explorer.invalidate();
 }
 
-void Extension::AssignTiledLayersAsSolid(const TCHAR* names) { world().names.collisionLayers = U8(names); TiledNamesChanged(); }
-void Extension::AssignTiledObjectsAsSolid(const TCHAR* name) { world().names.solidObject = U8(name); TiledNamesChanged(); }
+void Extension::AssignTiledCollisionLayers(const TCHAR* names) { world().names.collisionLayers = U8(names); TiledNamesChanged(); }
+void Extension::AssignTiledCollisionObjectProperty(const TCHAR* name) { world().names.solidObject = U8(name); TiledNamesChanged(); }
 void Extension::AssignSectionProperty(const TCHAR* name) { world().names.section = U8(name); TiledNamesChanged(); }
 void Extension::AssignFillColourProperty(const TCHAR* name) { world().names.fillColor = U8(name); TiledNamesChanged(); }
 void Extension::AssignOutlineColourProperty(const TCHAR* name) { world().names.outlineColor = U8(name); TiledNamesChanged(); }
@@ -257,8 +257,8 @@ void Extension::SetObjectSolid(int id, const TCHAR* map, bool solid, const char*
 	explorer.invalidate();   // sight may now reach further
 }
 
-void Extension::MakeTiledObjectSolid(int id, const TCHAR* map) { SetObjectSolid(id, map, true, "Make Tiled object solid"); }
-void Extension::MakeTiledObjectOpen(int id, const TCHAR* map) { SetObjectSolid(id, map, false, "Make Tiled object open"); }
+void Extension::TurnOnTiledObjectCollision(int id, const TCHAR* map) { SetObjectSolid(id, map, true, "Turn on Tiled object collision"); }
+void Extension::TurnOffTiledObjectCollision(int id, const TCHAR* map) { SetObjectSolid(id, map, false, "Turn off Tiled object collision"); }
 
 ///
 /// VIEW
@@ -318,9 +318,9 @@ void Extension::SetMinimapSize(int w, int h)
 
 void Extension::SetViewLimits(float minimum, float maximum, const TCHAR* keepText)
 {
-	const int keep = Choice(keepText, { "nothing", "world", "explored area" });
+	const int keep = Choice(keepText, { "nothing", "world", "discovered area" });
 	if (keep < 0)
-		return SetError("Set view limits: keep view inside \"nothing\", \"world\" or \"explored area\".");
+		return SetError("Set view limits: keep view inside \"nothing\", \"world\" or \"discovered area\".");
 	minZoom = std::isfinite(minimum) ? std::max(0.0f, minimum) : 0.0f;
 	maxZoom = std::isfinite(maximum) ? std::max(0.0f, maximum) : 0.0f;
 	keepInside = keep;
@@ -369,7 +369,7 @@ void Extension::LoadExplorationText(const std::string& text)
 {
 	std::string warning;
 	if (!minimap::loadState(world(), session->markers, text, warning))
-		return SetError("Load exploration: this is not a saved exploration (from Save exploration or ExploredAreaAsText$).");
+		return SetError("Load exploration: this is not a saved exploration (from Save exploration or Get exploration as text).");
 	if (!warning.empty())
 		SetError("Load exploration: " + warning);
 	explorer.invalidate();

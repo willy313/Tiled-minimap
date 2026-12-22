@@ -46,10 +46,10 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	LinkAction(21, SetOutlineWidth);
 	LinkAction(22, SetUnexploredOpacity);
 	LinkAction(23, SetMinimapBackground);
-	LinkAction(24, AssignTiledLayersAsSolid);
-	LinkAction(25, AssignTiledObjectsAsSolid);
-	LinkAction(26, MakeTiledObjectSolid);
-	LinkAction(27, MakeTiledObjectOpen);
+	LinkAction(24, AssignTiledCollisionLayers);
+	LinkAction(25, AssignTiledCollisionObjectProperty);
+	LinkAction(26, TurnOnTiledObjectCollision);
+	LinkAction(27, TurnOffTiledObjectCollision);
 	LinkAction(28, AssignSectionProperty);
 	LinkAction(29, AssignFillColourProperty);
 	LinkAction(30, AssignOutlineColourProperty);
@@ -105,7 +105,7 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	LinkExpression(26, CurrentZoom);
 	LinkExpression(27, CurrentViewCentreXPos);
 	LinkExpression(28, CurrentViewCentreYPos);
-	LinkExpression(29, ExploredAreaAsText);
+	LinkExpression(29, ExplorationAsText);
 	LinkExpression(30, LastError);
 	// END LINKS
 
@@ -129,8 +129,8 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	background = (std::uint32_t)rgb(num(PropId::BackgroundColour));
 	backgroundOpacity = std::clamp(num(PropId::BackgroundOpacity), 0, 100);
 	mapMode = MapMode::FrameName;   // until 'Set current map'
-	startNames.collisionLayers = str(PropId::SolidTiledLayers);
-	startNames.solidObject = str(PropId::SolidTiledObjectProperty);
+	startNames.collisionLayers = str(PropId::CollisionTiledLayers);
+	startNames.solidObject = str(PropId::CollisionTiledObjectProperty);
 	startNames.section = str(PropId::SectionProperty);
 	startNames.fillColor = str(PropId::FillColourProperty);
 	startNames.outlineColor = str(PropId::OutlineColourProperty);
@@ -138,7 +138,7 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	const std::string keep = str(PropId::KeepViewInside);
 	minZoom = std::max(0.0f, props.GetPropertyNum(PropId::MinimumZoom));
 	maxZoom = std::max(0.0f, props.GetPropertyNum(PropId::MaximumZoom));
-	keepInside = keep == "Nothing" ? 0 : keep == "Explored area" ? 2 : 1;
+	keepInside = keep == "Nothing" ? 0 : keep == "Discovered area" ? 2 : 1;
 
 	// The minimap is the object's size from the frame editor. With manual display nothing else gives the object a size, and
 	// Fusion does not call Display() for a 0x0 object.
@@ -564,7 +564,7 @@ REFLAG Extension::Handle()
 			explorer.update(world(), playerX, playerY, VisibleArea());
 		else if (!playerFixed && currentMap != -2)
 			explorer.updateWithoutPlayer(world(), VisibleArea(), currentMap);   // as visited: the Fusion window, even without a player
-		ClampView();   // also after following the player, and as the explored area grows
+		ClampView();   // also after following the player, and as the discovered area grows
 
 		// Maps discovered since the last frame (by the player or by a reveal action), then the map the player moved into.
 		// A section is discovered with its first map, and entered when the player moves into a map of another section.

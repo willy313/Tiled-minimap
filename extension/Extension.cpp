@@ -156,6 +156,7 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 		session = new Session();
 		Runtime.WriteGlobal(_T("TiledMinimap"), session);
 	}
+	session->minimaps.push_back(this);
 	ReadMarkerProperties(edPtr);
 	const std::string path = str(PropId::WorldFile);
 	if (!path.empty())
@@ -167,6 +168,8 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 
 Extension::~Extension()
 {
+	auto& all = session->minimaps;
+	all.erase(std::remove(all.begin(), all.end(), this), all.end());
 }
 
 ///
@@ -233,81 +236,16 @@ void Extension::ReadMarkerProperties(const EDITDATA* edPtr)
 }
 
 
-// Copies an image of Fusion's image bank as the marker's picture: its pixels, with straight alpha (see Session::Picture)
+// A marker's picture: an image of Fusion's image bank (ReadBankImage), with the given hot spot (hotX < 0: the image's own)
 bool Extension::SetPicture(const std::string& marker, std::uint16_t imageId, int hotX, int hotY)
 {
 	Session::Picture pic;
-#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
-	// A software copy with an alpha channel (DarkEdif's CreateFromImageBankID loses the alpha channel), then its pixels.
-	// Images without alpha get alpha 0 on their transparent colour.
-	cSurface locked;
-	if (!LockImageSurface(rhPtr->rhIdAppli, imageId, locked, (int)LockImageSurfaceMode::ReadBlitOnly))
+	if (!ReadBankImage(imageId, pic) || !pic.ok())
 		return false;
-	const bool alpha = locked.HasAlpha() != FALSE;
-	const int w = locked.GetWidth(), h = locked.GetHeight();
-	if (w > 0 && h > 0)
-	{
-		DarkEdif::Surface copy(rhPtr, true, false, w, h, true);
-		cSurface& s = *copy.surf;
-		if (locked.Blit(s, 0, 0, BlitMode::BMODE_OPAQUE, BlitOp::BOP_COPY, 0, alpha ? (ULONG)WinSurf_BlitOptions::CopyAlpha : 0))
-		{
-			const COLORREF key = locked.GetTransparentColor() & 0xFFFFFF;
-			pic.w = w;
-			pic.h = h;
-			pic.px.resize((std::size_t)w * h);
-			for (int y = 0; y < h; ++y)
-				for (int x = 0; x < w; ++x)
-				{
-					COLORREF c = 0;
-					s.GetPixel(x, y, c);
-					c &= 0xFFFFFF;
-					pic.px[(std::size_t)y * w + x] = (!alpha && c == key ? 0u : 0xFF000000u) | ((std::uint32_t)GetRValue(c) << 16) | ((std::uint32_t)GetGValue(c) << 8) | GetBValue(c);
-				}
-			if (alpha)
-			{
-				LPBYTE a = s.LockAlpha();
-				if (a)
-				{
-					const int pitch = s.GetAlphaPitch();   // negative when the rows are stored bottom-up
-					for (int y = 0; y < h; ++y)
-						for (int x = 0; x < w; ++x)
-						{
-							std::uint32_t& p = pic.px[(std::size_t)y * w + x];
-							p = (p & 0xFFFFFF) | ((std::uint32_t)a[(std::ptrdiff_t)y * pitch + x] << 24);
-						}
-					s.UnlockAlpha();
-				}
-			}
-		}
-	}
-	UnlockImageSurface(locked);
-#else
-	// The mock's image bank: pixels as DarkEdif ColorRGB (0xFFBBGGRR); 0 and magenta are transparent
-	const auto surf = DarkEdif::Surface::CreateFromImageBankID(rhPtr, imageId, true, false);
-	if (surf)
-	{
-		pic.w = (int)surf->GetWidth();
-		pic.h = (int)surf->GetHeight();
-		for (std::uint32_t c : surf->px)
-		{
-			const std::uint32_t rgb = ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF);
-			pic.px.push_back(c == 0 || rgb == 0xFF00FF ? rgb : 0xFF000000u | rgb);
-		}
-	}
-#endif
-	if (pic.w <= 0 || pic.h <= 0)
-		return false;
-	if (hotX < 0)
-	{
-		hotX = pic.w / 2, hotY = pic.h / 2;
-#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
-		Img info = {};
-		if (GetImageInfos(rhPtr->rhIdAppli, imageId, &info) && info.imgWidth == pic.w && info.imgHeight == pic.h)
-			hotX = info.imgXSpot, hotY = info.imgYSpot;
-#endif
-	}
-	pic.hotX = std::clamp(hotX, 0, pic.w);
-	pic.hotY = std::clamp(hotY, 0, pic.h);
+	if (hotX >= 0)
+		pic.hotX = hotX, pic.hotY = hotY;
+	pic.hotX = std::clamp(pic.hotX, 0, pic.w);
+	pic.hotY = std::clamp(pic.hotY, 0, pic.h);
 	session->pictures[marker] = std::move(pic);
 	++session->pictureVersion;
 	return true;
@@ -331,58 +269,6 @@ const Extension::Session::Picture& Extension::DefaultPicture()
 		}
 	return pic;
 }
-
-#if defined(_WIN32) && !defined(NOPROPS)
-// Called by DarkEdif's EnumElts (patched by ci/assemble.ps1) after its own Image List properties: gives Fusion the image IDs
-// of the Markers window, so the images are kept when the MFA is saved or the game is built, and renumbered when merged.
-int DarkEdifExt_EnumImages(EDITDATA* edPtr, ENUMELTPROC enumProc, LPARAM p1, LPARAM p2, std::vector<std::pair<std::uint16_t*, int>>& done)
-{
-	MarkerSlots& list = edPtr->markers;
-	for (int i = 0; i < list.Count(); ++i)
-	{
-		std::uint16_t& id = list.slots[i].imageId;
-		if (id == 0 || id == UINT16_MAX)
-			continue;
-		const int error = enumProc(&id, IMG_TAB, p1, p2);
-		if (error)
-			return error;
-		done.push_back(std::make_pair(&id, (int)IMG_TAB));   // undone by DarkEdif if a later one fails
-	}
-	return 0;
-}
-#endif
-
-#if EditorBuild && defined(_WIN32)
-// Puts the map pin in Fusion's image bank, as the picture of a new marker of the Markers window. Returns its image ID, 0 if
-// it failed.
-std::uint16_t DarkEdifExt_CreatePinImage(mv* mV)
-{
-	if (!mV || !mV->mvIdAppli)
-		return 0;
-	constexpr int stride = MapPin::Size * 3;   // 24-bit rows; 48 bytes is already a multiple of 4
-	std::vector<std::uint8_t> dib(sizeof(BITMAPINFOHEADER) + stride * MapPin::Size);
-	BITMAPINFOHEADER& h = *(BITMAPINFOHEADER*)dib.data();
-	h.biSize = sizeof(BITMAPINFOHEADER);
-	h.biWidth = MapPin::Size;
-	h.biHeight = MapPin::Size;   // bottom-up rows
-	h.biPlanes = 1;
-	h.biBitCount = 24;
-	h.biCompression = BI_RGB;
-	h.biSizeImage = stride * MapPin::Size;
-	for (int y = 0; y < MapPin::Size; ++y)
-		for (int x = 0; x < MapPin::Size; ++x)
-		{
-			const std::uint32_t rgb = MapPin::Pixel(x, y);
-			std::uint8_t* p = dib.data() + sizeof(BITMAPINFOHEADER) + (MapPin::Size - 1 - y) * stride + x * 3;
-			p[0] = rgb & 255; p[1] = (rgb >> 8) & 255; p[2] = (rgb >> 16) & 255;   // BGR
-		}
-	Img img = {};
-	img.imgXSpot = MapPin::HotX;
-	img.imgYSpot = MapPin::HotY;
-	const DWORD id = DibToImageEx((Appli*)mV->mvIdAppli, &img, &h, RGB(255, 0, 255), 0);
-	return id > 0 && id < 0xFFFF ? (std::uint16_t)id : 0;
-}
-#endif
 
 // A world was loaded, or this object found the one of an earlier frame: find the current map again and show everything.
 void Extension::AttachWorld(bool fit)
@@ -417,6 +303,27 @@ void Extension::AttachWorld(bool fit)
 	}
 	if (fit)
 		FitWholeWorldInView();
+}
+
+void Extension::WorldReplaced(bool loaded)
+{
+	renderer.clear();
+	canvas.repaintAll();
+	exploredBounds.clear();
+	explorer.invalidate();
+	enteredMap = -2;
+	enteredSection.clear();
+	if (loaded)
+		AttachWorld(true);
+	else
+		currentMap = -2;
+	SyncDiscovered();
+}
+
+void Extension::ExplorationReplaced()
+{
+	explorer.invalidate();
+	SyncDiscovered();
 }
 
 void Extension::SetCurrentMapIndex(int index)
@@ -468,6 +375,14 @@ int Extension::FindMap(const TCHAR* name)
 {
 	const std::string n = DarkEdif::TStringToUTF8(name ? name : _T(""));
 	return n.empty() ? currentMap : world().findMap(n);
+}
+
+std::string Extension::SectionParam(const TCHAR* section)
+{
+	const std::string n = DarkEdif::TStringToUTF8(section ? section : _T(""));
+	if (!n.empty() || currentMap < 0 || !world().ensureLoaded(currentMap))
+		return n;
+	return world().maps[currentMap].section;
 }
 
 bool Extension::CheckObject(int map, int id, const char* what)
@@ -551,7 +466,6 @@ REFLAG Extension::Handle()
 		world().wantPictures = style.tileBackground;
 		int ww = 0, wh = 0;
 		GetWindowSize(ww, wh);
-		style.blockTiles = blockTiles;
 		style.blockW = ww;
 		style.blockH = wh;
 		UpdateObjects();
@@ -728,93 +642,6 @@ const minimap::MarkerToDraw* Extension::MarkerAt(int frameX, int frameY, bool ti
 			return &*it;
 	return nullptr;
 }
-
-// Puts the canvas on the frame at (left, top), clipped to the frame
-void Extension::Present(DarkEdif::Surface& frame, int left, int top, const std::vector<PixelBox>& changed)
-{
-#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
-	// A software surface with an alpha channel, the one kind of blit into the frame that is drawn see-through correctly.
-	// Only the areas of the canvas that changed are copied into it again (all of it when it is new or a copy failed), also
-	// when the minimap is outside the frame, so it never falls behind the canvas.
-	if (!canvasSurf || (int)canvasSurf->GetWidth() != viewW || (int)canvasSurf->GetHeight() != viewH)
-	{
-		canvasSurf = std::make_unique<DarkEdif::Surface>(rhPtr, true, false, viewW, viewH, true);
-		canvasSurfBehind = true;
-	}
-	if (canvasSurfBehind)
-		canvasSurfBehind = !CopyCanvas({ 0, 0, viewW, viewH });
-	else
-		for (const PixelBox& area : changed)
-			if (!CopyCanvas(area))
-			{
-				canvasSurfBehind = true;
-				break;
-			}
-	if (canvasSurfBehind)
-		return;
-#endif
-	const int x0 = std::max(left, 0), y0 = std::max(top, 0);
-	const int x1 = std::min(left + viewW, (int)frame.GetWidth()), y1 = std::min(top + viewH, (int)frame.GetHeight());
-	if (x1 <= x0 || y1 <= y0)
-		return;
-#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
-	canvasSurf->CopySection(DarkEdif::Rect(x0 - left, y0 - top, x1 - left, y1 - top), frame,
-		DarkEdif::Rect(x0, y0, x1, y1), true, DarkEdif::BlitOptions::None, BlitOperation::Copy, 0);
-#else
-	(void)changed;
-	// The test mock's frame: mixed by alpha straight into its pixels (DarkEdif ColorRGB, 0xFFBBGGRR)
-	for (int y = y0; y < y1; ++y)
-		for (int x = x0; x < x1; ++x)
-		{
-			const std::uint32_t c = canvas.pixels[(std::size_t)(y - top) * viewW + x - left], a = c >> 24;
-			if (a == 0)
-				continue;
-			std::uint32_t& t = frame.px[(std::size_t)y * frame.w + x];
-			const std::uint32_t under = ((t & 0xFF) << 16) | (t & 0xFF00) | ((t >> 16) & 0xFF);
-			const std::uint32_t mixed = over(0xFF000000u | under, c);
-			t = DarkEdif::ColorRGB((mixed >> 16) & 255, (mixed >> 8) & 255, mixed & 255);
-		}
-#endif
-}
-
-#if defined(_WIN32) && defined(FUSION_INTERNAL_ACCESS)
-// An area of the canvas into its software surface: colours, then alpha
-bool Extension::CopyCanvas(const PixelBox& area)
-{
-	cSurface& s = *canvasSurf->surf;
-	LPBYTE buf = s.LockBuffer();
-	if (!buf)
-		return false;
-	const int pitch = s.GetPitch(), bytes = std::max(3, s.GetDepth() / 8);   // pitch < 0: rows stored bottom-up
-	for (int y = area.y0; y < area.y1; ++y)
-	{
-		std::uint8_t* row = buf + (std::ptrdiff_t)y * pitch;
-		const std::uint32_t* src = &canvas.pixels[(std::size_t)y * canvas.width];
-		for (int x = area.x0; x < area.x1; ++x)
-		{
-			std::uint8_t* p = row + x * bytes;
-			p[0] = src[x] & 255;           // B
-			p[1] = (src[x] >> 8) & 255;    // G
-			p[2] = (src[x] >> 16) & 255;   // R
-		}
-	}
-	s.UnlockBuffer(buf);
-	LPBYTE a = s.LockAlpha();
-	if (!a)
-		return false;
-	const int alphaPitch = s.GetAlphaPitch();
-	for (int y = area.y0; y < area.y1; ++y)
-	{
-		std::uint8_t* row = a + (std::ptrdiff_t)y * alphaPitch;
-		const std::uint32_t* src = &canvas.pixels[(std::size_t)y * canvas.width];
-		for (int x = area.x0; x < area.x1; ++x)
-			row[x] = (std::uint8_t)(src[x] >> 24);
-	}
-	s.UnlockAlpha();
-	canvasSurf->WasAltered();
-	return true;
-}
-#endif
 
 #if DARKEDIF_DISPLAY_TYPE == DARKEDIF_DISPLAY_MANUAL
 // The canvas keeps the last frame's picture. Each frame only what changed is painted again (see minimap::ScrollCanvas):

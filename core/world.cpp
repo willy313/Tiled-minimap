@@ -94,7 +94,11 @@ bool World::loadMap(const std::string& mapPath, const FileReader& reader, std::s
 bool World::readWorld(const std::string& text, const std::string& worldPath, std::string& error) {
 	const nlohmann::json j = nlohmann::json::parse(text, nullptr, false);
 	if (j.is_discarded() || !j.is_object()) { error = "The world file is not valid JSON: " + worldPath; return false; }
-	const auto num = [](const nlohmann::json& o, const char* k) { return o.contains(k) && o[k].is_number() ? (int)std::lround(o[k].get<double>()) : 0; };
+	// A number of the world file, kept within reach (a broken file must not make positions that overflow)
+	const auto num = [](const nlohmann::json& o, const char* k) {
+		const double v = o.contains(k) && o[k].is_number() ? o[k].get<double>() : 0;
+		return std::isfinite(v) ? (int)std::lround(std::clamp(v, (double)-kMaxWorldPosition, (double)kMaxWorldPosition)) : 0;
+	};
 	if (j.contains("maps") && j["maps"].is_array()) {
 		for (const auto& m : j["maps"]) {
 			if (!m.is_object() || !m.contains("fileName") || !m["fileName"].is_string()) { continue; }
@@ -207,7 +211,8 @@ bool World::readMap(int index) {
 
 	map.tileW = file.tileWidth; map.tileH = file.tileHeight;
 	map.cols = file.width; map.rows = file.height;
-	if (map.width <= 0 || map.height <= 0) { map.width = file.width * file.tileWidth; map.height = file.height * file.tileHeight; }
+	map.width = file.width * file.tileWidth;   // the map's own size (the .world file's is only used until the map is read)
+	map.height = file.height * file.tileHeight;
 
 	// Map properties
 	const auto prop = [&](const std::string& name) { return name.empty() ? nullptr : findProperty(file.properties, name); };

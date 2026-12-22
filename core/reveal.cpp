@@ -177,7 +177,7 @@ void resetReveal(World& world) {
 	}
 }
 
-bool isSectionRevealed(World& world, const std::string& section) {
+bool areAllMapsInSectionDiscovered(World& world, const std::string& section) {
 	world.ensureAllLoaded();
 	bool any = false;
 	for (size_t i = 0; i < world.maps.size(); ++i) {
@@ -196,7 +196,7 @@ bool isSectionDiscovered(World& world, const std::string& section) {
 	return false;
 }
 
-bool isWorldDiscovered(World& world) {
+bool areAllMapsDiscovered(World& world) {
 	world.ensureAllLoaded();
 	bool any = false;
 	for (size_t i = 0; i < world.maps.size(); ++i) {

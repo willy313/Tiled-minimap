@@ -27,7 +27,8 @@ The map is drawn straight into the frame (manual display). Direct3D 9 or 11 disp
 5. Set up markers in the **Markers window** (double-click the object, see below).
 
 The world and everything discovered stay between frames as long as the frames use the same world file (or leave **World file**
-blank). A new game starts with *Exploration > Reset exploration*.
+blank). A new game starts with *Exploration > Reset exploration* (it also draws markers made invisible again). When the
+application ends or restarts (*Restart the application*), the world is freed and the game starts with nothing discovered.
 
 ## Words
 
@@ -242,7 +243,7 @@ Each map is read from disk the first time it is needed and then kept in memory u
 minimap object and frame. A map takes about half a byte a tile (collisions and what was discovered, 2 bits each), plus 1 byte a
 tile for the Tiled background when it is shown (4 bytes with *Compress Tiled background* unchecked). Tiled objects keep their
 shape, not a list of tiles. A world of 64 maps of 400 x 400 tiles (10 million tiles) uses about 7 MB, or 18 MB with the
-Tiled background. While a map file is read, its tile layers briefly take 4 bytes a tile each. A map too big for the memory
+Tiled background. Everything is freed when the application ends or restarts. While a map file is read, its tile layers briefly take 4 bytes a tile each. A map too big for the memory
 left fires **On error** instead of stopping the game.
 
 ## Drawing

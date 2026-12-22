@@ -32,7 +32,7 @@ Get-ChildItem $dst -Include *.vcxproj,*.vcxitems,*.filters,*.rc,*.hpp,*.cpp,*.h 
 
 # Our sources replace the template's
 foreach ($f in "Extension.hpp","Extension.cpp","Actions.cpp","Conditions.cpp","Expressions.cpp","DarkExt.json","LinkIds.hpp","Icon.png",
-    "Common.hpp","MarkerSlots.hpp","MarkersDialog.cpp") {
+    "Common.hpp","MarkerSlots.hpp","MarkersDialog.cpp","Windows.cpp") {
   Copy-Item (Join-Path $repo "extension\$f") (Join-Path $dst $f) -Force
 }
 Copy-Item (Join-Path $repo "core") (Join-Path $dst "core") -Recurse -Force
@@ -63,6 +63,7 @@ Patch (Join-Path $dst ($name + ".Windows.vcxproj")) {
 # Extra source files go into the shared items project
 $extra = (Get-ChildItem (Join-Path $repo "core") -Filter *.cpp | ForEach-Object { "    <ClCompile Include=`"`$(MSBuildThisFileDirectory)core\$($_.Name)`" />" }) -join "`r`n"
 $extra += "`r`n    <ClCompile Include=`"`$(MSBuildThisFileDirectory)MarkersDialog.cpp`" />"
+$extra += "`r`n    <ClCompile Include=`"`$(MSBuildThisFileDirectory)Windows.cpp`" />"
 $extra += "`r`n    <ClCompile Include=`"`$(MSBuildThisFileDirectory)third_party\pugixml\pugixml.cpp`" />"
 $extra += "`r`n    <ClCompile Include=`"`$(MSBuildThisFileDirectory)third_party\miniz\miniz.c`"><CompileAs>CompileAsC</CompileAs></ClCompile>"
 Patch (Join-Path $dst ($name + ".Shared.vcxitems")) {

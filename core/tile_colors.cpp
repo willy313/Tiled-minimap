@@ -13,6 +13,7 @@
 #define STBI_ONLY_BMP
 #define STBI_ONLY_GIF
 #define STBI_ONLY_TGA
+#define STBI_MAX_DIMENSIONS 16384   // a broken or huge image is refused before it can use up memory
 #if defined(_MSC_VER)
 #pragma warning(push, 0)
 #elif defined(__GNUC__)
@@ -145,7 +146,7 @@ void TileColors::readColors(const Tileset& ts, int cellW, int cellH, const FileR
 		if (!img) { return; }
 		const int columns = std::max(0, (img->w - 2 * ts.margin + ts.spacing) / (ts.tileWidth + ts.spacing));
 		const int rows = std::max(0, (img->h - 2 * ts.margin + ts.spacing) / (ts.tileHeight + ts.spacing));
-		const int count = ts.tileCount > 0 ? std::min(ts.tileCount, columns * rows) : columns * rows;
+		const int count = std::min(ts.tileCount > 0 ? std::min(ts.tileCount, columns * rows) : columns * rows, kMaxTilesetTiles);
 		out.tiles.resize((size_t)count);
 		for (int i = 0; i < count; ++i) {
 			const int x = ts.margin + (i % columns) * (ts.tileWidth + ts.spacing), y = ts.margin + (i / columns) * (ts.tileHeight + ts.spacing);
@@ -154,7 +155,7 @@ void TileColors::readColors(const Tileset& ts, int cellW, int cellH, const FileR
 	}
 	// Collection of images: each tile has an image of its own (or a part of it, Tiled 1.9+)
 	for (const Tileset::TileImage& t : ts.tileImages) {
-		if (t.id < 0 || t.image.empty()) { continue; }
+		if (t.id < 0 || t.id >= kMaxTilesetTiles || t.image.empty()) { continue; }
 		const Image* img = load(t.image);
 		if (!img) { return; }
 		if ((size_t)t.id >= out.tiles.size()) { out.tiles.resize((size_t)t.id + 1); }
@@ -164,7 +165,7 @@ void TileColors::readColors(const Tileset& ts, int cellW, int cellH, const FileR
 	}
 	// Animated tiles show their first frame
 	for (const Tileset::TileImage& t : ts.tileImages) {
-		if (t.id < 0 || t.firstFrame < 0 || (size_t)t.firstFrame >= out.tiles.size() || t.firstFrame == t.id) { continue; }
+		if (t.id < 0 || t.id >= kMaxTilesetTiles || t.firstFrame < 0 || (size_t)t.firstFrame >= out.tiles.size() || t.firstFrame == t.id) { continue; }
 		if ((size_t)t.id >= out.tiles.size()) { out.tiles.resize((size_t)t.id + 1); }
 		out.tiles[(size_t)t.id] = out.tiles[(size_t)t.firstFrame];
 	}

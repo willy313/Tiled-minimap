@@ -172,6 +172,7 @@ bool loadState(World& world, Markers& markers, const std::string& text, std::str
 	const bool runs = items[0] == "TMM2";
 	if (!runs && items[0] != "TMM3") { return false; }
 	resetReveal(world);
+	markers.invisible.clear();   // markers made invisible are part of the game's state, like the rest
 	for (size_t i = 1; i < items.size(); ++i) {
 		const std::vector<std::string> f = split(items[i], ',');
 		if (f.size() < 3) { continue; }

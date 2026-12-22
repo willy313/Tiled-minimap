@@ -69,9 +69,14 @@ public:
 		std::set<int> reportedMapErrors, reportedPictureErrors;
 		// The map discovered last and its section (LastDiscoveredMapName$, LastDiscoveredSectionName$); kept between frames
 		std::string lastDiscoveredMap, lastDiscoveredSection;
+		// Every minimap object alive: they all show the same world, so a change to it is passed on to each (see ForEachMinimap)
+		std::vector<Extension*> minimaps;
 	};
 	Session* session = nullptr;
 	minimap::World& world() { return session->world; }
+	template <class F> void ForEachMinimap(F&& f) { for (Extension* e : session->minimaps) f(*e); }
+	void WorldReplaced(bool loaded);              // another world was loaded (or failed to load): forget the old one
+	void ExplorationReplaced();                  // what was discovered was reset or loaded: no events for it
 
 	// This object's own settings (from its properties, changed by actions)
 	minimap::Explorer explorer;     // reveal mode
@@ -87,7 +92,6 @@ public:
 	minimap::Renderer renderer;     // cached map shapes -> rectangles
 	minimap::PropertyNames startNames;   // Tiled names from the properties, used when this object loads a new world
 	bool compressBackground = true;      // Tiled background in 256 colours (World::compressPictures), also used when loading a world
-	int blockTiles = 1;             // block size property: 0 = the Fusion window size
 
 	// Current map: positions of this frame are inside it. -1 = whole world (world positions), -2 = none yet.
 	enum class MapMode { FrameName = 0, ByAction = 1, WholeWorld = 2 };
@@ -124,7 +128,7 @@ public:
 	int backgroundOpacity = 0;
 	// The minimap's pixels, kept between frames: Display() only paints the areas that changed (see minimap::ScrollCanvas)
 	minimap::ScrollCanvas canvas;
-	std::unique_ptr<DarkEdif::Surface> canvasSurf;    // its software surface (Windows), put on the frame in one blit
+	std::unique_ptr<DarkEdif::Surface> canvasSurf;    // its software surface (Windows.cpp), put on the frame in one blit
 	bool canvasSurfBehind = true;                   // canvasSurf must be copied from the canvas in full
 	std::vector<minimap::DrawRect> rects;           // the minimap's rectangles, for the canvas's view (kept while it is still)
 	std::vector<minimap::MarkerToDraw> markersToDraw;   // as drawn by the last Display(), bottom first
@@ -152,9 +156,16 @@ public:
 	bool MarkerBox(const minimap::MarkerToDraw& marker, int& x0, int& y0, int& x1, int& y1);
 	bool MarkersShown();                         // markersToDraw is what the minimap shows now (drawn in the last frame)
 	const minimap::MarkerToDraw* MarkerAt(int frameX, int frameY, bool tiledObjectsOnly);   // the top one drawn there
+
+	// ======================================
+	// Platform: Windows.cpp (Fusion's Windows runtime), tests/mock/Platform.cpp (the tests)
+	// ======================================
 	// Puts the canvas on the frame; `changed`: the areas of the canvas that changed since the last time
 	void Present(DarkEdif::Surface& frame, int left, int top, const std::vector<minimap::PixelBox>& changed);
-	bool CopyCanvas(const minimap::PixelBox& area);   // Windows: an area of the canvas into canvasSurf
+	bool CopyCanvas(const minimap::PixelBox& area);   // an area of the canvas into canvasSurf
+	// An image of Fusion's image bank as a picture: its pixels and hot spot. False if it cannot be read.
+	bool ReadBankImage(std::uint16_t imageId, Session::Picture& pic);
+
 	void ClampView();                            // applies the view limits
 	void GetWindowPosition(int& wx, int& wy);    // top-left of the window in the frame
 	void GetWindowSize(int& w, int& h);
@@ -169,6 +180,7 @@ public:
 	bool ToWorld(double x, double y, double& wx, double& wy);   // game position -> world
 	int MapParam(const TCHAR* name, const char* what);         // map index (blank = the current map), or -1 (and an error)
 	int FindMap(const TCHAR* name);                           // the same without an error, for conditions and expressions
+	std::string SectionParam(const TCHAR* section);          // a section name; blank = the current map's section
 	bool CheckObject(int map, int id, const char* what);       // the map has that Tiled object (else an error)
 	void TiledNamesChanged();
 	void SetObjectSolid(int id, const TCHAR* map, bool solid, const char* what);
@@ -182,100 +194,116 @@ public:
 	// ======================================
 	// Actions
 	// ======================================
+	// World
 	void LoadWorldFile(const TCHAR* path);
 	void SetCurrentMap(const TCHAR* name);
+	// Markers
+	void MakeMarkerInvisible(const TCHAR* name);
+	void MakeMarkerReappear(const TCHAR* name);
 	void AddMarkerOnTiledObjects(const TCHAR* matchBy, const TCHAR* value, const TCHAR* marker);
 	void ChangeTiledObjectMarker(int id, const TCHAR* marker, const TCHAR* map);
 	void SetPlayerObject(RunObject* object, const TCHAR* marker);
 	void AddMarkerOnFusionObject(const TCHAR* marker, RunObject* object);
 	void RemoveMarkerFromFusionObject(RunObject* object);
+	// Exploration
 	void RevealMap(const TCHAR* map);
 	void RevealSection(const TCHAR* section);
 	void RevealWholeWorld();
 	void ResetExploration();
 	void SetRevealMode(const TCHAR* mode);
+	// Style
+	void SetMinimapDetail(const TCHAR* detail);
+	void ShowTiledLayersAsRoomBackground(const TCHAR* layers);
+	void ShowFillColourOnly();
 	void SetColoursEverywhere(int fill, int outline);
+	void SetSectionColours(const TCHAR* section, int fill, int outline);
+	void SetMapColours(const TCHAR* map, int fill, int outline);
+	void SetOpacity(int fill, int outline);
 	void SetOutlineWidth(int width);
 	void SetUnexploredOpacity(int opacity);
 	void SetMinimapBackground(int color, int opacity);
+	// Tiled properties
 	void AssignTiledCollisionLayers(const TCHAR* names);
 	void AssignTiledCollisionObjectProperty(const TCHAR* name);
 	void TurnOnTiledObjectCollision(int id, const TCHAR* map);
+	void TurnOffTiledObjectCollision(int id, const TCHAR* map);
 	void AssignSectionProperty(const TCHAR* name);
 	void AssignFillColourProperty(const TCHAR* name);
 	void AssignOutlineColourProperty(const TCHAR* name);
+	// View
 	void SetZoom(float zoom);
 	void ZoomBy(float factor);
 	void PanBy(int dx, int dy);
 	void CentreViewOn(int x, int y);
 	void KeepViewCentredOnPlayer();
+	void StopCentringViewOnPlayer();
 	void FitWholeWorldInView();
+	void SetViewLimits(float minimum, float maximum, const TCHAR* keepInside);
 	void SetMinimapSize(int w, int h);
+	// Save and load
 	void SaveExploration(const TCHAR* path);
 	void LoadExploration(const TCHAR* path);
 	void LoadExplorationFromText(const TCHAR* text);
-	void ShowTiledLayersAsRoomBackground(const TCHAR* layers);
-	void SetOpacity(int fill, int outline);
-	void SetMinimapDetail(const TCHAR* detail);
-	void SetViewLimits(float minimum, float maximum, const TCHAR* keepInside);
-	void MakeMarkerInvisible(const TCHAR* name);
-	void MakeMarkerReappear(const TCHAR* name);
-	void SetSectionColours(const TCHAR* section, int fill, int outline);
-	void SetMapColours(const TCHAR* map, int fill, int outline);
-	void TurnOffTiledObjectCollision(int id, const TCHAR* map);
-	void ShowFillColourOnly();
-	void StopCentringViewOnPlayer();
 
 	// ======================================
 	// Conditions
 	// ======================================
-	bool OnError();
+	// Markers
+	bool ObjectOverlapsMarker(int oiList, const TCHAR* marker);   // conditions get the object as an OI list index
+	// Exploration
+	bool OnSectionDiscovered();
+	bool OnMapDiscovered();
+	bool OnSectionEntered();
+	bool OnMapEntered();
+	bool IsSectionDiscovered(const TCHAR* section);
 	bool IsMapDiscovered(const TCHAR* map);
+	bool AreAllMapsInWorldDiscovered();
 	bool AreAllMapsInSectionDiscovered(const TCHAR* section);
 	bool IsPositionDiscovered(int x, int y);
-	bool OnMapEntered();
-	bool OnMapDiscovered();
-	bool ObjectOverlapsMarker(int oiList, const TCHAR* marker);   // conditions get the object as an OI list index
-	bool OnSectionDiscovered();
-	bool OnSectionEntered();
-	bool IsSectionDiscovered(const TCHAR* section);
-	bool AreAllMapsInWorldDiscovered();
-	std::string SectionParam(const TCHAR* section);   // blank = the current map's section
+	// Debug minimap
+	bool OnError();
 
 	// ======================================
 	// Expressions
 	// ======================================
+	// World
+	const TCHAR* CurrentWorld();
+	const TCHAR* CurrentSection();
 	const TCHAR* CurrentMap();
-	float TotalExploredPercent();
-	float CurrentZoom();
-	const TCHAR* ExplorationAsText();
-	int TiledObjectIDAtMapPos(int x, int y);
-	const TCHAR* MarkerNameOfTiledObject(int id, const TCHAR* map);
-	int MinimapXPosFromMapXPos(int x);
-	int MinimapYPosFromMapYPos(int y);
+	const TCHAR* SectionNameAtMinimapPos(int x, int y);
+	const TCHAR* MapNameAtMinimapPos(int x, int y);
 	int MapXPosFromMinimapXPos(int x);
 	int MapYPosFromMinimapYPos(int y);
-	const TCHAR* MapNameAtMinimapPos(int x, int y);
-	const TCHAR* LastError();
-	const TCHAR* MarkerNameAtMinimapPos(int x, int y);
-	int TiledObjectIDAtMinimapPos(int x, int y);
-	int TiledObjectXPosInItsMap(int id, const TCHAR* map);
-	int TiledObjectYPosInItsMap(int id, const TCHAR* map);
-	const TCHAR* CurrentWorld();
-	float MapExploredPercent(const TCHAR* map);
-	float SectionExploredPercent(const TCHAR* section);
-	const TCHAR* SectionNameAtMinimapPos(int x, int y);
-	const TCHAR* LastDiscoveredMapName();
-	const TCHAR* LastDiscoveredSectionName();
-	const TCHAR* CurrentSection();
+	int MinimapXPosFromMapXPos(int x);
+	int MinimapYPosFromMapYPos(int y);
+	// Markers
 	const TCHAR* OverlappedMarkerName();
 	int OverlappedMarkerTiledObjectID();
 	const TCHAR* OverlappedMarkerSectionName();
 	const TCHAR* OverlappedMarkerMapName();
 	int OverlappedMarkerXPosInItsMap();
 	int OverlappedMarkerYPosInItsMap();
+	const TCHAR* MarkerNameAtMinimapPos(int x, int y);
+	// Tiled objects
+	int TiledObjectIDAtMinimapPos(int x, int y);
+	int TiledObjectIDAtMapPos(int x, int y);
+	int TiledObjectXPosInItsMap(int id, const TCHAR* map);
+	int TiledObjectYPosInItsMap(int id, const TCHAR* map);
+	const TCHAR* MarkerNameOfTiledObject(int id, const TCHAR* map);
+	// Exploration
+	float TotalExploredPercent();
+	float SectionExploredPercent(const TCHAR* section);
+	float MapExploredPercent(const TCHAR* map);
+	const TCHAR* LastDiscoveredSectionName();
+	const TCHAR* LastDiscoveredMapName();
+	// View
+	float CurrentZoom();
 	int CurrentViewCentreXPos();
 	int CurrentViewCentreYPos();
+	// Save
+	const TCHAR* ExplorationAsText();
+	// Debug minimap
+	const TCHAR* LastError();
 
 	// ======================================
 	// Runtime

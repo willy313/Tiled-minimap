@@ -17,6 +17,14 @@ using json = nlohmann::json;
 // ------------------------------------------------------------------------------------------------
 // Small helpers
 // ------------------------------------------------------------------------------------------------
+// A number read from a file, kept within reach (±kMaxWorldPosition), so a broken file cannot make sums that overflow.
+// Not a number: the fallback.
+static double withinReach(double v, double fallback) {
+	return std::isfinite(v) ? std::clamp(v, (double)-kMaxWorldPosition, (double)kMaxWorldPosition) : fallback;
+}
+static int whole(const pugi::xml_attribute& a, int fallback = 0) { return a ? (int)withinReach(a.as_double(fallback), fallback) : fallback; }
+static double real(const pugi::xml_attribute& a, double fallback = 0) { return a ? withinReach(a.as_double(fallback), fallback) : fallback; }
+
 std::string lowerCase(std::string s) {
 	for (char& c : s) { c = (char)std::tolower((unsigned char)c); }
 	return s;
@@ -159,10 +167,11 @@ static bool decodeLayerData(const std::string& text, const std::string& encoding
 // ------------------------------------------------------------------------------------------------
 // Members of class properties (Tiled 1.8+) are kept under "class property.member", e.g. "Minimap.fill_color", at any depth.
 // Tiled leaves out members that keep the default value of the project's class, so those cannot be read from the map.
-static void readXmlProperties(const pugi::xml_node& owner, PropertyMap& out, const std::string& prefix = std::string()) {
+static void readXmlProperties(const pugi::xml_node& owner, PropertyMap& out, const std::string& prefix = std::string(), int depth = 0) {
+	if (depth > 16) { return; }   // classes inside classes: a broken file cannot nest them without end
 	for (const auto& p : owner.child("properties").children("property")) {
 		const std::string name = prefix + p.attribute("name").as_string();
-		if (std::string(p.attribute("type").as_string()) == "class") { readXmlProperties(p, out, name + "."); continue; }
+		if (std::string(p.attribute("type").as_string()) == "class") { readXmlProperties(p, out, name + ".", depth + 1); continue; }
 		// Multi-line strings keep their value as the element's text instead of a "value" attribute
 		out[name] = p.attribute("value") ? p.attribute("value").as_string() : p.text().as_string();
 	}
@@ -175,20 +184,20 @@ static std::vector<std::pair<double, double>> parsePoints(const std::string& tex
 	while (ss >> pair) {
 		const size_t comma = pair.find(',');
 		if (comma == std::string::npos) { continue; }
-		pts.emplace_back(ox + std::atof(pair.substr(0, comma).c_str()), oy + std::atof(pair.substr(comma + 1).c_str()));
+		pts.emplace_back(ox + withinReach(std::atof(pair.substr(0, comma).c_str()), 0), oy + withinReach(std::atof(pair.substr(comma + 1).c_str()), 0));
 	}
 	return pts;
 }
 
 static void readXmlObject(const pugi::xml_node& o, double offX, double offY, MapFile& map) {
 	MapObject obj;
-	obj.id = o.attribute("id").as_int();
+	obj.id = whole(o.attribute("id"));
 	obj.name = o.attribute("name").as_string();
 	obj.className = o.attribute("class") ? o.attribute("class").as_string() : o.attribute("type").as_string();
-	obj.x = o.attribute("x").as_double() + offX;
-	obj.y = o.attribute("y").as_double() + offY;
-	obj.width = o.attribute("width").as_double();
-	obj.height = o.attribute("height").as_double();
+	obj.x = real(o.attribute("x")) + offX;
+	obj.y = real(o.attribute("y")) + offY;
+	obj.width = real(o.attribute("width"));
+	obj.height = real(o.attribute("height"));
 	if (o.attribute("gid")) { obj.y -= obj.height; }   // tile objects are anchored at their bottom-left corner
 	if (o.child("ellipse")) { obj.shape = MapObject::Shape::Ellipse; }
 	else if (o.child("point")) { obj.shape = MapObject::Shape::Point; }
@@ -203,17 +212,17 @@ static int nextLayerOrder(const MapFile& map) { return (int)(map.tileLayers.size
 static bool readXmlLayers(const pugi::xml_node& parent, const std::string& folder, double offX, double offY, bool shown, double opacity, MapFile& map, std::string& error) {
 	for (const auto& node : parent.children()) {
 		const std::string kind = node.name();
-		const double x = offX + node.attribute("offsetx").as_double(), y = offY + node.attribute("offsety").as_double();
-		const bool visible = shown && node.attribute("visible").as_int(1) != 0;
-		const double alpha = opacity * node.attribute("opacity").as_double(1);
+		const double x = offX + real(node.attribute("offsetx")), y = offY + real(node.attribute("offsety"));
+		const bool visible = shown && whole(node.attribute("visible"), 1) != 0;
+		const double alpha = opacity * real(node.attribute("opacity"), 1);
 		if (kind == "layer") {
 			TileLayer layer;
 			layer.name = node.attribute("name").as_string();
 			layer.visible = visible;
 			layer.opacity = alpha;
 			layer.order = nextLayerOrder(map);
-			layer.width = node.attribute("width").as_int(map.width);
-			layer.height = node.attribute("height").as_int(map.height);
+			layer.width = whole(node.attribute("width"), map.width);
+			layer.height = whole(node.attribute("height"), map.height);
 			const auto data = node.child("data");
 			if (data.child("chunk")) { error = "Layer '" + layer.name + "' is from an infinite map, which is not supported."; return false; }
 			if (data.attribute("encoding")) {
@@ -235,8 +244,8 @@ static bool readXmlLayers(const pugi::xml_node& parent, const std::string& folde
 			if (!source.empty()) { layer.image = joinPath(folder, source); }
 			layer.x = x;
 			layer.y = y;
-			layer.repeatX = node.attribute("repeatx").as_int() != 0;
-			layer.repeatY = node.attribute("repeaty").as_int() != 0;
+			layer.repeatX = whole(node.attribute("repeatx")) != 0;
+			layer.repeatY = whole(node.attribute("repeaty")) != 0;
 			map.imageLayers.push_back(std::move(layer));
 		} else if (kind == "objectgroup") {
 			for (const auto& o : node.children("object")) { readXmlObject(o, x, y, map); }
@@ -250,13 +259,13 @@ static bool readXmlLayers(const pugi::xml_node& parent, const std::string& folde
 // The parts of a <tileset> element (in a map, or the root of a .tsx file) that give its tiles' pictures
 static void readXmlTileset(const pugi::xml_node& node, const std::string& folder, Tileset& ts) {
 	ts.name = node.attribute("name").as_string();
-	ts.tileWidth = node.attribute("tilewidth").as_int();
-	ts.tileHeight = node.attribute("tileheight").as_int();
-	ts.spacing = std::max(0, node.attribute("spacing").as_int());
-	ts.margin = std::max(0, node.attribute("margin").as_int());
-	ts.tileCount = node.attribute("tilecount").as_int();
-	ts.offsetX = node.child("tileoffset").attribute("x").as_int();
-	ts.offsetY = node.child("tileoffset").attribute("y").as_int();
+	ts.tileWidth = whole(node.attribute("tilewidth"));
+	ts.tileHeight = whole(node.attribute("tileheight"));
+	ts.spacing = std::max(0, whole(node.attribute("spacing")));
+	ts.margin = std::max(0, whole(node.attribute("margin")));
+	ts.tileCount = whole(node.attribute("tilecount"));
+	ts.offsetX = whole(node.child("tileoffset").attribute("x"));
+	ts.offsetY = whole(node.child("tileoffset").attribute("y"));
 	ts.gridSize = std::string(node.attribute("tilerendersize").as_string()) == "grid";
 	const auto image = node.child("image");
 	if (image) { ts.image = joinPath(folder, image.attribute("source").as_string()); }
@@ -265,13 +274,13 @@ static void readXmlTileset(const pugi::xml_node& node, const std::string& folder
 		const auto frame = tile.child("animation").child("frame");
 		if (!own && !frame) { continue; }
 		Tileset::TileImage t;
-		t.id = tile.attribute("id").as_int();
+		t.id = whole(tile.attribute("id"));
 		if (own) { t.image = joinPath(folder, own.attribute("source").as_string()); }
-		if (frame) { t.firstFrame = frame.attribute("tileid").as_int(); }
-		t.x = tile.attribute("x").as_int();   // Tiled 1.9+: the part of the image this tile uses
-		t.y = tile.attribute("y").as_int();
-		t.width = tile.attribute("width").as_int();
-		t.height = tile.attribute("height").as_int();
+		if (frame) { t.firstFrame = whole(frame.attribute("tileid")); }
+		t.x = whole(tile.attribute("x"));   // Tiled 1.9+: the part of the image this tile uses
+		t.y = whole(tile.attribute("y"));
+		t.width = whole(tile.attribute("width"));
+		t.height = whole(tile.attribute("height"));
 		ts.tileImages.push_back(std::move(t));
 	}
 }
@@ -282,11 +291,11 @@ static bool parseTmx(const std::string& text, const std::string& path, MapFile& 
 	if (!result) { error = std::string("Not valid XML: ") + result.description(); return false; }
 	const auto root = doc.child("map");
 	if (!root) { error = "No <map> element."; return false; }
-	if (root.attribute("infinite").as_int() != 0) { error = "Infinite maps are not supported. Turn off 'Infinite' in Tiled's map properties."; return false; }
-	map.width = root.attribute("width").as_int();
-	map.height = root.attribute("height").as_int();
-	map.tileWidth = root.attribute("tilewidth").as_int();
-	map.tileHeight = root.attribute("tileheight").as_int();
+	if (whole(root.attribute("infinite")) != 0) { error = "Infinite maps are not supported. Turn off 'Infinite' in Tiled's map properties."; return false; }
+	map.width = whole(root.attribute("width"));
+	map.height = whole(root.attribute("height"));
+	map.tileWidth = whole(root.attribute("tilewidth"));
+	map.tileHeight = whole(root.attribute("tileheight"));
 	readXmlProperties(root, map.properties);
 	const std::string folder = folderOf(path);
 	for (const auto& node : root.children("tileset")) {
@@ -329,7 +338,7 @@ static void readJsonProperties(const json& owner, PropertyMap& out) {
 	}
 }
 
-static double num(const json& o, const char* key, double fallback = 0) { return o.contains(key) && o[key].is_number() ? o[key].get<double>() : fallback; }
+static double num(const json& o, const char* key, double fallback = 0) { return o.contains(key) && o[key].is_number() ? withinReach(o[key].get<double>(), fallback) : fallback; }
 static std::string str(const json& o, const char* key) { return o.contains(key) && o[key].is_string() ? o[key].get<std::string>() : std::string(); }
 
 static void readJsonObject(const json& o, double offX, double offY, MapFile& map) {
@@ -472,8 +481,10 @@ bool parseMap(const std::string& text, const std::string& path, MapFile& out, st
 		error = std::string("Could not read it: ") + e.what();
 		ok = false;
 	}
-	if (ok && (out.width <= 0 || out.height <= 0 || out.tileWidth <= 0 || out.tileHeight <= 0 || (long long)out.width * out.height > kMaxMapTiles)) {
-		error = "The map has no size or tile size, or is too big (" + std::to_string(out.width) + " x " + std::to_string(out.height) + " tiles).";
+	if (ok && (out.width <= 0 || out.height <= 0 || out.tileWidth <= 0 || out.tileHeight <= 0 || (long long)out.width * out.height > kMaxMapTiles
+	           || out.tileWidth > kMaxTileSize || out.tileHeight > kMaxTileSize)) {
+		error = "The map has no size or tile size, or is too big (" + std::to_string(out.width) + " x " + std::to_string(out.height) + " tiles of "
+		        + std::to_string(out.tileWidth) + " x " + std::to_string(out.tileHeight) + " pixels).";
 		ok = false;
 	}
 	if (!ok) { error = path + ": " + error; }

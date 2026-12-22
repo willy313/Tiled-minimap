@@ -42,20 +42,14 @@ void Extension::LoadWorldFile(const TCHAR* path)
 	session->reportedMapErrors.clear();
 	session->reportedPictureErrors.clear();
 	session->worldPath.clear();
-	if (!session->world.load(p, [this](const std::string& f, std::string& out) { return ReadFile(f, out); }, error))
-	{
-		currentMap = -2;
-		renderer.clear();
-		return SetError(error);
-	}
-	session->worldPath = p;
 	session->lastDiscoveredMap.clear();
 	session->lastDiscoveredSection.clear();
-	enteredMap = -2;
-	enteredSection.clear();
-	exploredBounds.clear();
-	AttachWorld(true);
-	SyncDiscovered();
+	const bool loaded = session->world.load(p, [this](const std::string& f, std::string& out) { return ReadFile(f, out); }, error);
+	if (loaded)
+		session->worldPath = p;
+	else
+		SetError(error);
+	ForEachMinimap([&](Extension& e) { e.WorldReplaced(loaded); });
 }
 
 void Extension::SetCurrentMap(const TCHAR* name)
@@ -154,8 +148,8 @@ void Extension::RevealWholeWorld() { minimap::revealAll(world()); }
 void Extension::ResetExploration()
 {
 	minimap::resetReveal(world());
-	explorer.invalidate();
-	SyncDiscovered();
+	session->markers.invisible.clear();   // a new game: every marker drawn again
+	ForEachMinimap([](Extension& e) { e.ExplorationReplaced(); });
 	session->lastDiscoveredMap.clear();
 	session->lastDiscoveredSection.clear();
 }
@@ -214,8 +208,7 @@ void Extension::SetMinimapDetail(const TCHAR* text)
 	if (detail < 0)
 		return SetError("Set minimap detail: use \"tiles with collisions\", \"tiles without collisions\" or \"screens\".");
 	style.showWalls = detail == 0;
-	blockTiles = detail == 2 ? 0 : 1;
-	style.blockTiles = blockTiles;
+	style.blockTiles = detail == 2 ? 0 : 1;   // 0: blocks the size of the Fusion window
 }
 
 void Extension::SetOpacity(int fill, int outline)
@@ -238,8 +231,7 @@ void Extension::SetMinimapBackground(int color, int opacity)
 void Extension::TiledNamesChanged()
 {
 	world().forgetMaps();
-	renderer.clear();
-	explorer.invalidate();
+	ForEachMinimap([](Extension& e) { e.renderer.clear(); e.explorer.invalidate(); });
 }
 
 void Extension::AssignTiledCollisionLayers(const TCHAR* names) { world().names.collisionLayers = U8(names); TiledNamesChanged(); }
@@ -254,7 +246,7 @@ void Extension::SetObjectSolid(int id, const TCHAR* map, bool solid, const char*
 	if (r < 0 || !CheckObject(r, id, what))
 		return;
 	world().setObjectSolid(r, id, solid);
-	explorer.invalidate();   // sight may now reach further
+	ForEachMinimap([](Extension& e) { e.explorer.invalidate(); });   // sight may now reach further
 }
 
 void Extension::TurnOnTiledObjectCollision(int id, const TCHAR* map) { SetObjectSolid(id, map, true, "Turn on Tiled object collision"); }
@@ -372,6 +364,5 @@ void Extension::LoadExplorationText(const std::string& text)
 		return SetError("Load exploration: this is not a saved exploration (from Save exploration or Get exploration as text).");
 	if (!warning.empty())
 		SetError("Load exploration: " + warning);
-	explorer.invalidate();
-	SyncDiscovered();   // loaded maps do not fire "On map discovered"
+	ForEachMinimap([](Extension& e) { e.ExplorationReplaced(); });   // loaded maps do not fire "On map discovered"
 }

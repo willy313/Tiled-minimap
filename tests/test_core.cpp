@@ -92,6 +92,15 @@ static void testLoading() {
 	std::string err;
 	World empty;
 	CHECK(!empty.load("data/empty.world", readFile, err) && err.find("lists no maps") != std::string::npos);
+	// Broken files: numbers far out of reach are kept within it, and the map's own size counts once it is read
+	World far;
+	const std::string farWorld = R"({"maps": [{"fileName": "a.tmx", "x": 1e300, "y": -99999999999, "width": 2147483647, "height": 5}]})";
+	CHECK(far.loadFromText(farWorld, "data/far.world", readFile, err) && far.maps[0].x == kMaxWorldPosition && far.maps[0].y == -kMaxWorldPosition);
+	CHECK(far.ensureLoaded(0) && far.maps[0].width == 160 && far.maps[0].height == 80);
+	MapFile bigTiles;
+	CHECK(!parseMap(R"(<map width="2" height="2" tilewidth="5000" tileheight="8"></map>)", "big.tmx", bigTiles, err) && err.find("5000 x 8 pixels") != std::string::npos);
+	CHECK(parseMap(R"(<map width="2" height="2" tilewidth="8" tileheight="8"><imagelayer offsetx="1e300"/></map>)", "far.tmx", bigTiles, err));
+	CHECK(bigTiles.imageLayers.empty() || bigTiles.imageLayers[0].x == kMaxWorldPosition);
 	// A single map without a .world file: a world of that one map, at 0,0, read straight away
 	World single;
 	CHECK(single.load("data/a.tmx", readFile, err) && single.maps.size() == 1 && single.states.size() == 1);
@@ -240,10 +249,10 @@ static void testAsVisitedAndActions() {
 	ex.update(w, 100, 10, WorldRect{ 0, 0, 640, 480 });
 	CHECK(w.states[a].at(w.maps[a], 12, 1) == Hidden);
 
-	CHECK(!isSectionRevealed(w, "castle"));   // a was entered, b was not
+	CHECK(!areAllMapsInSectionDiscovered(w, "castle"));   // a was entered, b was not
 	revealSection(w, "Castle");
-	CHECK(isSectionRevealed(w, "castle") && !isSectionRevealed(w, "caves") && !isSectionRevealed(w, "nothing"));
-	CHECK(isSectionDiscovered(w, "Castle") && !isSectionDiscovered(w, "caves") && !isSectionDiscovered(w, "nothing") && !isWorldDiscovered(w));
+	CHECK(areAllMapsInSectionDiscovered(w, "castle") && !areAllMapsInSectionDiscovered(w, "caves") && !areAllMapsInSectionDiscovered(w, "nothing"));
+	CHECK(isSectionDiscovered(w, "Castle") && !isSectionDiscovered(w, "caves") && !isSectionDiscovered(w, "nothing") && !areAllMapsDiscovered(w));
 	CHECK(w.states[b].at(w.maps[b], 3, 3) == Known && w.states[a].at(w.maps[a], 0, 5) == Visited && w.states[b].discovered);
 	CHECK(w.states[c].at(w.maps[c], 3, 3) == Hidden && !w.states[c].discovered);
 	CHECK(isRevealedAt(w, 200, 40) && !isRevealedAt(w, 20, 90));
@@ -283,9 +292,9 @@ static void testAsVisitedAndActions() {
 	resetReveal(w);
 	{
 		World w2 = loadTestWorld();
-		CHECK(!isWorldDiscovered(w2));
+		CHECK(!areAllMapsDiscovered(w2));
 		revealAll(w2);
-		CHECK(isWorldDiscovered(w2));
+		CHECK(areAllMapsDiscovered(w2));
 	}
 	CHECK(!isRevealedAt(w, 44, 44) && !w.states[a].entered && !w.states[a].discovered && !w.states[b].revealed);
 	CHECK(w.maps[a].isSolid(10, 5) && !w.states[a].objectMarker(9));
@@ -406,6 +415,9 @@ static void testSaveLoad() {
 	CHECK(loadState(w2, m2, "TMM2;R,gone,1x1,1,AA;R,a,5x5,1,AA", warning));
 	CHECK(warning.find("'gone'") != std::string::npos && warning.find("changed size") != std::string::npos);
 	CHECK(w2.states[0].entered && w2.states[0].at(w2.maps[0], 5, 5) == Hidden && w2.maps[0].isSolid(10, 5));
+	// A save replaces the markers made invisible: one hidden after it was made is drawn again
+	m2.invisible.insert("boss");
+	CHECK(loadState(w2, m2, saved, warning) && !m2.invisible.count("boss") && m2.invisible.count("enemy, big"));
 
 	// Older saves (TMM2, run-length tiles), broken tiles, sizes no map can have
 	World w3 = loadTestWorld();

@@ -11,6 +11,12 @@ namespace minimap {
 
 // The most tiles a map may have (8192 x 8192). Bigger sizes are refused when reading, so a broken file cannot use up memory.
 constexpr long long kMaxMapTiles = 64ll * 1024 * 1024;
+// The biggest tile size, and the farthest a map may be placed from 0,0 in a .world file (world pixels). With these, every
+// world position and size fits easily in an int.
+constexpr int kMaxTileSize = 4096;
+constexpr int kMaxWorldPosition = 1 << 28;
+// The most tiles a tileset may have; tiles with higher IDs are drawn as empty
+constexpr int kMaxTilesetTiles = 1 << 20;
 
 // Custom properties, kept as text: bools are "true"/"false", colours "#AARRGGBB" (or "#RRGGBB").
 using PropertyMap = std::map<std::string, std::string>;

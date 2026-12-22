@@ -120,10 +120,15 @@ static void addMarker(MarkerSlots& list, const std::string& name, int imageId, i
 }
 
 // A new application: no world shared from an earlier frame, no objects
+// Sessions whose objects were still alive when a test started a new application (Fusion destroys every object first)
+static std::vector<Extension::Session*>& retiredSessions() { static std::vector<Extension::Session*> s; return s; }
+
 static void newApp(const std::string& frameName) {
-	for (const auto& g : Edif::Runtime::Globals())   // Fusion frees the application's memory when it ends; here the test does
-		if (g.first == "TiledMinimap")
-			delete (Extension::Session*)g.second;
+	for (const auto& g : Edif::Runtime::Globals())   // the extension frees the shared world when the application ends (EndApp)
+		if (g.first == "TiledMinimap") {
+			Extension::Session* s = (Extension::Session*)g.second;
+			if (s->minimaps.empty()) { delete s; } else { retiredSessions().push_back(s); }
+		}
 	Edif::Runtime::Globals().clear();
 	Edif::Runtime::Objects().clear();
 	mockRunHeader() = RunHeader();
@@ -163,7 +168,7 @@ static void testNoWorld() {
 	obj.ho.x = 10; obj.ho.y = 20;
 	Extension ext(&obj, &ed, nullptr);
 	CHECK(obj.ho.width == 200 && obj.ho.height == 100);   // manual display objects need a size
-	CHECK(ext.style.showWalls && ext.style.knownOpacity == 50 && ext.style.everywhere.fill == 0x4070B0 && ext.blockTiles == 1);   // property defaults
+	CHECK(ext.style.showWalls && ext.style.knownOpacity == 50 && ext.style.everywhere.fill == 0x4070B0 && ext.style.blockTiles == 1);   // property defaults
 	// No world: only the background, at the object's corner
 	clearFrame();
 	ext.Display();
@@ -379,13 +384,13 @@ static void testFrameMap() {
 	ext.SetMinimapDetail(_T("Tiles without collisions"));
 	clearFrame();
 	ext.Display();
-	CHECK(!ext.style.showWalls && ext.blockTiles == 1);
+	CHECK(!ext.style.showWalls && ext.style.blockTiles == 1);
 	CHECK(at(ext.MinimapXPosFromMapXPos(4), ext.MinimapYPosFromMapYPos(4)) == fusion(0x00FF00) || at(ext.MinimapXPosFromMapXPos(4), ext.MinimapYPosFromMapYPos(4)) == fusion(0xFFFFFF));
 	ext.SetMinimapDetail(_T(" screens "));
 	ext.Handle();
 	CHECK(!ext.style.showWalls && ext.style.blockTiles == 0 && ext.style.blockW == 640);
 	ext.SetMinimapDetail(_T("tiles with collisions"));
-	CHECK(ext.style.showWalls && ext.blockTiles == 1);
+	CHECK(ext.style.showWalls && ext.style.blockTiles == 1);
 	ext.SetMinimapDetail(_T("2"));
 	ext.Handle();
 	CHECK(std::string(ext.LastError()).find("Set minimap detail") != std::string::npos);
@@ -395,8 +400,10 @@ static void testFrameMap() {
 	const std::string saved = ext.ExplorationAsText();
 	CHECK(saved.rfind("TMM3;R,a,", 0) == 0 && saved.find(";S,a,5,0") != std::string::npos && saved.find(";O,a,9,locked") != std::string::npos);
 	CHECK(saved.find(";T,0,chest,Chest") != std::string::npos && saved.find(";V,enemy,0") != std::string::npos);
+	ext.MakeMarkerInvisible(_T("Boss"));
 	ext.ResetExploration();
 	CHECK(ext.TotalExploredPercent() == 0 && !ext.IsMapDiscovered(_T("a")) && std::string(ext.MarkerNameOfTiledObject(9, _T(""))) == "Chest" && ext.world().maps[0].isSolid(10, 5));
+	CHECK(ext.session->markers.invisible.empty());   // a new game: every marker drawn again
 	ext.LoadExplorationFromText(saved.c_str());
 	CHECK(std::string(ext.ExplorationAsText()) == saved && ext.IsMapDiscovered(_T("a")));
 	const std::string file = std::string(std::getenv("TMPDIR") ? std::getenv("TMPDIR") : "/tmp") + "/minimap_test/saves/slot1.txt";
@@ -1120,6 +1127,32 @@ static void testSingleMap() {
 	Edif::Runtime::Objects().erase(1);
 }
 
+// Two minimap objects share the world: when one loads another world, the other follows it (its current map, its caches)
+static void testSharedWorldReload() {
+	newApp("c");
+	EDITDATA ed = newObject(200, 100);
+	ed.Props.values["World file"] = "data/test.world";
+	RunObject hud, pause;
+	Extension a(&hud, &ed, nullptr), b(&pause, &ed, nullptr);
+	CHECK(std::string(b.CurrentMap()) == "c" && b.currentMap == 2);
+	b.Handle();
+	b.Display();
+	a.LoadWorldFile(_T("data/b.tmx"));
+	// b's current map is the one map of the new world, as if it had loaded it
+	CHECK(b.world().maps.size() == 1 && std::string(b.CurrentMap()) == "b");
+	CHECK(!b.IsMapDiscovered(_T("")) && b.MapExploredPercent(_T("")) == 0);
+	b.RevealMap(_T(""));
+	b.Handle();
+	b.Display();
+	CHECK(b.IsMapDiscovered(_T("")) && std::string(b.CurrentSection()) == "castle");
+	CHECK(b.MinimapXPosFromMapXPos(0) == b.MinimapXPosFromMapXPos(0));
+	// Back to the world: b finds its frame's map again
+	a.LoadWorldFile(_T("data/test.world"));
+	CHECK(std::string(b.CurrentMap()) == "c");
+	b.Handle();
+	b.Display();
+}
+
 // World and exploration expressions; the minimap is only drawn again when something changed
 static void testWorldExpressions() {
 	newApp("A");
@@ -1304,9 +1337,11 @@ int main() {
 	testMarkersOnMinimap();
 	testOverlappedMarker();
 	testSingleMap();
+	testSharedWorldReload();
 	testWorldExpressions();
 	testPaintsOnlyWhatChanged();
 	newApp("");   // frees the last shared world
+	for (Extension::Session* s : retiredSessions()) { delete s; }
 	std::printf("%d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

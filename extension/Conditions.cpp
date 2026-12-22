@@ -1,56 +1,13 @@
+// Conditions, in the order of the condition menu. Conditions are tested often, so an unknown map name is simply false (no
+// error message).
 #include "Common.hpp"
+#include <algorithm>
 #include <map>
 #include <vector>
 
-// Conditions are tested often, so an unknown map name is simply false (no error message).
-
-// Triggered from Handle() for each error, see SetError
-bool Extension::OnError() { return true; }
-
-// "Map has been discovered": some of it seen, or revealed by an action
-bool Extension::IsMapDiscovered(const TCHAR* map)
-{
-	const int r = FindMap(map);
-	return r >= 0 && world().states[r].discovered;
-}
-
-std::string Extension::SectionParam(const TCHAR* section)
-{
-	const std::string n = DarkEdif::TStringToUTF8(section ? section : _T(""));
-	if (!n.empty() || currentMap < 0 || !world().ensureLoaded(currentMap))
-		return n;
-	return world().maps[currentMap].section;
-}
-
-// "All maps in section have been discovered"
-bool Extension::AreAllMapsInSectionDiscovered(const TCHAR* section)
-{
-	const std::string n = SectionParam(section);
-	return !n.empty() && minimap::isSectionRevealed(world(), n);
-}
-
-bool Extension::IsSectionDiscovered(const TCHAR* section)
-{
-	const std::string n = SectionParam(section);
-	return !n.empty() && minimap::isSectionDiscovered(world(), n);
-}
-
-bool Extension::AreAllMapsInWorldDiscovered() { return world().isLoaded() && minimap::isWorldDiscovered(world()); }
-
-// Triggered from Handle(). LastDiscoveredMapName$ / LastDiscoveredSectionName$ give what was discovered; for the entered events,
-// CurrentMap$ / CurrentSection$ give where the player is (one map per frame)
-bool Extension::OnSectionDiscovered() { return true; }
-bool Extension::OnSectionEntered() { return true; }
-
-bool Extension::IsPositionDiscovered(int x, int y)
-{
-	double wx, wy;
-	return ToWorld(x, y, wx, wy) && minimap::isRevealedAt(world(), wx, wy);
-}
-
-// Triggered from Handle(), see OnSectionDiscovered
-bool Extension::OnMapEntered() { return true; }
-bool Extension::OnMapDiscovered() { return true; }
+///
+/// MARKERS
+///
 
 // The instances of the object whose box (image size around the hot spot) overlaps a marker drawn on the minimap in the last
 // frame stay selected. Where markers overlap, the top one counts (the one the player sees). When no instance overlaps,
@@ -102,3 +59,48 @@ bool Extension::ObjectOverlapsMarker(int oiList, const TCHAR* marker)
 		Runtime.ObjectSelection.SelectObjects(t.first, t.second.data(), t.second.size());
 	return true;
 }
+
+///
+/// EXPLORATION
+///
+
+// Triggered from Handle(). LastDiscoveredMapName$ / LastDiscoveredSectionName$ give what was discovered; for the entered
+// events, CurrentMap$ / CurrentSection$ give where the player is (one map per frame).
+bool Extension::OnSectionDiscovered() { return true; }
+bool Extension::OnMapDiscovered() { return true; }
+bool Extension::OnSectionEntered() { return true; }
+bool Extension::OnMapEntered() { return true; }
+
+bool Extension::IsSectionDiscovered(const TCHAR* section)
+{
+	const std::string n = SectionParam(section);
+	return !n.empty() && minimap::isSectionDiscovered(world(), n);
+}
+
+// Some of the map seen, or revealed by an action
+bool Extension::IsMapDiscovered(const TCHAR* map)
+{
+	const int r = FindMap(map);
+	return r >= 0 && world().states[r].discovered;
+}
+
+bool Extension::AreAllMapsInWorldDiscovered() { return world().isLoaded() && minimap::areAllMapsDiscovered(world()); }
+
+bool Extension::AreAllMapsInSectionDiscovered(const TCHAR* section)
+{
+	const std::string n = SectionParam(section);
+	return !n.empty() && minimap::areAllMapsInSectionDiscovered(world(), n);
+}
+
+bool Extension::IsPositionDiscovered(int x, int y)
+{
+	double wx, wy;
+	return ToWorld(x, y, wx, wy) && minimap::isRevealedAt(world(), wx, wy);
+}
+
+///
+/// DEBUG MINIMAP
+///
+
+// Triggered from Handle() for each error, see SetError
+bool Extension::OnError() { return true; }

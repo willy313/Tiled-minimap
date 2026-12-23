@@ -11,8 +11,8 @@ namespace minimap {
 
 // The most tiles a map may have (8192 x 8192). Bigger sizes are refused when reading, so a broken file cannot use up memory.
 constexpr long long kMaxMapTiles = 64ll * 1024 * 1024;
-// The biggest tile size, and the farthest a map may be placed from 0,0 in a .world file (world pixels). With these, every
-// world position and size fits easily in an int.
+// The biggest tile size, and the farthest a map may be placed from 0,0 in a .world file, also the biggest width and height of
+// a map (world pixels). With these, every world position and size fits easily in an int.
 constexpr int kMaxTileSize = 4096;
 constexpr int kMaxWorldPosition = 1 << 28;
 // The most tiles a tileset may have; tiles with higher IDs are drawn as empty
@@ -34,7 +34,7 @@ struct MapObject {
 	std::string name, className;     // className: Tiled's "class" (1.9+) or "type" (older)
 	double x = 0, y = 0, width = 0, height = 0;   // map pixels, layer offsets included; top-left corner
 	Shape shape = Shape::Rectangle;
-	std::vector<std::pair<double, double>> points; // polygon / polyline points in map pixels
+	std::vector<std::pair<double, double>> points; // polygon / polyline points in map pixels, turned as in Tiled
 	PropertyMap properties;
 };
 

@@ -133,33 +133,3 @@ struct MarkerSlots
 	}
 };
 #pragma pack (pop)
-
-// The map pin: the picture of new markers and of markers without a picture. 0xRRGGBB; 0xFF00FF = transparent.
-namespace MapPin
-{
-	constexpr int Size = 16, HotX = 8, HotY = 15;   // hot spot on the tip
-	inline std::uint32_t Pixel(int x, int y)
-	{
-		static const char* const rows[Size] = {
-			".....aaaaaa.....",
-			"....aabbbbaa....",
-			"...aaaaaaaaaa...",
-			"...aaaaaaaaaa...",
-			"..aaaa....aaaa..",
-			"..aaa......aaa..",
-			"..aaa......aaa..",
-			"..aaac....caaa..",
-			"...aaac..caaa...",
-			"...aaaaccaaaa...",
-			"....aaaaaaaa....",
-			".....aaaaaa.....",
-			".....aaaaaa.....",
-			"......aaaa......",
-			"......aaaa......",
-			".......aa.......",
-		};
-		const char c = rows[y][x];
-		return c == 'a' ? 0xAE2929 : c == 'b' ? 0xCB3B3B : c == 'c' ? 0x881919 : 0xFF00FF;
-	}
-	constexpr std::uint32_t Transparent = 0xFF00FF;
-}

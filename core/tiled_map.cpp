@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <sstream>
 
+#include "base64.h"
 #include "../third_party/json/json.hpp"
 #include "../third_party/miniz/miniz.h"
 #include "../third_party/pugixml/pugixml.hpp"
@@ -78,43 +79,24 @@ std::string joinPath(const std::string& folder, const std::string& relative) {
 // ------------------------------------------------------------------------------------------------
 // Tile layer data: CSV, or base64 with no / zlib / gzip compression
 // ------------------------------------------------------------------------------------------------
-static bool decodeBase64(const std::string& in, std::string& out) {
-	static const std::string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-	out.clear();
-	uint32_t buffer = 0;
-	int bits = 0;
-	for (char c : in) {
-		if (std::isspace((unsigned char)c) || c == '=') { continue; }
-		const size_t v = chars.find(c);
-		if (v == std::string::npos) { return false; }
-		buffer = (buffer << 6) | (uint32_t)v;
-		bits += 6;
-		if (bits >= 8) {
-			bits -= 8;
-			out += (char)((buffer >> bits) & 0xFF);
-		}
-	}
-	return true;
-}
-
 // Inflates zlib or gzip data whose decompressed size we know (width * height * 4 bytes).
-static bool inflate(const std::string& compression, const std::string& in, size_t expected, std::string& out) {
+static bool inflate(const std::string& compression, const std::vector<uint8_t>& in, size_t expected, std::vector<uint8_t>& out) {
 	size_t start = 0;
 	int flags = TINFL_FLAG_PARSE_ZLIB_HEADER;
 	if (compression == "gzip") {
 		// gzip header: 10 bytes, then optional extra field, file name, comment and header CRC (RFC 1952)
-		if (in.size() < 18 || (uint8_t)in[0] != 0x1F || (uint8_t)in[1] != 0x8B) { return false; }
-		const uint8_t f = (uint8_t)in[3];
+		if (in.size() < 18 || in[0] != 0x1F || in[1] != 0x8B) { return false; }
+		const uint8_t f = in[3];
 		start = 10;
-		if (f & 4) { start += 2 + ((uint8_t)in[start] | ((uint8_t)in[start + 1] << 8)); }
+		if (f & 4) { start += 2 + (in[start] | (in[start + 1] << 8)); }
 		if (f & 8) { while (start < in.size() && in[start] != 0) { ++start; } ++start; }
 		if (f & 16) { while (start < in.size() && in[start] != 0) { ++start; } ++start; }
 		if (f & 2) { start += 2; }
 		if (start >= in.size()) { return false; }
 		flags = 0;   // raw deflate
 	}
-	out.assign(expected, '\0');
-	const size_t n = tinfl_decompress_mem_to_mem(&out[0], expected, in.data() + start, in.size() - start, flags);
+	out.assign(expected, 0);
+	const size_t n = tinfl_decompress_mem_to_mem(out.data(), expected, in.data() + start, in.size() - start, flags);
 	return n == expected;
 }
 
@@ -144,10 +126,10 @@ static bool decodeLayerData(const std::string& text, const std::string& encoding
 		return true;
 	}
 	if (encoding != "base64") { error = "Layer '" + layer.name + "' uses encoding '" + encoding + "', which is not supported."; return false; }
-	std::string bytes;
-	if (!decodeBase64(text, bytes)) { error = "Layer '" + layer.name + "' has invalid base64 data."; return false; }
+	std::vector<uint8_t> bytes;
+	if (!fromBase64(text, bytes)) { error = "Layer '" + layer.name + "' has invalid base64 data."; return false; }
 	if (compression == "zlib" || compression == "gzip") {
-		std::string raw;
+		std::vector<uint8_t> raw;
 		if (!inflate(compression, bytes, count * 4, raw)) { error = "Layer '" + layer.name + "': could not decompress its " + compression + " data."; return false; }
 		bytes.swap(raw);
 	} else if (!compression.empty()) {
@@ -156,7 +138,7 @@ static bool decodeLayerData(const std::string& text, const std::string& encoding
 	}
 	if (bytes.size() < count * 4) { error = "Layer '" + layer.name + "' has too little data."; return false; }
 	for (size_t i = 0; i < count; ++i) {
-		const uint8_t* b = (const uint8_t*)bytes.data() + i * 4;
+		const uint8_t* b = bytes.data() + i * 4;
 		layer.gids[i] = (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
 	}
 	return true;
@@ -165,10 +147,14 @@ static bool decodeLayerData(const std::string& text, const std::string& encoding
 // ------------------------------------------------------------------------------------------------
 // TMX (XML)
 // ------------------------------------------------------------------------------------------------
+// Layer groups and class properties can hold each other: a broken file must not nest them until the stack is used up
+static constexpr int kMaxGroupDepth = 200, kMaxClassDepth = 16;
+static const char kGroupsTooDeep[] = "Its group layers are nested too deeply.";
+
 // Members of class properties (Tiled 1.8+) are kept under "class property.member", e.g. "Minimap.fill_color", at any depth.
 // Tiled leaves out members that keep the default value of the project's class, so those cannot be read from the map.
 static void readXmlProperties(const pugi::xml_node& owner, PropertyMap& out, const std::string& prefix = std::string(), int depth = 0) {
-	if (depth > 16) { return; }   // classes inside classes: a broken file cannot nest them without end
+	if (depth > kMaxClassDepth) { return; }
 	for (const auto& p : owner.child("properties").children("property")) {
 		const std::string name = prefix + p.attribute("name").as_string();
 		if (std::string(p.attribute("type").as_string()) == "class") { readXmlProperties(p, out, name + ".", depth + 1); continue; }
@@ -189,6 +175,29 @@ static std::vector<std::pair<double, double>> parsePoints(const std::string& tex
 	return pts;
 }
 
+// Tiled turns an object clockwise around its x, y (the bottom-left corner of a tile object). A turned rectangle or ellipse
+// becomes a polygon, so the rest of the code need not know about rotation.
+static void rotate(MapObject& o, double degrees, double pivotX, double pivotY) {
+	const bool box = o.shape == MapObject::Shape::Rectangle || o.shape == MapObject::Shape::Ellipse;
+	if (degrees == 0 || o.shape == MapObject::Shape::Point || (box && (o.width <= 0 || o.height <= 0))) { return; }
+	constexpr double kPi = 3.14159265358979323846;
+	if (o.shape == MapObject::Shape::Rectangle) {
+		o.points = { { o.x, o.y }, { o.x + o.width, o.y }, { o.x + o.width, o.y + o.height }, { o.x, o.y + o.height } };
+	} else if (o.shape == MapObject::Shape::Ellipse) {
+		constexpr int kSides = 32;
+		for (int i = 0; i < kSides; ++i) {
+			const double a = 2 * kPi * i / kSides;
+			o.points.emplace_back(o.x + o.width / 2 * (1 + std::cos(a)), o.y + o.height / 2 * (1 + std::sin(a)));
+		}
+	}
+	if (box) { o.shape = MapObject::Shape::Polygon; }
+	const double angle = std::fmod(degrees, 360) * kPi / 180, c = std::cos(angle), s = std::sin(angle);
+	for (auto& p : o.points) {
+		const double dx = p.first - pivotX, dy = p.second - pivotY;
+		p = { pivotX + dx * c - dy * s, pivotY + dx * s + dy * c };
+	}
+}
+
 static void readXmlObject(const pugi::xml_node& o, double offX, double offY, MapFile& map) {
 	MapObject obj;
 	obj.id = whole(o.attribute("id"));
@@ -203,13 +212,22 @@ static void readXmlObject(const pugi::xml_node& o, double offX, double offY, Map
 	else if (o.child("point")) { obj.shape = MapObject::Shape::Point; }
 	else if (o.child("polygon")) { obj.shape = MapObject::Shape::Polygon; obj.points = parsePoints(o.child("polygon").attribute("points").as_string(), obj.x, obj.y); }
 	else if (o.child("polyline")) { obj.shape = MapObject::Shape::Polyline; obj.points = parsePoints(o.child("polyline").attribute("points").as_string(), obj.x, obj.y); }
+	rotate(obj, real(o.attribute("rotation")), obj.x, o.attribute("gid") ? obj.y + obj.height : obj.y);
 	readXmlProperties(o, obj.properties);
 	map.objects.push_back(std::move(obj));
 }
 
+// Isometric, staggered, hexagonal...: their tiles are not a grid of rectangles, so nothing would be in the right place
+static bool checkOrientation(const std::string& orientation, std::string& error) {
+	if (orientation.empty() || orientation == "orthogonal") { return true; }
+	error = "Its orientation is '" + orientation + "', which is not supported. Only orthogonal maps are.";
+	return false;
+}
+
 static int nextLayerOrder(const MapFile& map) { return (int)(map.tileLayers.size() + map.imageLayers.size()); }
 
-static bool readXmlLayers(const pugi::xml_node& parent, const std::string& folder, double offX, double offY, bool shown, double opacity, MapFile& map, std::string& error) {
+static bool readXmlLayers(const pugi::xml_node& parent, const std::string& folder, double offX, double offY, bool shown, double opacity, int depth, MapFile& map, std::string& error) {
+	if (depth > kMaxGroupDepth) { error = kGroupsTooDeep; return false; }
 	for (const auto& node : parent.children()) {
 		const std::string kind = node.name();
 		const double x = offX + real(node.attribute("offsetx")), y = offY + real(node.attribute("offsety"));
@@ -250,7 +268,7 @@ static bool readXmlLayers(const pugi::xml_node& parent, const std::string& folde
 		} else if (kind == "objectgroup") {
 			for (const auto& o : node.children("object")) { readXmlObject(o, x, y, map); }
 		} else if (kind == "group") {
-			if (!readXmlLayers(node, folder, x, y, visible, alpha, map, error)) { return false; }
+			if (!readXmlLayers(node, folder, x, y, visible, alpha, depth + 1, map, error)) { return false; }
 		}
 	}
 	return true;
@@ -292,6 +310,7 @@ static bool parseTmx(const std::string& text, const std::string& path, MapFile& 
 	const auto root = doc.child("map");
 	if (!root) { error = "No <map> element."; return false; }
 	if (whole(root.attribute("infinite")) != 0) { error = "Infinite maps are not supported. Turn off 'Infinite' in Tiled's map properties."; return false; }
+	if (!checkOrientation(root.attribute("orientation").as_string(), error)) { return false; }
 	map.width = whole(root.attribute("width"));
 	map.height = whole(root.attribute("height"));
 	map.tileWidth = whole(root.attribute("tilewidth"));
@@ -305,7 +324,7 @@ static bool parseTmx(const std::string& text, const std::string& path, MapFile& 
 		else { readXmlTileset(node, folder, ts); }
 		map.tilesets.push_back(std::move(ts));
 	}
-	return readXmlLayers(root, folder, 0, 0, true, 1, map, error);
+	return readXmlLayers(root, folder, 0, 0, true, 1, 0, map, error);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -321,9 +340,10 @@ static std::string jsonValueText(const json& v) {
 
 // A class property's value is an object of its members (only those that differ from the class default), nested for members
 // that are classes themselves: kept as "class property.member" (see readXmlProperties)
-static void readJsonClassMembers(const json& value, PropertyMap& out, const std::string& prefix) {
+static void readJsonClassMembers(const json& value, PropertyMap& out, const std::string& prefix, int depth = 0) {
+	if (depth > kMaxClassDepth) { return; }
 	for (auto it = value.begin(); it != value.end(); ++it) {
-		if (it.value().is_object()) { readJsonClassMembers(it.value(), out, prefix + it.key() + "."); }
+		if (it.value().is_object()) { readJsonClassMembers(it.value(), out, prefix + it.key() + ".", depth + 1); }
 		else { out[prefix + it.key()] = jsonValueText(it.value()); }
 	}
 }
@@ -360,11 +380,13 @@ static void readJsonObject(const json& o, double offX, double offY, MapFile& map
 	else if (o.value("point", false)) { obj.shape = MapObject::Shape::Point; }
 	else if (o.contains("polygon") && o["polygon"].is_array()) { obj.shape = MapObject::Shape::Polygon; obj.points = points("polygon"); }
 	else if (o.contains("polyline") && o["polyline"].is_array()) { obj.shape = MapObject::Shape::Polyline; obj.points = points("polyline"); }
+	rotate(obj, num(o, "rotation"), obj.x, o.contains("gid") ? obj.y + obj.height : obj.y);
 	readJsonProperties(o, obj.properties);
 	map.objects.push_back(std::move(obj));
 }
 
-static bool readJsonLayers(const json& parent, const std::string& folder, double offX, double offY, bool shown, double opacity, MapFile& map, std::string& error) {
+static bool readJsonLayers(const json& parent, const std::string& folder, double offX, double offY, bool shown, double opacity, int depth, MapFile& map, std::string& error) {
+	if (depth > kMaxGroupDepth) { error = kGroupsTooDeep; return false; }
 	if (!parent.contains("layers") || !parent["layers"].is_array()) { return true; }
 	for (const auto& node : parent["layers"]) {
 		const std::string kind = str(node, "type");
@@ -407,7 +429,7 @@ static bool readJsonLayers(const json& parent, const std::string& folder, double
 				for (const auto& o : node["objects"]) { readJsonObject(o, x, y, map); }
 			}
 		} else if (kind == "group") {
-			if (!readJsonLayers(node, folder, x, y, visible, alpha, map, error)) { return false; }
+			if (!readJsonLayers(node, folder, x, y, visible, alpha, depth + 1, map, error)) { return false; }
 		}
 	}
 	return true;
@@ -447,6 +469,7 @@ static bool parseTmj(const std::string& text, const std::string& path, MapFile& 
 	const json root = json::parse(text, nullptr, false);
 	if (root.is_discarded() || !root.is_object()) { error = "Not valid JSON."; return false; }
 	if (root.value("infinite", false)) { error = "Infinite maps are not supported. Turn off 'Infinite' in Tiled's map properties."; return false; }
+	if (!checkOrientation(str(root, "orientation"), error)) { return false; }
 	map.width = (int)num(root, "width");
 	map.height = (int)num(root, "height");
 	map.tileWidth = (int)num(root, "tilewidth");
@@ -463,7 +486,7 @@ static bool parseTmj(const std::string& text, const std::string& path, MapFile& 
 			map.tilesets.push_back(std::move(ts));
 		}
 	}
-	return readJsonLayers(root, folder, 0, 0, true, 1, map, error);
+	return readJsonLayers(root, folder, 0, 0, true, 1, 0, map, error);
 }
 
 static bool endsWith(const std::string& lowerPath, const char* ext) {
@@ -482,7 +505,8 @@ bool parseMap(const std::string& text, const std::string& path, MapFile& out, st
 		ok = false;
 	}
 	if (ok && (out.width <= 0 || out.height <= 0 || out.tileWidth <= 0 || out.tileHeight <= 0 || (long long)out.width * out.height > kMaxMapTiles
-	           || out.tileWidth > kMaxTileSize || out.tileHeight > kMaxTileSize)) {
+	           || out.tileWidth > kMaxTileSize || out.tileHeight > kMaxTileSize
+	           || (long long)out.width * out.tileWidth > kMaxWorldPosition || (long long)out.height * out.tileHeight > kMaxWorldPosition)) {
 		error = "The map has no size or tile size, or is too big (" + std::to_string(out.width) + " x " + std::to_string(out.height) + " tiles of "
 		        + std::to_string(out.tileWidth) + " x " + std::to_string(out.tileHeight) + " pixels).";
 		ok = false;

@@ -19,10 +19,10 @@ The map is drawn straight into the frame (manual display). Direct3D 9 or 11 disp
    with X/Y coefficient 0) to keep it on screen.
 2. In its properties, set **World file** to your `.world` file (the maps are found next to it), or use *Load world file*.
    A game with only one map can give its `.tmx` or `.tmj` file instead: it is a world of that one map, and it is the current
-   map whatever the frame is called.
+   map whatever the frame is called. Files embedded in the built game (*Binary Data*) work too.
 3. Name each frame like its Tiled map (frame `map1` shows `map1.tmx`, the usual setup with one map per frame). Otherwise use
    *World > Set current map* with a map name, or a blank name when one frame holds every map at its `.world` position.
-4. At the start of each frame: *Markers > Set player object* with your player's Active object and a marker name such as `player`.
+4. At the start of each frame: *Exploration > Set player object* with your player's Active object and a marker name such as `player`.
    Its position reveals the map every frame.
 5. Set up markers in the **Markers window** (double-click the object, see below).
 
@@ -102,8 +102,9 @@ property `Minimap` of a class with the members `fill_color` and `outline_color` 
 `Minimap.outline_color`; deeper classes add more parts (`Minimap.Colors.fill`). Tiled does not write members that keep the
 class's default value into the map file, so set the value on the map (it then shows in bold), or give the class no default.
 
-Maps must be finite. Tile layers can be CSV or base64 (uncompressed, zlib or gzip); `.tmx` and `.tmj` both work, and layers inside
-groups are found. Tilesets and their images are only read for *Show Tiled layers as room background* (see below).
+Maps must be orthogonal and finite; an isometric or hexagonal map fires **On error**. Tile layers can be CSV or base64 (uncompressed, zlib or gzip); `.tmx` and `.tmj` both work, and layers inside
+groups are found. Rotated objects are collisions where Tiled shows them. If two maps in different folders have the same file
+name, both are named with their folder (`caves/room1` and `castle/room1`): use those names in frames and actions. Tilesets and their images are only read for *Show Tiled layers as room background* (see below).
 
 ## Reveal and style
 
@@ -206,12 +207,13 @@ The other ways to look at the minimap:
 
 ## Events for maps
 
-- **On map entered** fires each time the player moves into a different map (and when a frame starts, for the map the player
-  is in; without a player object, for the current map).
-- **On map discovered** fires when a map is first discovered: by the player, or by a reveal action. Loading an exploration does
-  not fire it.
-- **On section discovered** fires with the first discovered map of a section; **On section entered** when the player moves into
-  a map of another section. Maps without a section fire neither.
+- **On map entered** fires each time the player comes into a map: from another map, or from outside every map (and when a frame
+  starts, for the map the player is in; without a player object, for the current map).
+- **On section entered** fires the same way, each time the player comes into a section from outside it. Going to another map of
+  the same section does not fire it, also when that map is another frame.
+- **On map discovered** and **On section discovered** (with its first discovered map) fire once, when the player or a reveal
+  action discovers it, until *Reset exploration*. Loading an exploration does not fire them.
+- Maps without a section fire no section events.
 - Checks: **Map has been discovered**, **Section has been discovered** (some map of it), **All maps in section have been
   discovered**, **All maps in world have been discovered** and **Position has been discovered**. A map counts as discovered once
   some of it was seen or revealed by an action. A blank map or section name means the current map, or its section.
@@ -227,20 +229,22 @@ The other ways to look at the minimap:
 *Save exploration* writes a file (folders are created); *Load exploration* reads it. `ExplorationAsText$(` gives the same
 contents as one line of text, for games with their own save system; *Load exploration from text* puts it back. It holds the
 discovered tiles, which maps were entered or revealed, the Tiled object collisions turned on or off, the markers given to Tiled objects,
-which Tiled objects are shown as which marker, the marker visibilities and the markers made invisible. Maps are stored by name and objects by Tiled object ID, so a save
+the markers that actions put on Tiled objects by class or name, and the markers made invisible. What the Markers window sets is
+not saved, so a new version of your game can change it. Maps are stored by name and objects by Tiled object ID, so a save
 still loads after you add maps. Markers of Fusion objects and the player are not saved: the frame's events set them.
 
 The discovered tiles are packed (2 bits a tile) and compressed, so saves stay small: a whole 1000 x 1000 tile map takes about
 1 KB. Loading a save reads no map files; each map gets its tiles when it is first needed. *Save exploration* writes the file
-next to the old one first and then replaces it, so a game that stops while saving keeps its last save. Saves from earlier
-versions of the extension still load; new saves cannot be read by earlier versions.
+next to the old one first and then replaces it, so a game that stops while saving keeps its last save. Without a loaded world
+there is nothing to save or load: both actions fire **On error** and leave the file as it is.
 
-The extension writes nothing else while the game runs: no temporary files, logs or settings.
+The extension writes nothing else while the game runs, no logs or settings. Files embedded in the built game are extracted by
+Fusion into the Windows temporary folder; the extension has each one deleted as soon as it has read it.
 
 ## Memory
 
-Each map is read from disk the first time it is needed and then kept in memory until the game closes, shared by every
-minimap object and frame. A map takes about half a byte a tile (collisions and what was discovered, 2 bits each), plus 1 byte a
+Each map is read from disk the first time it is needed (the others one a frame after the world is loaded, so there is no long
+wait), and then kept in memory until the game closes, shared by every minimap object and frame. A map takes about half a byte a tile (collisions and what was discovered, 2 bits each), plus 1 byte a
 tile for the Tiled background when it is shown (4 bytes with *Compress Tiled background* unchecked). Tiled objects keep their
 shape, not a list of tiles. A world of 64 maps of 400 x 400 tiles (10 million tiles) uses about 7 MB, or 18 MB with the
 Tiled background. Everything is freed when the application ends or restarts. While a map file is read, its tile layers briefly take 4 bytes a tile each. A map too big for the memory
@@ -255,8 +259,9 @@ is painted again. Zooming, resizing and changing colours or style paint everythi
 paints nothing and puts the same picture on the frame.
 
 Zoomed far out, tiles smaller than a minimap pixel are joined into blocks of 2, 4, 8... tiles a side, so a large world is not
-drawn as millions of rectangles nobody can see. Each map keeps the shapes for the last 8 block sizes it was drawn at, so
-zooming back and forth does not work them out again.
+drawn as millions of rectangles nobody can see. Shapes are worked out in squares of 32 x 32 blocks, only for the part of a map
+in view, and only again where something changed, so walking costs the same on a small map and a huge one. Each map keeps the
+shapes for the last 8 block sizes it was drawn at, so zooming back and forth does not work them out again.
 
 The picture takes 4 bytes a minimap pixel (3.5 MB at 1280 x 720); on Windows its copy for Fusion takes as much again.
 
@@ -328,7 +333,7 @@ tools/bench/run.sh
 | `core/tile_colors` | One colour per tile for *Show Tiled layers as room background* (images decoded with `third_party/stb`) |
 | `core/tile_grid` | Compact per-tile storage: 2 bits a tile (collisions, exploration), 256-colour pictures |
 | `core/markers` | Markers of Tiled objects, Fusion objects and the player: what is visible, and where |
-| `extension/` | DarkEdif glue: actions, conditions, expressions, drawing; `MarkersDialog.cpp` is the Markers window, `MarkerSlots.hpp` its list |
+| `extension/` | DarkEdif glue: actions, conditions, expressions, drawing. `Windows.cpp` holds what only works in Fusion's Windows runtime and editor, `MarkersDialog.cpp` is the Markers window, `MarkerSlots.hpp` its list, `Picture.hpp` the marker pictures |
 | `tools/bench/` | Drawing benchmark on a generated large world |
 
 ## Menu editor
@@ -337,3 +342,11 @@ tools/bench/run.sh
 draws them. Move and rename entries, write notes, then copy the list of changes. It is built from the extension's own tables in
 `extension/gen_ext_json.py`: `python3 tools/menu_editor/build.py` rebuilds it. Greyed headings appear in Fusion's menus as greyed
 entries that cannot be chosen.
+
+## Licence
+
+The extension's own code is in the public domain (`LICENSE`): use it for anything, without credit. The libraries it contains
+have their own licences, in `THIRD_PARTY_NOTICES.txt`; include that file when you distribute the extension. A built game
+contains them too.
+
+Tiled Minimap is not made by or connected with the makers of Tiled or Clickteam.

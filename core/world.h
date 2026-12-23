@@ -43,7 +43,9 @@ struct TiledObject {
 
 // Static data of one map. The parts below "read from the map" are only valid once `loaded` is true (see World::ensureLoaded).
 struct Map {
-	std::string name;                     // file name without folder and extension ("map1" for "maps/map1.tmx")
+	// File name without folder and extension ("map1" for "maps/map1.tmx"). Maps with the same file name in different folders
+	// keep the folder ("caves/map1"), so every name stands for one map (see World::nameMaps).
+	std::string name;
 	std::string fileName, path;           // as written in the .world file, and resolved next to it
 	int x = 0, y = 0, width = 0, height = 0;   // world pixels
 
@@ -58,6 +60,7 @@ struct Map {
 	bool hasFillColor = false, hasOutlineColor = false;
 	uint32_t fillColor = 0, outlineColor = 0;   // 0xRRGGBB
 	std::vector<TiledObject> objects;
+	std::vector<uint32_t> objectsById;     // indices into `objects`, by Tiled object ID (see findObject)
 
 	// The room background (Tiled layers): one colour per tile, 0xAARRGGBB (see World::ensurePicture)
 	bool pictureRead = false;
@@ -67,6 +70,16 @@ struct Map {
 	bool contains(double wx, double wy) const { return wx >= x && wy >= y && wx < x + width && wy < y + height; }
 	bool isSolid(int tx, int ty) const { return tx >= 0 && ty >= 0 && tx < cols && ty < rows && solid.get((size_t)ty * cols + tx) != 0; }
 	const TiledObject* findObject(int id) const;
+};
+
+// Totals of a map's tiles, kept up to date while tiles are discovered so that they can be asked for every frame
+struct MapTotals {
+	bool valid = false;                   // false: something else changed, count again (World::totals)
+	long long walkable = 0, visited = 0;  // tiles that are not solid, and how many of those were visited
+	bool anyDiscovered = false;           // some tile is Known or Visited: they lie in these tiles (the ends excluded)
+	int tx0 = 0, ty0 = 0, tx1 = 0, ty1 = 0;
+
+	void addDiscovered(int tx, int ty);
 };
 
 // Runtime state of one map.
@@ -80,10 +93,7 @@ struct MapState {
 	bool discovered = false;              // some tile is Known or Visited
 	std::map<int, bool> solidOverrides;   // Tiled object ID -> solid, set by the game (doors)
 	std::map<int, std::string> objectMarkers;  // Tiled object ID -> marker set by the game (blank = none); replaces its rule's marker
-	unsigned version = 0;                 // changes whenever something the renderer draws changes
-	// Walkable and visited tiles, counted for `countedVersion` (see countExplored)
-	mutable unsigned countedVersion = ~0u;
-	mutable long long walkable = 0, visited = 0;
+	MapTotals totals;                     // read them with World::totals
 
 	uint8_t at(const Map& r, int tx, int ty) const { return (tx < 0 || ty < 0 || tx >= r.cols || ty >= r.rows || tiles.empty()) ? (uint8_t)Hidden : tiles.get((size_t)ty * r.cols + tx); }
 	bool raise(const Map& r, int tx, int ty, uint8_t level);   // sets the tile to `level` if it is lower; true if it changed
@@ -108,8 +118,7 @@ public:
 	PropertyNames names;
 	std::vector<Map> maps;
 	std::vector<MapState> states;        // one per map, same order
-	unsigned mapsRead = 0;                // counts map reads, so caches of map contents know when to rebuild
-	unsigned picturesMade = 0;            // counts Map::picture changes (see ensurePicture), for the same reason
+	unsigned mapsRead = 0;                // changes whenever Map::objects of a map does, so caches of them know when to rebuild
 	bool wantPictures = false;            // the pictures will be drawn: make each with the map's first read (a hint only)
 	bool compressPictures = true;         // pictures use 256 colours at most, 1 byte a tile (see TilePicture); forgetPictures() after a change
 	std::vector<std::string> warnings;    // problems found while reading maps that did not stop them (the extension reports them)
@@ -125,6 +134,9 @@ public:
 	// Reads the map if that has not happened yet. False if the map could not be read (see Map::loadError).
 	bool ensureLoaded(int map);
 	void ensureAllLoaded();
+	// Reads the next map that was not read yet. Called once a frame, it spreads the reading of a large world over the first
+	// seconds of the game, before something (a marker rule, the explored percentage) needs every map at once.
+	void readNextMap();
 	// Makes the map's tile colour picture (Map::picture) from the layers in names.backgroundLayers, if that has not happened
 	// yet. Reads the map file and its tilesets again. False if it could not be made (see Map::pictureError).
 	bool ensurePicture(int map);
@@ -133,7 +145,8 @@ public:
 	// After the property names changed: maps are read again when next needed. The runtime state is kept.
 	void forgetMaps();
 
-	int findMap(const std::string& name) const;           // by name, file name or path; any letter case. -1 if none
+	// By path, file name as in the .world file, or name; any letter case. -1 if none
+	int findMap(const std::string& name) const;
 	int mapAt(double wx, double wy) const;                 // map containing the world position, -1 if none
 	// Tile of a world position: map index (-1 if none) and its tile; reads the map if needed.
 	int tileAt(double wx, double wy, int& tx, int& ty);
@@ -148,6 +161,9 @@ public:
 	// Works out Map::solid from the collision layers, the solid objects and the overrides.
 	void updateSolid(int map);
 
+	// The map's totals, counted again if needed
+	const MapTotals& totals(int map);
+
 	// Something the minimap shows changed: the whole map, or only these tiles (the ends excluded)
 	void touch(int map);
 	void touch(int map, int tx0, int ty0, int tx1, int ty1);
@@ -157,6 +173,7 @@ public:
 	unsigned long long changes = 0;       // counts every change since this World was made
 
 private:
+	void nameMaps();                      // gives every map its Map::name
 	bool readWorld(const std::string& text, const std::string& worldPath, std::string& error);
 	bool loadMap(const std::string& mapPath, const FileReader& reader, std::string& error);
 	bool readMap(int map);                // ensureLoaded without the out-of-memory guard
@@ -164,6 +181,7 @@ private:
 	void remember(const MapChange& change);
 	static constexpr size_t kChangesKept = 256;
 	std::vector<MapChange> recentChanges_;   // the last kChangesKept changes, oldest first
+	size_t nextToRead_ = 0;               // readNextMap: every map before this one was read
 	FileReader reader_;
 	TileColors tileColors_;
 };

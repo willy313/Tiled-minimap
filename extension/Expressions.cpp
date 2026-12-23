@@ -25,7 +25,7 @@ const TCHAR* Extension::CurrentMap()
 // The discovered map at a point of the minimap, -1 if none
 static int DiscoveredMapAt(Extension& ext, int x, int y)
 {
-	const int r = ext.world().mapAt(ext.view.toWorldX(x - ext.MapOriginX()), ext.view.toWorldY(y - ext.MapOriginY()));
+	const int r = ext.world().mapAt(ext.view.toWorldX(x - ext.MinimapLeft()), ext.view.toWorldY(y - ext.MinimapTop()));
 	return r >= 0 && ext.world().states[r].discovered ? r : -1;
 }
 
@@ -51,28 +51,28 @@ int Extension::MapXPosFromMinimapXPos(int x)
 {
 	double ox, oy;
 	MapOrigin(ox, oy);
-	return Floor(view.toWorldX(x - MapOriginX()) - ox);
+	return Floor(view.toWorldX(x - MinimapLeft()) - ox);
 }
 
 int Extension::MapYPosFromMinimapYPos(int y)
 {
 	double ox, oy;
 	MapOrigin(ox, oy);
-	return Floor(view.toWorldY(y - MapOriginY()) - oy);
+	return Floor(view.toWorldY(y - MinimapTop()) - oy);
 }
 
 int Extension::MinimapXPosFromMapXPos(int x)
 {
 	double ox, oy;
 	MapOrigin(ox, oy);
-	return MapOriginX() + view.pixelX(x + ox);
+	return MinimapLeft() + view.pixelX(x + ox);
 }
 
 int Extension::MinimapYPosFromMapYPos(int y)
 {
 	double ox, oy;
 	MapOrigin(ox, oy);
-	return MapOriginY() + view.pixelY(y + oy);
+	return MinimapTop() + view.pixelY(y + oy);
 }
 
 ///
@@ -252,7 +252,7 @@ int Extension::CurrentViewCentreYPos()
 /// SAVE
 ///
 
-const TCHAR* Extension::ExplorationAsText() { return Text(minimap::saveState(world(), session->markers)); }
+const TCHAR* Extension::ExplorationAsText() { return Text(world().isLoaded() ? minimap::saveState(world(), session->markers) : std::string()); }
 
 ///
 /// DEBUG MINIMAP

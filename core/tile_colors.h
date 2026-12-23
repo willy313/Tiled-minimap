@@ -67,6 +67,8 @@ private:
 	struct Colors { std::vector<TileCells> tiles; std::string error; };   // by local tile ID
 	std::map<std::string, Colors> tilesets_;   // by tileset (file, or "map path#firstgid" inside a map) and map tile size
 
+	class TileFinder;
+	static void drawTileLayer(const TileLayer& layer, const MapFile& map, TileFinder& tiles, uint32_t alpha255, std::vector<uint32_t>& out);
 	const Colors& tilesetColors(const Tileset& ts, const std::string& mapPath, int cellW, int cellH, const FileReader& reader);
 	static void readColors(const Tileset& ts, int cellW, int cellH, const FileReader& reader, Colors& out);
 };

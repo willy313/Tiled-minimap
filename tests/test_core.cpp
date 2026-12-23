@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <map>
 #include <sstream>
 
 #include "../core/markers.h"
@@ -212,9 +213,9 @@ static void testSight() {
 	ex.mode = RevealMode::Sight;
 	ex.update(w3, 44, 44, wholeWorld);
 	CHECK(w3.states[a].entered && !w3.states[b].entered);
-	const unsigned v = w3.states[a].version;
+	const unsigned long long v = w3.changes;
 	ex.update(w3, 45, 45, wholeWorld);   // same tile
-	CHECK(w3.states[a].version == v);
+	CHECK(w3.changes == v);
 	w3.setObjectSolid(a, 5, false);
 	ex.invalidate();
 	ex.update(w3, 45, 45, wholeWorld);
@@ -273,17 +274,15 @@ static void testAsVisitedAndActions() {
 	CHECK(total == 0);
 
 	// The box around the discovered tiles: a's x 0..9, y 5..9 and all of b (revealed by the section)
-	ExploredBounds eb;
 	double bx, by, bw, bh;
-	CHECK(eb.get(w, bx, by, bw, bh) && bx == 0 && by == 0 && bw == 240 && bh == 80);
+	CHECK(discoveredBounds(w, bx, by, bw, bh) && bx == 0 && by == 0 && bw == 240 && bh == 80);
 	{
 		World w2 = loadTestWorld();
-		ExploredBounds eb2;
-		CHECK(!eb2.get(w2, bx, by, bw, bh));
+		CHECK(!discoveredBounds(w2, bx, by, bw, bh));
 		revealArea(w2, WorldRect{ 0, 40, 80, 40 });
-		CHECK(eb2.get(w2, bx, by, bw, bh) && bx == 0 && by == 40 && bw == 80 && bh == 40);
+		CHECK(discoveredBounds(w2, bx, by, bw, bh) && bx == 0 && by == 40 && bw == 80 && bh == 40);
 		revealArea(w2, WorldRect{ 16, 80, 8, 8 });   // one tile of c
-		CHECK(eb2.get(w2, bx, by, bw, bh) && bx == 0 && by == 40 && bw == 80 && bh == 48);
+		CHECK(discoveredBounds(w2, bx, by, bw, bh) && bx == 0 && by == 40 && bw == 80 && bh == 48);
 	}
 
 	// Reset forgets doors and object markers too
@@ -312,7 +311,11 @@ static void testMarkers() {
 	m.setRule(MarkerRule::Class, "CHEST", "Chest");
 	CHECK(m.rules.size() == 1 && m.rules[0].marker == "Chest");
 	m.collect(w, view, 16, {}, out);
-	CHECK(out.empty() && w.maps[0].loaded && w.maps[2].loaded);   // not discovered yet (default visibility); every map read
+	CHECK(out.empty() && !w.maps[0].loaded);   // markers do not read maps either: World::readNextMap does, one a frame
+	for (int i = 0; i < 5; ++i) { CHECK(w.maps[0].loaded == (i > 0)); w.readNextMap(); }
+	CHECK(w.maps[0].loaded && w.maps[2].loaded && w.maps[3].loaded);
+	m.collect(w, view, 16, {}, out);
+	CHECK(out.empty());   // not discovered yet (default visibility)
 	m.visibility["chest"] = MarkerVisibility::Always;
 	m.collect(w, view, 16, {}, out);
 	CHECK(out.size() == 1 && out[0].marker == "chest" && out[0].x == 68 && out[0].y == 20 && !out[0].keepAtEdge);
@@ -382,8 +385,9 @@ static void testSaveLoad() {
 	w.setObjectMarker(0, 9, "open, really;");
 	w.setObjectMarker(0, 6, "");
 	revealMap(w, 3);
-	m.setRule(MarkerRule::Name, "door", "door");
-	m.visibility["player"] = MarkerVisibility::AlwaysAtEdge;
+	m.setRule(MarkerRule::Class, "sign", "sign");   // from the Markers window: not in the save
+	m.changeRule(MarkerRule::Name, "door", "door");
+	m.visibility["player"] = MarkerVisibility::AlwaysAtEdge;   // not in the save either
 	m.invisible.insert("enemy, big");
 	const std::string saved = saveState(w, m);
 	CHECK(saved.rfind("TMM3;R,a,20x10,1,", 0) == 0);
@@ -392,7 +396,8 @@ static void testSaveLoad() {
 	CHECK(saved.find(";O,a,6,;") != std::string::npos);
 	CHECK(saved.find(";R,d,10x10,2,") != std::string::npos);
 	CHECK(saved.find(";R,b,") == std::string::npos);   // nothing discovered in b
-	CHECK(saved.find(";T,1,door,door;V,player,3;H,enemy%2C big,1") != std::string::npos);
+	CHECK(saved.find(";T,1,door,door;H,enemy%2C big,1") != std::string::npos);
+	CHECK(saved.find("sign") == std::string::npos && saved.find("player") == std::string::npos);
 
 	World w2 = loadTestWorld();
 	Markers m2;
@@ -405,23 +410,23 @@ static void testSaveLoad() {
 	CHECK(w2.states[0].entered && !w2.maps[0].isSolid(10, 5) && *w2.states[0].objectMarker(9) == "open, really;");
 	CHECK(w2.states[0].objectMarker(6) && w2.states[0].objectMarker(6)->empty() && !w2.states[0].objectMarker(5));
 	CHECK(w2.states[3].revealed && w2.states[3].discovered && !w2.states[1].discovered);
-	CHECK(m2.rules.size() == 2 && m2.visibilityOf("player") == MarkerVisibility::AlwaysAtEdge && m2.invisible.count("enemy, big"));
+	CHECK(m2.rules.size() == 2 && m2.visibilityOf("player") == MarkerVisibility::SpotDiscovered && m2.invisible.count("enemy, big"));
 	m2.setRule(MarkerRule::Class, "chest", "");
 	CHECK(saveState(w2, m2) == saved);
 
 	CHECK(!loadState(w2, m2, "garbage", warning));
 	CHECK(!loadState(w2, m2, "TMM1;R,a,20x10,1,", warning));
 	CHECK(w2.states[0].entered);   // unchanged by the bad text
-	CHECK(loadState(w2, m2, "TMM2;R,gone,1x1,1,AA;R,a,5x5,1,AA", warning));
+	CHECK(loadState(w2, m2, "TMM3;R,gone,1x1,1,AA;R,a,5x5,1,AA", warning));
 	CHECK(warning.find("'gone'") != std::string::npos && warning.find("changed size") != std::string::npos);
 	CHECK(w2.states[0].entered && w2.states[0].at(w2.maps[0], 5, 5) == Hidden && w2.maps[0].isSolid(10, 5));
 	// A save replaces the markers made invisible: one hidden after it was made is drawn again
 	m2.invisible.insert("boss");
 	CHECK(loadState(w2, m2, saved, warning) && !m2.invisible.count("boss") && m2.invisible.count("enemy, big"));
 
-	// Older saves (TMM2, run-length tiles), broken tiles, sizes no map can have
+	// Broken tiles, sizes no map can have
 	World w3 = loadTestWorld();
-	CHECK(loadState(w3, m2, "TMM2;R,a,20x10,1,/v7+Hg", warning) && warning.empty() && w3.states[0].discovered);
+	CHECK(loadState(w3, m2, "TMM3;R,a,20x10,1,eJxbtYpUAABPDSE1", warning) && warning.empty() && w3.states[0].discovered);
 	w3.ensureLoaded(0);
 	CHECK(w3.states[0].at(w3.maps[0], 19, 9) == Visited && w3.warnings.empty());
 	CHECK(loadState(w3, m2, "TMM3;R,a,20x10,1,!!", warning) && warning.find("could not be read") != std::string::npos);
@@ -430,11 +435,11 @@ static void testSaveLoad() {
 		World fresh = loadTestWorld();   // map not read yet: the size is checked before anything is made that big
 		CHECK(loadState(fresh, m2, "TMM3;R,a,100000x100000,1,AA", warning) && warning.find("could not be read") != std::string::npos);
 	}
-	CHECK(loadState(w3, m2, "TMM2;R,a,20x10,1,/v7+/v7+/v7+", warning) && warning.find("could not be read") != std::string::npos);   // too many tiles
+	CHECK(loadState(w3, m2, "TMM3;R,a,20x10,1,eJxbtQoEmAAR9wP/", warning) && warning.find("could not be read") != std::string::npos);   // not as many tiles as the map has
 	CHECK(!w3.states[0].discovered && w3.states[0].entered);
 	// A map that changed size, found out when it is read
 	World w4 = loadTestWorld();
-	CHECK(loadState(w4, m2, "TMM2;R,a,5x5,1,Yg", warning) && warning.empty() && w4.states[0].discovered);
+	CHECK(loadState(w4, m2, "TMM3;R,a,5x5,1,eJxbtQoEmAAR9wP/", warning) && warning.empty() && w4.states[0].discovered);
 	w4.ensureLoaded(0);
 	CHECK(w4.warnings.size() == 1 && w4.warnings[0].find("changed size") != std::string::npos && !w4.states[0].discovered);
 	// Big map: a fully discovered 1000 x 1000 tile map saves small
@@ -449,6 +454,177 @@ static void testSaveLoad() {
 		World w5 = loadTestWorld();
 		CHECK(loadState(w5, m2, text, warning) && warning.empty() && w5.states[0].savedTiles == big);
 	}
+}
+
+// A world of maps given as text: file name -> contents. The first one is the .world file, if its name says so.
+static World worldOf(const std::map<std::string, std::string>& files, const std::string& path) {
+	World w;
+	std::string err;
+	w.load(path, [files](const std::string& p, std::string& out) {
+		const auto it = files.find(p);
+		if (it != files.end()) { out = it->second; }
+		return it != files.end();
+	}, err);
+	return w;
+}
+
+static std::string smallMap(const std::string& inside, const std::string& attributes = "") {
+	return "<map width=\"4\" height=\"4\" tilewidth=\"8\" tileheight=\"8\" " + attributes + ">" + inside + "</map>";
+}
+
+// Which tiles of a 4 x 4 map are solid, row by row
+static std::string solidTiles(World& w) {
+	if (!w.ensureLoaded(0)) { return "not loaded"; }
+	std::string out;
+	for (int i = 0; i < 16; ++i) { out += w.maps[0].isSolid(i % 4, i / 4) ? '#' : '.'; if (i % 4 == 3 && i < 15) { out += ' '; } }
+	return out;
+}
+
+static void testUnsupportedMaps() {
+	std::string error;
+	MapFile map;
+	for (const char* o : { "isometric", "staggered", "hexagonal" }) {
+		CHECK(!parseMap(smallMap("", "orientation=\"" + std::string(o) + "\""), "m.tmx", map, error) && error.find(o) != std::string::npos);
+		CHECK(!parseMap("{\"width\":4,\"height\":4,\"tilewidth\":8,\"tileheight\":8,\"orientation\":\"" + std::string(o) + "\"}", "m.tmj", map, error)
+		      && error.find("Only orthogonal") != std::string::npos);
+	}
+	CHECK(parseMap(smallMap("", "orientation=\"orthogonal\""), "m.tmx", map, error));
+	// Too wide or high for whole world pixels, though the number of tiles is fine
+	CHECK(!parseMap("<map width=\"1000000\" height=\"1\" tilewidth=\"4096\" tileheight=\"8\"/>", "m.tmx", map, error) && error.find("too big") != std::string::npos);
+	CHECK(!parseMap("<map width=\"1\" height=\"1000000\" tilewidth=\"8\" tileheight=\"4096\"/>", "m.tmx", map, error) && error.find("too big") != std::string::npos);
+
+	// Groups in groups: a hundred are read, a broken file with endless ones is refused (it used up the stack before)
+	const auto nested = [](int depth, const std::string& open, const std::string& middle, const std::string& close) {
+		std::string s;
+		for (int i = 0; i < depth; ++i) { s += open; }
+		s += middle;
+		for (int i = 0; i < depth; ++i) { s += close; }
+		return s;
+	};
+	const std::string xmlLayer = "<objectgroup><object id=\"3\"/></objectgroup>";
+	CHECK(parseMap(smallMap(nested(100, "<group>", xmlLayer, "</group>")), "m.tmx", map, error) && map.objects.size() == 1);
+	CHECK(!parseMap(smallMap(nested(20000, "<group>", xmlLayer, "</group>")), "m.tmx", map, error) && error.find("nested") != std::string::npos);
+	const std::string jsonStart = "{\"width\":4,\"height\":4,\"tilewidth\":8,\"tileheight\":8,", jsonGroup = "{\"type\":\"group\",\"layers\":[";
+	const std::string jsonLayer = "{\"type\":\"objectgroup\",\"objects\":[{\"id\":3}]}";
+	CHECK(parseMap(jsonStart + "\"layers\":[" + nested(100, jsonGroup, jsonLayer, "]}") + "]}", "m.tmj", map, error) && map.objects.size() == 1);
+	CHECK(!parseMap(jsonStart + "\"layers\":[" + nested(20000, jsonGroup, jsonLayer, "]}") + "]}", "m.tmj", map, error) && error.find("nested") != std::string::npos);
+	const std::string deepClass = "\"properties\":[{\"name\":\"c\",\"type\":\"class\",\"value\":" + nested(20000, "{\"m\":", "1", "}") + "}]}";
+	CHECK(parseMap(jsonStart + deepClass, "m.tmj", map, error));
+	// Base64 data as Tiled writes it: on a line of its own, with padding
+	const std::string layer = "<layer name=\"Collision\" width=\"4\" height=\"4\"><data encoding=\"base64\">\n   ";
+	CHECK(parseMap(smallMap(layer + "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAA==\n  </data></layer>"), "m.tmx", map, error)
+	      && map.tileLayers[0].gids[0] == 1 && map.tileLayers[0].gids[15] == 2);
+	CHECK(!parseMap(smallMap(layer + "AQ*A</data></layer>"), "m.tmx", map, error) && error.find("base64") != std::string::npos);
+}
+
+// Tiled turns objects clockwise around their x, y (tile objects: their bottom-left corner)
+static void testRotatedObjects() {
+	const auto solidWith = [](const std::string& object, const std::string& inside = "") {
+		const std::string xml = "<objectgroup><object id=\"1\" " + object + ">" + inside + "<properties><property name=\"Collision\" type=\"bool\" value=\"true\"/></properties></object></objectgroup>";
+		World w = worldOf({ { "m.tmx", smallMap(xml) } }, "m.tmx");
+		return solidTiles(w);
+	};
+	CHECK(solidWith("x=\"16\" y=\"8\" width=\"16\" height=\"8\"") == ".... ..## .... ....");
+	CHECK(solidWith("x=\"16\" y=\"8\" width=\"16\" height=\"8\" rotation=\"90\"") == ".... .#.. .#.. ....");
+	CHECK(solidWith("x=\"16\" y=\"8\" width=\"16\" height=\"8\" rotation=\"-270\"") == ".... .#.. .#.. ....");
+	CHECK(solidWith("x=\"16\" y=\"16\" width=\"16\" height=\"8\" rotation=\"180\"") == ".... ##.. .... ....");
+	CHECK(solidWith("x=\"16\" y=\"0\" width=\"16\" height=\"16\" rotation=\"90\"", "<ellipse/>") == "##.. ##.. .... ....");
+	CHECK(solidWith("x=\"16\" y=\"8\" rotation=\"90\"", "<polygon points=\"0,0 16,0 16,8 0,8\"/>") == ".... .#.. .#.. ....");
+	CHECK(solidWith("gid=\"1\" x=\"8\" y=\"16\" width=\"16\" height=\"8\"") == ".... .##. .... ....");
+	CHECK(solidWith("gid=\"1\" x=\"8\" y=\"16\" width=\"16\" height=\"8\" rotation=\"90\"") == ".... .... .#.. .#..");
+	CHECK(solidWith("x=\"16\" y=\"8\" rotation=\"45\"", "<point/>") == ".... .... .... ....");
+	// The same from a .tmj file, and the marker's position: the middle of the turned object
+	World w = worldOf({ { "m.tmj", "{\"width\":4,\"height\":4,\"tilewidth\":8,\"tileheight\":8,\"layers\":[{\"type\":\"objectgroup\",\"objects\":[{\"id\":1,\"x\":16,\"y\":8,"
+		"\"width\":16,\"height\":8,\"rotation\":90,\"properties\":[{\"name\":\"Collision\",\"type\":\"bool\",\"value\":true}]}]}]}" } }, "m.tmj");
+	CHECK(solidTiles(w) == ".... .#.. .#.. ....");
+	const TiledObject* o = w.maps[0].findObject(1);
+	CHECK(o && std::abs(o->x - 12) < 1e-6 && std::abs(o->y - 16) < 1e-6);
+}
+
+// Maps with the same file name in different folders
+static void testSameFileNames() {
+	const std::string map = smallMap("");
+	const std::map<std::string, std::string> files = {
+		{ "w.world", "{\"maps\":[{\"fileName\":\"forest\\\\room1.tmx\",\"x\":0,\"y\":0},{\"fileName\":\"caves/room1.tmx\",\"x\":32,\"y\":0},"
+		             "{\"fileName\":\"caves/room2.tmx\",\"x\":64,\"y\":0}]}" },
+		{ "forest\\room1.tmx", map }, { "caves/room1.tmx", map }, { "caves/room2.tmx", map } };
+	World w = worldOf(files, "w.world");
+	CHECK(w.maps.size() == 3 && w.maps[0].name == "forest/room1" && w.maps[1].name == "caves/room1" && w.maps[2].name == "room2");
+	CHECK(w.findMap("caves/room1") == 1 && w.findMap("Caves\\Room1.TMX") == 1 && w.findMap("forest/room1.tmx") == 0 && w.findMap("caves/room2") == 2);
+	CHECK(w.findMap("room1") == 0 && w.findMap("room2") == 2 && w.findMap("room3") == -1);   // the bare name: the first one
+	for (int i = 0; i < 3; ++i) { CHECK(w.findMap(w.maps[i].name) == i); }
+	// Each keeps its own exploration in a save
+	Markers m;
+	revealMap(w, 1);
+	std::string warning;
+	World w2 = worldOf(files, "w.world");
+	CHECK(loadState(w2, m, saveState(w, m), warning) && warning.empty() && !w2.states[0].discovered && w2.states[1].discovered);
+}
+
+// What a save stores of the marker rules: only the game's changes, removed rules too
+static void testSavedRules() {
+	World w = loadTestWorld();
+	std::string warning;
+	const auto window = [] {   // as the Markers window sets them up
+		Markers m;
+		m.setRule(MarkerRule::Class, "chest", "Chest");
+		m.setRule(MarkerRule::Name, "door", "Door");
+		return m;
+	};
+	const auto same = [](const Markers& a, const Markers& b) {
+		bool ok = a.rules.size() == b.rules.size();
+		for (size_t i = 0; ok && i < a.rules.size(); ++i) { ok = a.rules[i].matchBy == b.rules[i].matchBy && a.rules[i].value == b.rules[i].value && a.rules[i].marker == b.rules[i].marker; }
+		return ok;
+	};
+	Markers m = window();
+	CHECK(saveState(w, m) == "TMM3");
+	m.changeRule(MarkerRule::Class, "chest", "");
+	CHECK(saveState(w, m) == "TMM3;T,0,chest,");
+	m.changeRule(MarkerRule::Name, "boss", "Boss");
+	m.changeRule(MarkerRule::Name, "Boss", "Boss 2");   // replaces it
+	m.changeRule(MarkerRule::Name, "door", "");
+	m.changeRule(MarkerRule::Name, "door", "Gate");     // removed and added again: now the last rule
+	Markers m2 = window();
+	CHECK(loadState(w, m2, saveState(w, m), warning) && same(m, m2) && m2.rules.size() == 2 && m2.rules[0].marker == "Boss 2" && m2.rules[1].marker == "Gate");
+	CHECK(saveState(w, m2) == saveState(w, m));
+}
+
+// Another world with fewer objects (or none that can be read): nothing kept from the old one may be used
+static void testReplacedWorld() {
+	World w = loadTestWorld();
+	Markers m;
+	View view;
+	view.width = 400; view.height = 200; view.centerX = 200; view.centerY = 100;
+	Renderer renderer;
+	Style style;
+	std::vector<DrawRect> rects;
+	std::vector<MarkerToDraw> out;
+	m.setRule(MarkerRule::Class, "chest", "chest");
+	m.visibility["chest"] = MarkerVisibility::Always;
+	revealAll(w);
+	m.collect(w, view, 16, {}, out);
+	renderer.build(w, style, view, rects);
+	CHECK(out.size() == 1 && !rects.empty());
+	std::string error;
+	const auto broken = [](const std::string& path, std::string& text) { text = "{\"maps\":[{\"fileName\":\"x.tmx\",\"width\":80,\"height\":80}]}"; return path == "x.world"; };
+	CHECK(w.load("x.world", broken, error) && w.maps.size() == 1);
+	m.collect(w, view, 16, {}, out);
+	renderer.build(w, style, view, rects);
+	CHECK(out.empty() && rects.empty() && !w.maps[0].loadError.empty());
+	CHECK(!w.load("nothing.world", broken, error));
+	m.collect(w, view, 16, {}, out);
+	renderer.build(w, style, view, rects);
+	CHECK(out.empty() && rects.empty());
+	// Maps that are read again (other Tiled names) keep their markers
+	World w2 = loadTestWorld();
+	w2.ensureAllLoaded();
+	m.collect(w2, view, 16, {}, out);
+	CHECK(out.size() == 1);
+	w2.forgetMaps();
+	m.collect(w2, view, 16, {}, out);
+	CHECK(out.size() == 1);
+	for (int i = 0; i < 5; ++i) { w2.readNextMap(); m.collect(w2, view, 16, {}, out); CHECK(out.size() == 1); }
+	CHECK(w2.maps[4].loaded);
 }
 
 static void testRenderer() {
@@ -678,7 +854,7 @@ static void testScrollCanvas(unsigned firstSeed, int frames) {
 	World world;
 	std::string err;
 	CHECK(world.load("data/maze/maze.world", readFile, err));
-	Renderer renderer, freshRenderer;
+	Renderer renderer;
 	Style style;
 	style.showWalls = firstSeed % 3 != 2;        // each seed starts with another look: walls, plain blocks, screen-sized blocks
 	style.blockTiles = firstSeed % 3 == 0 ? 0 : 1;
@@ -768,10 +944,22 @@ static void testScrollCanvas(unsigned firstSeed, int frames) {
 		}
 		canvas.paint(world, view, rects, background, backgroundOpacity);
 
+		Renderer freshRenderer;
 		ScrollCanvas fresh;
 		fresh.update(view, world, freshRenderer, style);
 		freshRenderer.build(world, style, view, freshRects);
 		fresh.paint(world, view, freshRects, background, backgroundOpacity);
+		// The running totals against a new count
+		for (int i = 0; i < (int)world.maps.size(); ++i) {
+			const MapTotals kept = world.totals(i);
+			world.states[i].totals.valid = false;
+			const MapTotals& counted = world.totals(i);
+			if (kept.walkable != counted.walkable || kept.visited != counted.visited || kept.anyDiscovered != counted.anyDiscovered || kept.tx0 != counted.tx0
+			    || kept.ty0 != counted.ty0 || kept.tx1 != counted.tx1 || kept.ty1 != counted.ty1) {
+				++mismatches;
+				std::printf("  seed %u, frame %d (%s): the totals of map %d are wrong\n", firstSeed, frame, did, i);
+			}
+		}
 		if (canvas.pixels != fresh.pixels) {
 			++mismatches;
 			size_t i = 0;
@@ -792,6 +980,11 @@ int main() {
 	testAsVisitedAndActions();
 	testMarkers();
 	testSaveLoad();
+	testUnsupportedMaps();
+	testRotatedObjects();
+	testSameFileNames();
+	testSavedRules();
+	testReplacedWorld();
 	testRenderer();
 	testTileColors();
 	// MINIMAP_LONG_TESTS=1 tests/run.sh: 30 runs of 40000 frames instead of 6 of 10000

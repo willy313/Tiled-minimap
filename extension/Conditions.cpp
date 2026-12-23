@@ -19,7 +19,7 @@ bool Extension::ObjectOverlapsMarker(int oiList, const TCHAR* marker)
 	const std::string want = minimap::lowerCase(DarkEdif::TStringToUTF8(marker ? marker : _T("")));
 	struct Box { int x0, y0, x1, y1; const minimap::MarkerToDraw* marker; };
 	std::vector<Box> boxes;   // top first, in frame coordinates
-	const int ox = MapOriginX(), oy = MapOriginY();
+	const int ox = MinimapLeft(), oy = MinimapTop();
 	for (auto it = markersToDraw.rbegin(); it != markersToDraw.rend(); ++it)
 	{
 		int x0, y0, x1, y1;

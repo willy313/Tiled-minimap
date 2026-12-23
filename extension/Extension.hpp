@@ -13,6 +13,7 @@
 #include "core/save_state.h"
 #include "core/scroll_canvas.h"
 #include "core/world.h"
+#include "Picture.hpp"
 
 class Extension final
 {
@@ -50,25 +51,22 @@ public:
 	// Map data (all of the logic lives in core/, see the README)
 	// ======================================
 	// Shared by every minimap object of the application and kept between frames: the world, what was discovered, the
-	// marker rules and pictures. Stored with Runtime.WriteGlobal, never freed (it lives as long as the application).
+	// marker rules and pictures. Stored with Runtime.WriteGlobal, freed when the application ends (EndApp, Windows.cpp).
 	struct Session
 	{
 		std::string worldPath;          // UTF-8
 		minimap::World world;           // maps, what they say, and the runtime state (discovered, doors, Tiled object markers)
 		minimap::Markers markers;       // which Tiled objects show which marker, marker visibilities
-		// A marker picture as pixels: 0xAARRGGBB, straight alpha (drawn into the canvas, see Extension.cpp)
-		struct Picture {
-			int w = 0, h = 0, hotX = 0, hotY = 0;
-			std::vector<std::uint32_t> px;
-			bool ok() const { return w > 0 && h > 0 && px.size() == (std::size_t)w * h; }
-		};
 		std::map<std::string, Picture> pictures;   // by lower-case marker name
 		unsigned pictureVersion = 0;               // changes whenever a picture changes (the minimap is then drawn again)
-		Picture defaultPicture;                    // the map pin, for markers without a picture of their own
+		const Picture mapPin = MapPin();           // for markers without a picture of their own
 		std::set<std::string> knownMarkers;        // set up from an object's Markers list already (lower case)
 		std::set<int> reportedMapErrors, reportedPictureErrors;
 		// The map discovered last and its section (LastDiscoveredMapName$, LastDiscoveredSectionName$); kept between frames
 		std::string lastDiscoveredMap, lastDiscoveredSection;
+		// The section entered last (lower case, blank = none): a frame that starts in the same section does not enter it again
+		std::string enteredSection;
+		unsigned replaced = 0;                     // changes when another world is loaded, or the exploration reset or loaded
 		// Every minimap object alive: they all show the same world, so a change to it is passed on to each (see ForEachMinimap)
 		std::vector<Extension*> minimaps;
 	};
@@ -76,7 +74,8 @@ public:
 	minimap::World& world() { return session->world; }
 	template <class F> void ForEachMinimap(F&& f) { for (Extension* e : session->minimaps) f(*e); }
 	void WorldReplaced(bool loaded);              // another world was loaded (or failed to load): forget the old one
-	void ExplorationReplaced();                  // what was discovered was reset or loaded: no events for it
+	void ReplaceExploration();                   // what was discovered was reset or loaded: tells every minimap
+	void ExplorationReplaced();                  // no events for what is discovered now
 
 	// This object's own settings (from its properties, changed by actions)
 	minimap::Explorer explorer;     // reveal mode
@@ -88,37 +87,40 @@ public:
 	static constexpr double kMinZoom = 0.0001, kMaxZoom = 1000;
 	static constexpr int kMaxMinimapSize = 4096;
 	int keepInside = 1;
-	minimap::ExploredBounds exploredBounds;
 	minimap::Renderer renderer;     // cached map shapes -> rectangles
-	minimap::PropertyNames startNames;   // Tiled names from the properties, used when this object loads a new world
+	// The Tiled layer and property names from the properties, changed by actions; used when this object loads a world
+	minimap::PropertyNames tiledNames;
 	bool compressBackground = true;      // Tiled background in 256 colours (World::compressPictures), also used when loading a world
 
 	// Current map: positions of this frame are inside it. -1 = whole world (world positions), -2 = none yet.
-	enum class MapMode { FrameName = 0, ByAction = 1, WholeWorld = 2 };
-	MapMode mapMode = MapMode::FrameName;
 	int currentMap = -2;
-	std::string currentMapName;     // kept so the index can be found again after loading a world
+	bool currentMapByAction = false;   // set by 'Set current map'; else it is the map with the frame's name
+	std::string currentMapName;     // kept so the index can be found again after loading a world; blank = the whole world
 
 	// The player and the Fusion objects that show markers, found again each frame by their fixed value
 	int playerFixed = 0;            // 0 = none
-	std::string playerMarker;       // lower case, blank = no marker
+	std::string playerMarker;       // as given, blank = no marker
 	bool hasPlayerPos = false;
 	double playerX = 0, playerY = 0;   // world pixels
 	bool followPlayer = false;
 	struct ObjectMarker { int fixed; std::string marker; double x, y; };
 	std::vector<ObjectMarker> objectMarkers;
 
-	// "On map/section entered" and "On map/section discovered": the map and section the player is in (-2 / blank = none
-	// yet), and the maps known to be discovered (each fires once, from Handle())
-	int enteredMap = -2;
+	// "On map/section entered" fire each time the player comes into a map or section (leaving every map counts as leaving);
+	// "On map/section discovered" once, until the exploration is reset. All of them from Handle().
+	int enteredMap = -1;                         // the map the player is in, -1 = none (yet)
 	std::string enteredSection;                  // lower case, blank = none
-	std::vector<char> knownDiscovered;
+	std::vector<char> knownDiscovered;           // a map each: it was discovered before this frame
+	void FireExplorationEvents();
+	bool IsSectionKnown(const std::string& section);   // a map of `knownDiscovered` has it
 	void SyncDiscovered();                       // takes what is discovered now as known, without firing
 
 	// Errors: Error$ gives the last one; "On error" fires once for each, from Handle()
 	std::string lastError;
 	std::vector<std::string> pendingErrors;
 	void SetError(const std::string& utf8);
+	void ReportMapProblems();                    // of maps read or drawn since the last frame
+	void FireErrors();
 
 	// ======================================
 	// Drawing
@@ -151,7 +153,7 @@ public:
 		bool operator==(const Look& o) const { return style == o.style && background == o.background && backgroundOpacity == o.backgroundOpacity; }
 	} drawnLook;
 	void DrawMarker(const minimap::MarkerToDraw& marker);
-	const Session::Picture& PictureOf(const minimap::MarkerToDraw& marker);
+	const Picture& PictureOf(const minimap::MarkerToDraw& marker);
 	// Where a marker's picture is drawn, in minimap pixels, cut to the minimap. False if none of it is inside.
 	bool MarkerBox(const minimap::MarkerToDraw& marker, int& x0, int& y0, int& x1, int& y1);
 	bool MarkersShown();                         // markersToDraw is what the minimap shows now (drawn in the last frame)
@@ -160,19 +162,22 @@ public:
 	// ======================================
 	// Platform: Windows.cpp (Fusion's Windows runtime), tests/mock/Platform.cpp (the tests)
 	// ======================================
+	// Reads a whole file, also one that is embedded in the built game (Fusion's Binary Data). Static: a world keeps this
+	// function to read its maps later, when the object that loaded it may be gone.
+	static bool ReadFile(const std::string& utf8Path, std::string& out);
+	std::string FrameName();
+	void GetWindowPosition(int& wx, int& wy);    // top-left of the window in the frame
+	void GetWindowSize(int& w, int& h);
 	// Puts the canvas on the frame; `changed`: the areas of the canvas that changed since the last time
 	void Present(DarkEdif::Surface& frame, int left, int top, const std::vector<minimap::PixelBox>& changed);
 	bool CopyCanvas(const minimap::PixelBox& area);   // an area of the canvas into canvasSurf
 	// An image of Fusion's image bank as a picture: its pixels and hot spot. False if it cannot be read.
-	bool ReadBankImage(std::uint16_t imageId, Session::Picture& pic);
+	bool ReadBankImage(std::uint16_t imageId, Picture& pic);
 
 	void ClampView();                            // applies the view limits
-	void GetWindowPosition(int& wx, int& wy);    // top-left of the window in the frame
-	void GetWindowSize(int& w, int& h);
-	std::string FrameName();
 	minimap::WorldRect VisibleArea();            // the Fusion window, in world pixels
 	void UpdateObjects();                        // player and object marker positions
-	bool ReadFile(const std::string& utf8Path, std::string& out);
+	void Explore();                              // discovers what the player sees
 	void LoadExplorationText(const std::string& utf8);
 	void AttachWorld(bool fit);                  // after a world was loaded or found: current map, view
 	void SetCurrentMapIndex(int index);
@@ -182,13 +187,13 @@ public:
 	int FindMap(const TCHAR* name);                           // the same without an error, for conditions and expressions
 	std::string SectionParam(const TCHAR* section);          // a section name; blank = the current map's section
 	bool CheckObject(int map, int id, const char* what);       // the map has that Tiled object (else an error)
-	void TiledNamesChanged();
+	std::string SectionOf(int map);              // reads the map if needed; blank if it has none or cannot be read
+	void AssignTiledName(std::string minimap::PropertyNames::* name, const TCHAR* value);
 	void SetObjectSolid(int id, const TCHAR* map, bool solid, const char* what);
 	void ReadMarkerProperties(const EDITDATA* edPtr);   // the Markers window (EDITDATA::markers)
 	bool SetPicture(const std::string& marker, std::uint16_t imageId, int hotX, int hotY);   // hotX < 0: the image's own hot spot
-	const Session::Picture& DefaultPicture();
-	int MapOriginX();                            // frame position of the minimap's top-left corner
-	int MapOriginY();
+	int MinimapLeft();                           // frame position of the minimap's top-left corner
+	int MinimapTop();
 	const TCHAR* Text(const std::string& utf8);  // copies a string for an expression result
 
 	// ======================================
@@ -202,10 +207,10 @@ public:
 	void MakeMarkerReappear(const TCHAR* name);
 	void AddMarkerOnTiledObjects(const TCHAR* matchBy, const TCHAR* value, const TCHAR* marker);
 	void ChangeTiledObjectMarker(int id, const TCHAR* marker, const TCHAR* map);
-	void SetPlayerObject(RunObject* object, const TCHAR* marker);
 	void AddMarkerOnFusionObject(const TCHAR* marker, RunObject* object);
 	void RemoveMarkerFromFusionObject(RunObject* object);
 	// Exploration
+	void SetPlayerObject(RunObject* object, const TCHAR* marker);
 	void RevealMap(const TCHAR* map);
 	void RevealSection(const TCHAR* section);
 	void RevealWholeWorld();

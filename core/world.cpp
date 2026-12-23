@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <new>
 
 #include "../third_party/json/json.hpp"
@@ -12,9 +13,16 @@ bool MapState::raise(const Map& r, int tx, int ty, uint8_t level) {
 	if (tx < 0 || ty < 0 || tx >= r.cols || ty >= r.rows || tiles.empty()) { return false; }
 	const size_t i = (size_t)ty * r.cols + tx;
 	if (tiles.get(i) >= level) { return false; }
+	if (totals.valid && level == Visited && r.solid.get(i) == 0) { ++totals.visited; }
+	if (totals.valid && level != Hidden) { totals.addDiscovered(tx, ty); }
 	tiles.set(i, level);
 	if (level != Hidden) { discovered = true; }
 	return true;
+}
+
+void MapTotals::addDiscovered(int tx, int ty) {
+	if (!anyDiscovered) { anyDiscovered = true; tx0 = tx; ty0 = ty; tx1 = tx + 1; ty1 = ty + 1; return; }
+	tx0 = std::min(tx0, tx); ty0 = std::min(ty0, ty); tx1 = std::max(tx1, tx + 1); ty1 = std::max(ty1, ty + 1);
 }
 
 const std::string* MapState::objectMarker(int id) const {
@@ -23,16 +31,28 @@ const std::string* MapState::objectMarker(int id) const {
 }
 
 const TiledObject* Map::findObject(int id) const {
-	for (const TiledObject& o : objects) { if (o.id == id) { return &o; } }
-	return nullptr;
+	const auto it = std::lower_bound(objectsById.begin(), objectsById.end(), id, [&](uint32_t i, int wanted) { return objects[i].id < wanted; });
+	return it != objectsById.end() && objects[*it].id == id ? &objects[*it] : nullptr;
 }
 
+// "maps/map1.tmx" -> "maps/map1"
+static std::string withoutExtension(std::string path) {
+	const size_t slash = path.find_last_of("/\\"), dot = path.find_last_of('.');
+	if (dot != std::string::npos && dot > (slash == std::string::npos ? 0 : slash + 1)) { path.erase(dot); }
+	return path;
+}
+
+// "maps/map1.tmx" -> "map1"
 static std::string nameFromFile(const std::string& fileName) {
 	const size_t slash = fileName.find_last_of("/\\");
-	std::string n = slash == std::string::npos ? fileName : fileName.substr(slash + 1);
-	const size_t dot = n.find_last_of('.');
-	if (dot != std::string::npos && dot > 0) { n.erase(dot); }
-	return n;
+	return withoutExtension(slash == std::string::npos ? fileName : fileName.substr(slash + 1));
+}
+
+// A path as it is compared: lower case, '/' between folders
+static std::string comparable(const std::string& path) {
+	std::string p = lowerCase(path);
+	std::replace(p.begin(), p.end(), '\\', '/');
+	return p;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -43,7 +63,9 @@ void World::clear() {
 	states.clear();
 	warnings.clear();
 	recentChanges_.clear();
-	++changes;   // what was drawn of the old world is out of date
+	nextToRead_ = 0;
+	++changes;    // what was drawn of the old world is out of date
+	++mapsRead;   // and so is what was found in its maps
 	tileColors_.clear();
 }
 
@@ -75,13 +97,23 @@ bool World::loadFromText(const std::string& text, const std::string& worldPath, 
 	}
 }
 
+void World::nameMaps() {
+	std::map<std::string, int> uses;
+	for (Map& m : maps) { m.name = nameFromFile(m.fileName); ++uses[lowerCase(m.name)]; }
+	for (Map& m : maps) {
+		if (uses[lowerCase(m.name)] < 2) { continue; }
+		m.name = withoutExtension(m.fileName);
+		std::replace(m.name.begin(), m.name.end(), '\\', '/');
+	}
+}
+
 bool World::loadMap(const std::string& mapPath, const FileReader& reader, std::string& error) {
 	clear();
 	reader_ = reader;
 	Map r;
 	r.fileName = r.path = mapPath;
-	r.name = nameFromFile(mapPath);
 	maps.push_back(std::move(r));
+	nameMaps();
 	states.assign(1, MapState());
 	if (!ensureLoaded(0)) {   // its size is only known once it is read
 		error = maps[0].loadError.empty() ? "Could not read the map file: " + mapPath : maps[0].loadError;
@@ -104,7 +136,6 @@ bool World::readWorld(const std::string& text, const std::string& worldPath, std
 			if (!m.is_object() || !m.contains("fileName") || !m["fileName"].is_string()) { continue; }
 			Map r;
 			r.fileName = m["fileName"].get<std::string>();
-			r.name = nameFromFile(r.fileName);
 			r.path = joinPath(folderOf(worldPath), r.fileName);
 			r.x = num(m, "x"); r.y = num(m, "y");
 			r.width = num(m, "width"); r.height = num(m, "height");
@@ -117,6 +148,7 @@ bool World::readWorld(const std::string& text, const std::string& worldPath, std
 		                 : "The world file lists no maps. Add maps to the world in Tiled first: " + worldPath;
 		return false;
 	}
+	nameMaps();
 	states.assign(maps.size(), MapState());
 	// Maps with no size in the world file are read now, or they could never be found by position.
 	for (size_t i = 0; i < maps.size(); ++i) {
@@ -195,6 +227,8 @@ bool World::ensureLoaded(int index) {
 		map.loaded = false;
 		map.solid.clear();
 		map.objects.clear();
+		map.objectsById.clear();
+		++mapsRead;
 		map.loadError = "Not enough memory to read the map " + map.path + ".";
 		return false;
 	}
@@ -235,6 +269,8 @@ bool World::readMap(int index) {
 
 	// Objects
 	map.objects.clear();
+	map.objectsById.clear();
+	++mapsRead;
 	for (const MapObject& o : file.objects) {
 		TiledObject t;
 		t.id = o.id;
@@ -250,9 +286,11 @@ bool World::readMap(int index) {
 		t.solidAtStart = s && isTrue(*s);
 		map.objects.push_back(std::move(t));
 	}
+	map.objectsById.resize(map.objects.size());
+	for (size_t i = 0; i < map.objects.size(); ++i) { map.objectsById[i] = (uint32_t)i; }
+	std::stable_sort(map.objectsById.begin(), map.objectsById.end(), [&](uint32_t a, uint32_t b) { return map.objects[a].id < map.objects[b].id; });
 	map.loaded = true;
 	updateSolid(index);
-	++mapsRead;
 
 	// Tiles from a loaded save; discovered tiles survive a re-read if the map still has the same size
 	MapState& st = states[index];
@@ -273,7 +311,13 @@ void World::ensureAllLoaded() {
 	for (size_t i = 0; i < maps.size(); ++i) { ensureLoaded((int)i); }
 }
 
+void World::readNextMap() {
+	while (nextToRead_ < maps.size() && (maps[nextToRead_].loaded || !maps[nextToRead_].loadError.empty())) { ++nextToRead_; }
+	if (nextToRead_ < maps.size()) { ensureLoaded((int)nextToRead_); }
+}
+
 void World::forgetMaps() {
+	nextToRead_ = 0;
 	for (size_t i = 0; i < maps.size(); ++i) {
 		maps[i].loaded = false;
 		maps[i].loadError.clear();
@@ -308,7 +352,6 @@ bool World::makePicture(int index, const MapFile& file) {
 		map.pictureError = "Not enough memory for the Tiled background of " + map.path + ".";
 		return false;
 	}
-	++picturesMade;
 	return true;
 }
 
@@ -325,11 +368,13 @@ void World::forgetPictures() {   // the tilesets' colours are kept: they do not 
 // Lookups
 // ------------------------------------------------------------------------------------------------
 int World::findMap(const std::string& name) const {
-	const std::string wanted = lowerCase(name), bare = lowerCase(nameFromFile(name));
+	const std::string wanted = comparable(name), bare = comparable(nameFromFile(name));
+	int found = -1;   // by its file name alone, unless a map fits better
 	for (size_t i = 0; i < maps.size(); ++i) {
-		if (lowerCase(maps[i].name) == bare || lowerCase(maps[i].fileName) == wanted || lowerCase(maps[i].path) == wanted) { return (int)i; }
+		if (comparable(maps[i].name) == wanted || comparable(maps[i].fileName) == wanted || comparable(maps[i].path) == wanted) { return (int)i; }
+		if (found < 0 && comparable(nameFromFile(maps[i].fileName)) == bare) { found = (int)i; }
 	}
-	return -1;
+	return found;
 }
 
 int World::mapAt(double wx, double wy) const {
@@ -368,7 +413,8 @@ void World::updateSolid(int index) {
 	Map& map = maps[index];
 	if (!map.loaded) { return; }
 	map.solid.keepBits(Map::InCollisionLayer);
-	const MapState& st = states[index];
+	MapState& st = states[index];
+	st.totals.valid = false;
 	for (const TiledObject& o : map.objects) {
 		const auto over = st.solidOverrides.find(o.id);
 		if (over != st.solidOverrides.end() ? over->second : o.solidAtStart) {
@@ -388,13 +434,31 @@ void World::setObjectSolid(int map, int objectId, bool solid) {
 	touch(map, tile(o->left - m.x, m.tileW), tile(o->top - m.y, m.tileH), tile(o->right - m.x, m.tileW) + 1, tile(o->bottom - m.y, m.tileH) + 1);
 }
 
+const MapTotals& World::totals(int index) {
+	const Map& map = maps[index];
+	const MapState& st = states[index];
+	MapTotals& t = states[index].totals;
+	if (t.valid) { return t; }
+	t = MapTotals();
+	if (!map.loaded || st.tiles.size() != map.solid.size()) { return t; }
+	for (int ty = 0; ty < map.rows; ++ty) {
+		for (int tx = 0; tx < map.cols; ++tx) {
+			const size_t i = (size_t)ty * map.cols + tx;
+			const uint8_t seen = st.tiles.get(i);
+			if (seen != Hidden) { t.addDiscovered(tx, ty); }
+			if (map.solid.get(i) == 0) { ++t.walkable; t.visited += seen == Visited; }
+		}
+	}
+	t.valid = true;
+	return t;
+}
+
 void World::touch(int map) {
-	++states[map].version;
+	states[map].totals.valid = false;
 	remember(MapChange{ map });
 }
 
 void World::touch(int map, int tx0, int ty0, int tx1, int ty1) {
-	++states[map].version;
 	remember(MapChange{ map, tx0, ty0, tx1, ty1, false });
 }
 

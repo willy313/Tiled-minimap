@@ -89,12 +89,13 @@ act("ChangeTiledObjectMarker", "Change marker on one Tiled object", "Change mark
     TILED_ID, (T, "Marker name (e.g. chest open; blank = none)"), MAP)
 sep()
 heading("Markers on Fusion objects")
-act("SetPlayerObject", "Set player object", "Set player object to %0, marker %1",
-    (OBJ, "Player object"), (T, "Marker name (e.g. player; blank = none)"))
 act("AddMarkerOnFusionObject", "Add marker on Fusion object", "Add marker %0 on %1", (T, "Marker name (e.g. enemy)"), (OBJ, "Object"))
 act("RemoveMarkerFromFusionObject", "Remove marker from Fusion object", "Remove marker from %0", (OBJ, "Object"))
 
 sub("Exploration")
+act("SetPlayerObject", "Set player object", "Set player object to %0, marker %1",
+    (OBJ, "Player object"), (T, "Marker name (e.g. player; blank = none)"))
+sep()
 act("RevealMap", "Reveal map", "Reveal map %0", MAP)
 act("RevealSection", "Reveal section", "Reveal section %0", (T, "Section name"))
 act("RevealWholeWorld", "Reveal whole world", "Reveal whole world")
@@ -333,7 +334,7 @@ doc = {
     "Dependencies": [""],
     "UK English": {
         "About": {"Name": "Tiled Minimap", "Author": "Tiled Minimap", "Comment": "Draws an overview map of a Tiled world, revealed as the player explores",
-                  "Copyright": "MIT", "Help": "", "URL": "https://www.mapeditor.org/"},
+                  "Copyright": "Public domain (see LICENSE)", "Help": "", "URL": ""},
         "ActionMenu": fusion_menu("actions", MENUS["actions"]),
         "ConditionMenu": fusion_menu("conditions", MENUS["conditions"]),
         "ExpressionMenu": fusion_menu("expressions", MENUS["expressions"]),

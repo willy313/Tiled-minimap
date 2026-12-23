@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 // stb_image (public domain / MIT), only its decoders for the formats Tiled tilesets use
 #define STB_IMAGE_IMPLEMENTATION
@@ -33,14 +34,14 @@ namespace minimap {
 
 bool decodeImage(const std::string& bytes, int& width, int& height, std::vector<uint32_t>& pixels, std::string& error) {
 	int channels = 0;
-	stbi_uc* data = stbi_load_from_memory((const stbi_uc*)bytes.data(), (int)bytes.size(), &width, &height, &channels, 4);
+	const std::unique_ptr<stbi_uc, void (*)(void*)> data(   // freed whatever happens below
+		stbi_load_from_memory((const stbi_uc*)bytes.data(), (int)bytes.size(), &width, &height, &channels, 4), stbi_image_free);
 	if (!data) { error = stbi_failure_reason() ? stbi_failure_reason() : "unknown format"; return false; }
 	pixels.resize((size_t)width * height);
 	for (size_t i = 0; i < pixels.size(); ++i) {
-		const stbi_uc* p = data + i * 4;   // R, G, B, A
+		const stbi_uc* p = data.get() + i * 4;   // R, G, B, A
 		pixels[i] = ((uint32_t)p[3] << 24) | ((uint32_t)p[0] << 16) | ((uint32_t)p[1] << 8) | p[2];
 	}
-	stbi_image_free(data);
 	return true;
 }
 
@@ -171,19 +172,20 @@ void TileColors::readColors(const Tileset& ts, int cellW, int cellH, const FileR
 	}
 }
 
+// Kept once they were read, and also when a file is missing or broken (its error is then given for every map that uses it).
+// Not when memory ran out on the way: the next map tries again.
 const TileColors::Colors& TileColors::tilesetColors(const Tileset& inMap, const std::string& mapPath, int cellW, int cellH, const FileReader& reader) {
-	const std::string key = (inMap.source.empty() ? mapPath + "#" + std::to_string(inMap.firstGid) : lowerCase(inMap.source))
+	const bool external = !inMap.source.empty();
+	const std::string key = (external ? lowerCase(inMap.source) : mapPath + "#" + std::to_string(inMap.firstGid))
 	                        + "@" + std::to_string(cellW) + "x" + std::to_string(cellH);
 	const auto found = tilesets_.find(key);
 	if (found != tilesets_.end()) { return found->second; }
-	Colors& out = tilesets_[key];
-	if (inMap.source.empty()) { readColors(inMap, cellW, cellH, reader, out); return out; }
-	std::string text;
+	Colors read;
 	Tileset ts = inMap;
-	if (!reader(inMap.source, text)) { out.error = "Could not read the tileset file " + inMap.source; return out; }
-	if (!parseTileset(text, inMap.source, ts, out.error)) { return out; }
-	readColors(ts, cellW, cellH, reader, out);
-	return out;
+	std::string text;
+	if (external && !reader(inMap.source, text)) { read.error = "Could not read the tileset file " + inMap.source; }
+	else if (!external || parseTileset(text, inMap.source, ts, read.error)) { readColors(ts, cellW, cellH, reader, read); }
+	return tilesets_.emplace(key, std::move(read)).first->second;
 }
 
 static uint32_t withOpacity(uint32_t c, uint32_t alpha255) {
@@ -214,6 +216,68 @@ static void drawImageLayer(const ImageLayer& layer, const Image& img, const MapF
 	}
 }
 
+// Finds the colours of a map's tiles. Each tileset is read when a tile first uses it, so a tileset the drawn layers do not
+// use is never read.
+class TileColors::TileFinder {
+public:
+	TileFinder(TileColors& colors, const MapFile& map, const std::string& mapPath, const FileReader& reader)
+		: colors_(colors), map_(map), mapPath_(mapPath), reader_(reader), tilesets_(map.tilesets.size(), nullptr) {}
+
+	// Null: no tile, or one without a picture
+	const TileCells* find(uint32_t gid) {
+		gid &= ~GidFlagBits;
+		if (gid == 0) { return nullptr; }
+		for (size_t i = map_.tilesets.size(); i-- > 0; ) {   // sorted by firstGid
+			if (map_.tilesets[i].firstGid > gid) { continue; }
+			const std::vector<TileCells>& tiles = tileset(i).tiles;
+			const size_t id = gid - map_.tilesets[i].firstGid;
+			return id < tiles.size() && !tiles[id].px.empty() ? &tiles[id] : nullptr;
+		}
+		return nullptr;
+	}
+	const std::string& error() const { return error_; }   // of the first tileset that could not be read
+
+private:
+	const Colors& tileset(size_t i) {
+		if (!tilesets_[i]) {
+			tilesets_[i] = &colors_.tilesetColors(map_.tilesets[i], mapPath_, map_.tileWidth, map_.tileHeight, reader_);
+			if (error_.empty()) { error_ = tilesets_[i]->error; }
+		}
+		return *tilesets_[i];
+	}
+	TileColors& colors_;
+	const MapFile& map_;
+	const std::string& mapPath_;
+	const FileReader& reader_;
+	std::vector<const Colors*> tilesets_;   // null: not used yet
+	std::string error_;
+};
+
+// A tile layer's colours, over `out`
+void TileColors::drawTileLayer(const TileLayer& layer, const MapFile& map, TileFinder& tiles, uint32_t alpha255, std::vector<uint32_t>& out) {
+	for (int y = 0; y < map.height; ++y) {   // Tiled's default order: row by row, left to right
+		for (int x = 0; x < map.width; ++x) {
+			const uint32_t gid = layer.at(x, y);
+			const TileCells* t = tiles.find(gid);
+			if (!t) { continue; }
+			// A tile over several cells is mirrored when flipped (a tile in one cell keeps its colour)
+			const bool flipX = (gid & 0x80000000u) != 0, flipY = (gid & 0x40000000u) != 0;
+			// The part of the tile inside the map
+			const int j0 = std::max(0, -(y + t->y)), j1 = std::min(t->h, map.height - (y + t->y));
+			const int i0 = std::max(0, -(x + t->x)), i1 = std::min(t->w, map.width - (x + t->x));
+			for (int j = j0; j < j1; ++j) {
+				uint32_t* row = &out[(size_t)(y + t->y + j) * map.width];
+				for (int i = i0; i < i1; ++i) {
+					const uint32_t c = t->px[(size_t)(flipY ? t->h - 1 - j : j) * t->w + (flipX ? t->w - 1 - i : i)];
+					if (!c) { continue; }
+					uint32_t& d = row[x + t->x + i];
+					d = over(d, withOpacity(c, alpha255));
+				}
+			}
+		}
+	}
+}
+
 bool TileColors::mapPicture(const MapFile& map, const std::string& mapPath, const std::string& layerNames, const FileReader& reader,
                             std::vector<uint32_t>& out, std::string& error) {
 	out.assign((size_t)map.width * map.height, 0);
@@ -232,60 +296,22 @@ bool TileColors::mapPicture(const MapFile& map, const std::string& mapPath, cons
 		return false;
 	}
 
-	// Each tileset's colours, read when one of the layers first uses it (tilesets are sorted by firstGid): a tileset the
-	// layers do not use is never read
-	std::vector<const Colors*> colors(map.tilesets.size(), nullptr);
-	std::string failed;
-	const auto tileOf = [&](uint32_t gid) -> const TileCells* {
-		gid &= ~GidFlagBits;
-		if (gid == 0) { return nullptr; }
-		for (size_t i = map.tilesets.size(); i-- > 0; ) {
-			if (map.tilesets[i].firstGid > gid) { continue; }
-			if (!colors[i]) {
-				colors[i] = &tilesetColors(map.tilesets[i], mapPath, map.tileWidth, map.tileHeight, reader);
-				if (!colors[i]->error.empty() && failed.empty()) { failed = colors[i]->error; }
-			}
-			const size_t id = gid - map.tilesets[i].firstGid;
-			return id < colors[i]->tiles.size() && !colors[i]->tiles[id].px.empty() ? &colors[i]->tiles[id] : nullptr;
-		}
-		return nullptr;
-	};
-
+	TileFinder tiles(*this, map, mapPath, reader);
+	const auto alpha255 = [](double opacity) { return (uint32_t)std::clamp((int)(opacity * 255 + 0.5), 0, 255); };
 	for (const Layer& layer : layers) {
-		if (layer.image) {
-			const ImageLayer& l = *layer.image;
-			std::string bytes, why;
-			Image img;
-			if (!reader(l.image, bytes)) { error = mapPath + ": image layer '" + l.name + "': could not read its image " + l.image; return false; }
-			if (!decodeImage(bytes, img.w, img.h, img.px, why)) { error = mapPath + ": image layer '" + l.name + "': could not read its image " + l.image + " (" + why + ")"; return false; }
-			drawImageLayer(l, img, map, (uint32_t)std::clamp((int)(l.opacity * 255 + 0.5), 0, 255), out);
+		if (layer.tiles) {
+			drawTileLayer(*layer.tiles, map, tiles, alpha255(layer.tiles->opacity), out);
 			continue;
 		}
-		const TileLayer& l = *layer.tiles;
-		const uint32_t alpha = (uint32_t)std::clamp((int)(l.opacity * 255 + 0.5), 0, 255);
-		for (int y = 0; y < map.height; ++y) {   // Tiled's default order: row by row, left to right
-			for (int x = 0; x < map.width; ++x) {
-				const uint32_t gid = l.at(x, y);
-				const TileCells* t = tileOf(gid);
-				if (!t) { continue; }
-				// A tile over several cells is mirrored when flipped (a tile in one cell keeps its colour)
-				const bool flipX = (gid & 0x80000000u) != 0, flipY = (gid & 0x40000000u) != 0;
-				for (int j = 0; j < t->h; ++j) {
-					const int my = y + t->y + j;
-					if (my < 0 || my >= map.height) { continue; }
-					for (int i = 0; i < t->w; ++i) {
-						const int mx = x + t->x + i;
-						if (mx < 0 || mx >= map.width) { continue; }
-						const uint32_t c = t->px[(size_t)(flipY ? t->h - 1 - j : j) * t->w + (flipX ? t->w - 1 - i : i)];
-						if (!c) { continue; }
-						uint32_t& d = out[(size_t)my * map.width + mx];
-						d = over(d, withOpacity(c, alpha));
-					}
-				}
-			}
-		}
+		const ImageLayer& l = *layer.image;
+		const std::string what = mapPath + ": image layer '" + l.name + "': could not read its image " + l.image;
+		std::string bytes, why;
+		Image img;
+		if (!reader(l.image, bytes)) { error = what; return false; }
+		if (!decodeImage(bytes, img.w, img.h, img.px, why)) { error = what + " (" + why + ")"; return false; }
+		drawImageLayer(l, img, map, alpha255(l.opacity), out);
 	}
-	if (!failed.empty()) { error = mapPath + ": " + failed; return false; }
+	if (!tiles.error().empty()) { error = mapPath + ": " + tiles.error(); return false; }
 	return true;
 }
 

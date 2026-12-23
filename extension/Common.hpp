@@ -27,7 +27,7 @@ struct EDITDATA final
 	DarkEdif::EditDataFont font;
 #endif
 
-	// The Markers window's list (MarkersDialog.cpp); its pictures are reported to Fusion by EnumElts (see Extension.cpp)
+	// The Markers window's list (MarkersDialog.cpp); its pictures are reported to Fusion by EnumElts (see Windows.cpp)
 	MarkerSlots markers;
 
 	// Keep Properties variable last; its size varies.

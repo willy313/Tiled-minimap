@@ -117,8 +117,7 @@ void Explorer::update(World& world, double wx, double wy, const WorldRect& view)
 	const bool viewChanged = !sameRect(view, lastView_);
 	if (!moved && !viewChanged && !dirty_) { return; }
 
-	MapState& st = world.states[map];
-	if (!st.entered) { st.entered = true; world.touch(map); }
+	world.states[map].entered = true;
 	if (mode == RevealMode::AsVisited) {
 		revealArea(world, view);
 	} else if (mode == RevealMode::Sight) {
@@ -135,7 +134,7 @@ void Explorer::updateWithoutPlayer(World& world, const WorldRect& view, int map)
 	revealArea(world, view);
 	int tx = 0, ty = 0;
 	if (map < 0) { map = world.tileAt(view.x + view.w / 2, view.y + view.h / 2, tx, ty); }
-	if (map >= 0 && map < (int)world.maps.size() && !world.states[map].entered) { world.states[map].entered = true; world.touch(map); }
+	if (map >= 0 && map < (int)world.maps.size()) { world.states[map].entered = true; }
 	lastRoom_ = kNoPlayer;   // a player set later counts as moved
 	lastView_ = view;
 	dirty_ = false;
@@ -213,33 +212,22 @@ bool isRevealedAt(World& world, double wx, double wy) {
 	return r >= 0 && world.states[r].at(world.maps[r], tx, ty) >= Known;
 }
 
-// Counted again only when the map's state version changed (tiles discovered, objects switched solid or open, map read again)
-static void addExplored(const World& world, size_t i, long long& visited, long long& total) {
-	const Map& r = world.maps[i];
-	const MapState& st = world.states[i];
-	if (!r.loaded) { return; }
-	if (st.countedVersion != st.version) {
-		st.walkable = st.visited = 0;
-		for (size_t t = 0; t < r.solid.size(); ++t) {
-			if (r.solid.get(t)) { continue; }
-			++st.walkable;
-			if (st.tiles.get(t) == Visited) { ++st.visited; }
-		}
-		st.countedVersion = st.version;
-	}
-	total += st.walkable;
-	visited += st.visited;
+static void addExplored(World& world, int map, long long& visited, long long& total) {
+	if (!world.maps[map].loaded) { return; }
+	const MapTotals& t = world.totals(map);
+	total += t.walkable;
+	visited += t.visited;
 }
 
 void countExplored(World& world, long long& visited, long long& total) {
 	world.ensureAllLoaded();
 	visited = total = 0;
-	for (size_t i = 0; i < world.maps.size(); ++i) { addExplored(world, i, visited, total); }
+	for (size_t i = 0; i < world.maps.size(); ++i) { addExplored(world, (int)i, visited, total); }
 }
 
 void countExplored(World& world, int map, long long& visited, long long& total) {
 	visited = total = 0;
-	if (map >= 0 && map < (int)world.maps.size() && world.ensureLoaded(map)) { addExplored(world, (size_t)map, visited, total); }
+	if (map >= 0 && map < (int)world.maps.size() && world.ensureLoaded(map)) { addExplored(world, map, visited, total); }
 }
 
 void countSectionExplored(World& world, const std::string& section, long long& visited, long long& total) {
@@ -247,35 +235,20 @@ void countSectionExplored(World& world, const std::string& section, long long& v
 	visited = total = 0;
 	const std::string s = lowerCase(section);
 	for (size_t i = 0; i < world.maps.size(); ++i) {
-		if (world.maps[i].loaded && lowerCase(world.maps[i].section) == s) { addExplored(world, i, visited, total); }
+		if (world.maps[i].loaded && lowerCase(world.maps[i].section) == s) { addExplored(world, (int)i, visited, total); }
 	}
 }
 
-bool ExploredBounds::get(const World& world, double& x, double& y, double& w, double& h) {
-	cache_.resize(world.maps.size());
+bool discoveredBounds(World& world, double& x, double& y, double& w, double& h) {
 	bool any = false;
 	double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
 	for (size_t i = 0; i < world.maps.size(); ++i) {
 		const Map& r = world.maps[i];
-		const MapState& st = world.states[i];
-		Box& b = cache_[i];
-		if (b.version != st.version) {
-			b.version = st.version;
-			b.any = false;
-			if (st.discovered && r.loaded && !st.tiles.empty()) {
-				for (int ty = 0; ty < r.rows; ++ty) {
-					for (int tx = 0; tx < r.cols; ++tx) {
-						if (st.tiles.get((size_t)ty * r.cols + tx) == Hidden) { continue; }
-						if (!b.any) { b.any = true; b.tx0 = b.tx1 = tx; b.ty0 = b.ty1 = ty; }
-						b.tx0 = std::min(b.tx0, tx); b.tx1 = std::max(b.tx1, tx);
-						b.ty0 = std::min(b.ty0, ty); b.ty1 = std::max(b.ty1, ty);
-					}
-				}
-			}
-		}
-		if (!b.any) { continue; }
-		const double bx0 = r.x + (double)b.tx0 * r.tileW, by0 = r.y + (double)b.ty0 * r.tileH;
-		const double bx1 = std::min<double>(r.x + (double)(b.tx1 + 1) * r.tileW, r.x + r.width), by1 = std::min<double>(r.y + (double)(b.ty1 + 1) * r.tileH, r.y + r.height);
+		if (!r.loaded || !world.states[i].discovered) { continue; }
+		const MapTotals& t = world.totals((int)i);
+		if (!t.anyDiscovered) { continue; }
+		const double bx0 = r.x + (double)t.tx0 * r.tileW, by0 = r.y + (double)t.ty0 * r.tileH;
+		const double bx1 = r.x + (double)t.tx1 * r.tileW, by1 = r.y + (double)t.ty1 * r.tileH;
 		if (!any) { x0 = bx0; y0 = by0; x1 = bx1; y1 = by1; any = true; }
 		x0 = std::min(x0, bx0); y0 = std::min(y0, by0); x1 = std::max(x1, bx1); y1 = std::max(y1, by1);
 	}

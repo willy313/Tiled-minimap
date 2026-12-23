@@ -2,8 +2,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <fstream>
-#include <set>
 
 ///
 /// EXTENSION CONSTRUCTOR/DESTRUCTOR
@@ -28,9 +26,9 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	LinkAction(3, MakeMarkerReappear);
 	LinkAction(4, AddMarkerOnTiledObjects);
 	LinkAction(5, ChangeTiledObjectMarker);
-	LinkAction(6, SetPlayerObject);
-	LinkAction(7, AddMarkerOnFusionObject);
-	LinkAction(8, RemoveMarkerFromFusionObject);
+	LinkAction(6, AddMarkerOnFusionObject);
+	LinkAction(7, RemoveMarkerFromFusionObject);
+	LinkAction(8, SetPlayerObject);
 	LinkAction(9, RevealMap);
 	LinkAction(10, RevealSection);
 	LinkAction(11, RevealWholeWorld);
@@ -128,13 +126,12 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	style.knownOpacity = std::clamp(num(PropId::UnexploredOpacity), 0, 100);
 	background = (std::uint32_t)rgb(num(PropId::BackgroundColour));
 	backgroundOpacity = std::clamp(num(PropId::BackgroundOpacity), 0, 100);
-	mapMode = MapMode::FrameName;   // until 'Set current map'
-	startNames.collisionLayers = str(PropId::CollisionTiledLayers);
-	startNames.solidObject = str(PropId::CollisionTiledObjectProperty);
-	startNames.section = str(PropId::SectionProperty);
-	startNames.fillColor = str(PropId::FillColourProperty);
-	startNames.outlineColor = str(PropId::OutlineColourProperty);
-	startNames.backgroundLayers = str(PropId::RoomBackgroundLayers);
+	tiledNames.collisionLayers = str(PropId::CollisionTiledLayers);
+	tiledNames.solidObject = str(PropId::CollisionTiledObjectProperty);
+	tiledNames.section = str(PropId::SectionProperty);
+	tiledNames.fillColor = str(PropId::FillColourProperty);
+	tiledNames.outlineColor = str(PropId::OutlineColourProperty);
+	tiledNames.backgroundLayers = str(PropId::RoomBackgroundLayers);
 	const std::string keep = str(PropId::KeepViewInside);
 	minZoom = std::max(0.0f, props.GetPropertyNum(PropId::MinimumZoom));
 	maxZoom = std::max(0.0f, props.GetPropertyNum(PropId::MaximumZoom));
@@ -163,7 +160,9 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 		LoadWorldFile(DarkEdif::UTF8ToTString(path).c_str());
 	else if (world().isLoaded())
 		AttachWorld(true);
-	SyncDiscovered();   // maps discovered in earlier frames do not fire "On map discovered" again
+	// Maps discovered in earlier frames do not fire "On map discovered" again, nor is the section of the last frame entered again
+	SyncDiscovered();
+	enteredSection = session->enteredSection;
 }
 
 Extension::~Extension()
@@ -182,35 +181,9 @@ void Extension::SetError(const std::string& utf8)
 	pendingErrors.push_back(utf8);
 }
 
-bool Extension::ReadFile(const std::string& utf8Path, std::string& out)
-{
-	std::tstring p = DarkEdif::MakePathUnembeddedIfNeeded(this, DarkEdif::UTF8ToTString(utf8Path));
-	if (!p.empty() && p[0] == _T('>'))   // DarkEdif's way of reporting an error
-		return false;
-	// Read straight into `out`, at its full size: no second copy of the file in memory
-	std::ifstream f(p.c_str(), std::ios::binary | std::ios::ate);
-	if (!f)
-		return false;
-	const std::streamoff size = f.tellg();
-	if (size < 0)
-		return false;
-	out.resize((std::size_t)size);
-	f.seekg(0);
-	return size == 0 || (bool)f.read(&out[0], size);
-}
-
 const TCHAR* Extension::Text(const std::string& utf8)
 {
 	return Runtime.CopyString(DarkEdif::UTF8ToTString(utf8).c_str());
-}
-
-std::string Extension::FrameName()
-{
-#ifdef FUSION_INTERNAL_ACCESS
-	if (rhPtr && rhPtr->get_App() && rhPtr->get_App()->get_Frame())
-		return DarkEdif::TStringToUTF8(rhPtr->get_App()->get_Frame()->get_name());
-#endif
-	return std::string();
 }
 
 // Each marker of the Markers window is set up by the first object of the session that has it; later objects (in this frame
@@ -235,11 +208,10 @@ void Extension::ReadMarkerProperties(const EDITDATA* edPtr)
 	}
 }
 
-
 // A marker's picture: an image of Fusion's image bank (ReadBankImage), with the given hot spot (hotX < 0: the image's own)
 bool Extension::SetPicture(const std::string& marker, std::uint16_t imageId, int hotX, int hotY)
 {
-	Session::Picture pic;
+	Picture pic;
 	if (!ReadBankImage(imageId, pic) || !pic.ok())
 		return false;
 	if (hotX >= 0)
@@ -251,35 +223,13 @@ bool Extension::SetPicture(const std::string& marker, std::uint16_t imageId, int
 	return true;
 }
 
-// The picture of markers that have none of their own
-const Extension::Session::Picture& Extension::DefaultPicture()
-{
-	Session::Picture& pic = session->defaultPicture;
-	if (pic.ok())
-		return pic;
-	pic.w = pic.h = MapPin::Size;
-	pic.hotX = MapPin::HotX;
-	pic.hotY = MapPin::HotY;
-	pic.px.resize((std::size_t)pic.w * pic.h);
-	for (int y = 0; y < pic.h; ++y)
-		for (int x = 0; x < pic.w; ++x)
-		{
-			const std::uint32_t rgb = MapPin::Pixel(x, y);
-			pic.px[(std::size_t)y * pic.w + x] = rgb == MapPin::Transparent ? 0 : 0xFF000000u | rgb;
-		}
-	return pic;
-}
-
 // A world was loaded, or this object found the one of an earlier frame: find the current map again and show everything.
 void Extension::AttachWorld(bool fit)
 {
 	renderer.clear();
 	canvas.repaintAll();
-	exploredBounds.clear();
 	explorer.invalidate();
-	if (mapMode == MapMode::WholeWorld)
-		currentMap = -1;
-	else if (mapMode == MapMode::FrameName)
+	if (!currentMapByAction)
 	{
 		const std::string frame = FrameName();
 		currentMap = world().findMap(frame);
@@ -289,10 +239,12 @@ void Extension::AttachWorld(bool fit)
 		if (currentMap < 0)
 		{
 			currentMap = -2;
-			SetError("This frame is called '" + frame + "', but the world has no map of that name. Rename the frame or the map, or change the 'Current map' property.");
+			SetError("This frame is called '" + frame + "', but the world has no map of that name. Rename the frame or the map, or use the 'Set current map' action.");
 		}
 	}
-	else if (!currentMapName.empty())   // set by action before the world was loaded
+	else if (currentMapName.empty())
+		currentMap = -1;   // the whole world
+	else
 	{
 		currentMap = world().findMap(currentMapName);
 		if (currentMap < 0)
@@ -309,9 +261,8 @@ void Extension::WorldReplaced(bool loaded)
 {
 	renderer.clear();
 	canvas.repaintAll();
-	exploredBounds.clear();
 	explorer.invalidate();
-	enteredMap = -2;
+	enteredMap = -1;
 	enteredSection.clear();
 	if (loaded)
 		AttachWorld(true);
@@ -320,9 +271,19 @@ void Extension::WorldReplaced(bool loaded)
 	SyncDiscovered();
 }
 
+void Extension::ReplaceExploration()
+{
+	++session->replaced;
+	session->enteredSection.clear();
+	ForEachMinimap([](Extension& e) { e.ExplorationReplaced(); });
+}
+
+// The player stays in the map and section they are in: nothing is entered again
 void Extension::ExplorationReplaced()
 {
 	explorer.invalidate();
+	if (enteredMap < 0)   // but at the start of a frame, before anything was entered, the section of the last frame no longer counts
+		enteredSection.clear();
 	SyncDiscovered();
 }
 
@@ -385,33 +346,14 @@ std::string Extension::SectionParam(const TCHAR* section)
 	return world().maps[currentMap].section;
 }
 
+std::string Extension::SectionOf(int map) { return world().ensureLoaded(map) ? world().maps[map].section : std::string(); }
+
 bool Extension::CheckObject(int map, int id, const char* what)
 {
 	if (!world().ensureLoaded(map) || world().maps[map].findObject(id))
 		return true;   // a map that cannot be read reports its own error
 	SetError(std::string(what) + ": map '" + world().maps[map].name + "' has no Tiled object with ID " + std::to_string(id) + ".");
 	return false;
-}
-
-// Where the window is in the frame. The minimap is drawn at (object position - window position) on every layer: Fusion
-// itself moves the objects of a layer with a scroll coefficient other than 1 as the window scrolls (a HUD layer's
-// objects keep the same distance to the window's corner), so the layer's coefficient must not be applied again here.
-void Extension::GetWindowPosition(int& wx, int& wy)
-{
-	wx = rhPtr ? rhPtr->get_WindowX() : 0;
-	wy = rhPtr ? rhPtr->get_WindowY() : 0;
-}
-
-void Extension::GetWindowSize(int& w, int& h)
-{
-	w = 640; h = 480;
-#ifdef FUSION_INTERNAL_ACCESS
-	if (rhPtr && rhPtr->rh3.rh3WindowSx > 0 && rhPtr->rh3.rh3WindowSy > 0)
-	{
-		w = rhPtr->rh3.rh3WindowSx;
-		h = rhPtr->rh3.rh3WindowSy;
-	}
-#endif
 }
 
 minimap::WorldRect Extension::VisibleArea()
@@ -451,8 +393,8 @@ void Extension::UpdateObjects()
 	}
 }
 
-int Extension::MapOriginX() { return rdPtr ? rdPtr->get_rHo()->get_X() : 0; }
-int Extension::MapOriginY() { return rdPtr ? rdPtr->get_rHo()->get_Y() : 0; }
+int Extension::MinimapLeft() { return rdPtr ? rdPtr->get_rHo()->get_X() : 0; }
+int Extension::MinimapTop() { return rdPtr ? rdPtr->get_rHo()->get_Y() : 0; }
 
 ///
 /// RUNTIME
@@ -463,87 +405,118 @@ REFLAG Extension::Handle()
 	++handleCalls;
 	if (world().isLoaded())
 	{
-		world().wantPictures = style.tileBackground;
-		int ww = 0, wh = 0;
-		GetWindowSize(ww, wh);
-		style.blockW = ww;
-		style.blockH = wh;
-		UpdateObjects();
-		if (followPlayer && hasPlayerPos)
-		{
-			view.centerX = playerX;
-			view.centerY = playerY;
-		}
-		if (hasPlayerPos && currentMap != -2)
-			explorer.update(world(), playerX, playerY, VisibleArea());
-		else if (!playerFixed && currentMap != -2)
-			explorer.updateWithoutPlayer(world(), VisibleArea(), currentMap);   // as visited: the Fusion window, even without a player
-		ClampView();   // also after following the player, and as the discovered area grows
-
-		// Maps discovered since the last frame (by the player or by a reveal action), then the map the player moved into.
-		// A section is discovered with its first map, and entered when the player moves into a map of another section.
-		std::vector<int> discovered;
-		if (knownDiscovered.size() != world().states.size())
-			SyncDiscovered();
-		for (std::size_t i = 0; i < knownDiscovered.size(); ++i)
-			if (world().states[i].discovered && !knownDiscovered[i])
-				discovered.push_back((int)i);
-		std::set<std::string> sectionsKnown;   // lower case; sections discovered before this frame
-		if (!discovered.empty())
-			for (std::size_t i = 0; i < knownDiscovered.size(); ++i)
-				if (knownDiscovered[i] && world().maps[i].loaded && !world().maps[i].section.empty())
-					sectionsKnown.insert(minimap::lowerCase(world().maps[i].section));
-		for (std::size_t i = 0; i < knownDiscovered.size(); ++i)
-			knownDiscovered[i] = world().states[i].discovered;
-		const int in = hasPlayerPos ? world().mapAt(playerX, playerY) : !playerFixed ? currentMap : -1;
-		const bool entered = in >= 0 && in != enteredMap;
-		if (entered)
-			enteredMap = in;
-		const auto sectionOf = [&](int r) { return world().ensureLoaded(r) ? world().maps[r].section : std::string(); };
-		for (int r : discovered)
-		{
-			session->lastDiscoveredMap = world().maps[r].name;
-			session->lastDiscoveredSection = sectionOf(r);
-			if (!session->lastDiscoveredSection.empty() && sectionsKnown.insert(minimap::lowerCase(session->lastDiscoveredSection)).second)
-				Runtime.GenerateEvent(CondId::OnSectionDiscovered);
-			Runtime.GenerateEvent(CondId::OnMapDiscovered);
-		}
-		if (entered)
-		{
-			const std::string key = minimap::lowerCase(sectionOf(in));
-			const bool newSection = !key.empty() && key != enteredSection;
-			enteredSection = key;
-			if (newSection)
-				Runtime.GenerateEvent(CondId::OnSectionEntered);
-			Runtime.GenerateEvent(CondId::OnMapEntered);
-		}
-		// Maps (and their tile colours) are read lazily, also while drawing: report the ones that failed, once
-		for (std::size_t i = 0; i < world().maps.size(); ++i)
-		{
-			const minimap::Map& r = world().maps[i];
-			if (!r.loadError.empty() && session->reportedMapErrors.insert((int)i).second)
-				SetError(r.loadError);
-			if (!r.pictureError.empty() && session->reportedPictureErrors.insert((int)i).second)
-				SetError("Room background: " + r.pictureError + " The map is filled with the fill colour only.");
-		}
-		for (const std::string& w : world().warnings)
-			SetError(w);
-		world().warnings.clear();
+		Explore();
+		FireExplorationEvents();
 	}
-
-	if (!pendingErrors.empty())
-	{
-		const std::vector<std::string> errors = std::move(pendingErrors);
-		pendingErrors.clear();
-		for (const std::string& e : errors)
-		{
-			lastError = e;
-			Runtime.GenerateEvent(CondId::OnError);
-		}
-	}
+	world().readNextMap();
+	ReportMapProblems();
+	FireErrors();
 	// Manual display: Fusion calls Display() when the frame is redrawn. Ask for that every frame: Display() only paints the
 	// parts of the minimap that changed, else it puts the same picture on the frame.
 	return REFLAG::DISPLAY;
+}
+
+void Extension::Explore()
+{
+	world().wantPictures = style.tileBackground;
+	GetWindowSize(style.blockW, style.blockH);   // the blocks of the detail "screens"
+	UpdateObjects();
+	if (followPlayer && hasPlayerPos)
+	{
+		view.centerX = playerX;
+		view.centerY = playerY;
+	}
+	if (hasPlayerPos && currentMap != -2)
+		explorer.update(world(), playerX, playerY, VisibleArea());
+	else if (!playerFixed && currentMap != -2)
+		explorer.updateWithoutPlayer(world(), VisibleArea(), currentMap);   // as visited: the Fusion window, even without a player
+	ClampView();   // also after following the player, and as the discovered area grows
+}
+
+bool Extension::IsSectionKnown(const std::string& section)
+{
+	for (std::size_t i = 0; i < knownDiscovered.size(); ++i)
+		if (knownDiscovered[i] && minimap::lowerCase(SectionOf((int)i)) == minimap::lowerCase(section))
+			return true;
+	return false;
+}
+
+// The maps discovered since the last frame (by the player or by a reveal action), then the map the player moved into. A
+// section is discovered with its first map, and entered when the player comes into one of its maps from outside of it.
+// Each event runs the game's own actions at once. They may load another world or reset the exploration, so the names are
+// taken before the first event, and events that no longer apply are dropped.
+void Extension::FireExplorationEvents()
+{
+	struct Discovery { std::string map, section; bool newSection; };
+	std::vector<Discovery> discoveries;
+	if (knownDiscovered.size() != world().states.size())
+		SyncDiscovered();
+	for (std::size_t i = 0; i < knownDiscovered.size(); ++i)
+	{
+		if (world().states[i].discovered && !knownDiscovered[i])
+		{
+			const std::string section = SectionOf((int)i);
+			discoveries.push_back({ world().maps[i].name, section, !section.empty() && !IsSectionKnown(section) });
+		}
+		knownDiscovered[i] = world().states[i].discovered;
+	}
+	const unsigned replaced = session->replaced;
+	for (const Discovery& d : discoveries)
+	{
+		session->lastDiscoveredMap = d.map;
+		session->lastDiscoveredSection = d.section;
+		if (d.newSection)
+			Runtime.GenerateEvent(CondId::OnSectionDiscovered);
+		if (session->replaced == replaced)
+			Runtime.GenerateEvent(CondId::OnMapDiscovered);
+		if (session->replaced != replaced)
+			return;   // what the player is in now is entered in the next frame
+	}
+
+	const int in = hasPlayerPos ? world().mapAt(playerX, playerY) : !playerFixed ? currentMap : -1;
+	if (in < 0 && hasPlayerPos)   // the player left every map: coming back enters it again
+	{
+		enteredMap = -1;
+		enteredSection.clear();
+		session->enteredSection.clear();
+	}
+	if (in < 0 || in == enteredMap)
+		return;
+	enteredMap = in;
+	const std::string section = minimap::lowerCase(SectionOf(in));
+	const bool newSection = !section.empty() && section != enteredSection;
+	enteredSection = session->enteredSection = section;
+	if (newSection)
+		Runtime.GenerateEvent(CondId::OnSectionEntered);
+	if (enteredMap == in)   // not if that event loaded another world
+		Runtime.GenerateEvent(CondId::OnMapEntered);
+}
+
+// Maps and their tile colours are read when needed, also while drawing: each problem is reported once
+void Extension::ReportMapProblems()
+{
+	for (std::size_t i = 0; i < world().maps.size(); ++i)
+	{
+		const minimap::Map& r = world().maps[i];
+		if (!r.loadError.empty() && session->reportedMapErrors.insert((int)i).second)
+			SetError(r.loadError);
+		if (!r.pictureError.empty() && session->reportedPictureErrors.insert((int)i).second)
+			SetError("Room background: " + r.pictureError + " The map is filled with the fill colour only.");
+	}
+	for (const std::string& w : world().warnings)
+		SetError(w);
+	world().warnings.clear();
+}
+
+void Extension::FireErrors()
+{
+	std::vector<std::string> errors;
+	errors.swap(pendingErrors);   // an error made by one of these events waits for the next frame
+	for (const std::string& e : errors)
+	{
+		lastError = e;
+		Runtime.GenerateEvent(CondId::OnError);
+	}
 }
 
 void Extension::SyncDiscovered()
@@ -564,7 +537,7 @@ void Extension::ClampView()
 	if (maxZoom > 0 && view.zoom > maxZoom)
 		view.zoom = maxZoom;
 	double x = 0, y = 0, w = 0, h = 0;
-	if (view.zoom <= 0 || !world().isLoaded() || (keepInside == 1 ? !world().bounds(x, y, w, h) : keepInside == 2 ? !exploredBounds.get(world(), x, y, w, h) : true))
+	if (view.zoom <= 0 || !world().isLoaded() || (keepInside == 1 ? !world().bounds(x, y, w, h) : keepInside == 2 ? !minimap::discoveredBounds(world(), x, y, w, h) : true))
 		return;
 	const auto keep = [](double& centre, double start, double size, double visible) {
 		centre = size <= visible ? start + size / 2 : std::clamp(centre, start + visible / 2, start + size - visible / 2);
@@ -580,14 +553,14 @@ void Extension::ClampView()
 using minimap::over;   // `src` (0xAARRGGBB) over `dst`, both straight alpha
 using minimap::PixelBox;
 
-const Extension::Session::Picture& Extension::PictureOf(const minimap::MarkerToDraw& marker)
+const Picture& Extension::PictureOf(const minimap::MarkerToDraw& marker)
 {
 	const auto it = session->pictures.find(marker.marker);
-	return it != session->pictures.end() && it->second.ok() ? it->second : DefaultPicture();
+	return it != session->pictures.end() && it->second.ok() ? it->second : session->mapPin;
 }
 
 // The top-left corner of a marker's picture in the minimap; markers kept at the edge are moved inside it
-static void PictureCorner(const minimap::MarkerToDraw& marker, const Extension::Session::Picture& pic, int viewW, int viewH, int& dx, int& dy)
+static void PictureCorner(const minimap::MarkerToDraw& marker, const Picture& pic, int viewW, int viewH, int& dx, int& dy)
 {
 	int cx = (int)std::floor(marker.x), cy = (int)std::floor(marker.y);
 	if (marker.keepAtEdge)
@@ -601,7 +574,7 @@ static void PictureCorner(const minimap::MarkerToDraw& marker, const Extension::
 
 bool Extension::MarkerBox(const minimap::MarkerToDraw& marker, int& x0, int& y0, int& x1, int& y1)
 {
-	const Session::Picture& pic = PictureOf(marker);
+	const Picture& pic = PictureOf(marker);
 	int dx, dy;
 	PictureCorner(marker, pic, viewW, viewH, dx, dy);
 	x0 = std::max(dx, 0);
@@ -616,7 +589,7 @@ void Extension::DrawMarker(const minimap::MarkerToDraw& marker)
 	int x0, y0, x1, y1, dx, dy;
 	if (!MarkerBox(marker, x0, y0, x1, y1))
 		return;
-	const Session::Picture& pic = PictureOf(marker);
+	const Picture& pic = PictureOf(marker);
 	PictureCorner(marker, pic, viewW, viewH, dx, dy);
 	for (int y = y0; y < y1; ++y)
 	{
@@ -635,7 +608,7 @@ const minimap::MarkerToDraw* Extension::MarkerAt(int frameX, int frameY, bool ti
 {
 	if (!MarkersShown())
 		return nullptr;
-	const int x = frameX - MapOriginX(), y = frameY - MapOriginY();
+	const int x = frameX - MinimapLeft(), y = frameY - MinimapTop();
 	int x0, y0, x1, y1;
 	for (auto it = markersToDraw.rbegin(); it != markersToDraw.rend(); ++it)
 		if ((!tiledObjectsOnly || it->map >= 0) && MarkerBox(*it, x0, y0, x1, y1) && x >= x0 && y >= y0 && x < x1 && y < y1)
@@ -657,7 +630,7 @@ void Extension::Display()
 	DarkEdif::Surface& frame = DarkEdif::Surface::CreateFromMainWindow(rhPtr);
 	int lx = 0, ly = 0;
 	GetWindowPosition(lx, ly);
-	const int left = MapOriginX() - lx, top = MapOriginY() - ly;
+	const int left = MinimapLeft() - lx, top = MinimapTop() - ly;
 	view.width = viewW;
 	view.height = viewH;
 	if (viewW <= 0 || viewH <= 0)

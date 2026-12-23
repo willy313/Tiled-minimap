@@ -121,15 +121,37 @@ private:
 		Side side;
 		uint8_t state;                // Known / Visited
 	};
-	struct RoomShape {
-		unsigned mapVersion = ~0u;
-		bool showWalls = false, tileBackground = false;
-		int blockW = 0, blockH = 0, cols = 0, rows = 0;
+	// A map's shape at one block size: the pieces to draw, worked out in chunks of kChunk x kChunk blocks. A chunk is worked
+	// out when it is first drawn, and again only after one of its tiles changed, so discovering a few tiles of a huge map costs
+	// as little as on a small one.
+	static constexpr int kChunk = 32;
+	struct Chunk {
+		bool upToDate = false;        // `pieces`
 		std::vector<Piece> pieces;
+		std::vector<uint8_t> blocks;  // kChunk * kChunk bytes of what each block shows (see Block), empty until needed
 	};
-	std::vector<std::vector<RoomShape>> cache_;   // per map: one shape per block size used (zooming back needs no rebuild)
+	struct RoomShape {
+		int blockW = 0, blockH = 0;   // block size in world pixels
+		bool walls = false;           // blocks that are mostly solid are walls
+		bool tiles = false;           // with the tiles' colours
+		int mapCols = 0, mapRows = 0; // the map's size in tiles when the chunks were made
+		int cols = 0, rows = 0;       // blocks
+		int chunkCols = 0, chunkRows = 0;
+		std::vector<Chunk> chunks;
+	};
+	// A byte a block: the highest Reveal value of its tiles, and whether it is a wall
+	enum Block : uint8_t { StateBits = 3, Wall = 4, NotKnownYet = 0xFF };
 
-	static void buildShape(World& world, int map, const Style& style, bool tiles, RoomShape& shape);
+	std::vector<std::vector<RoomShape>> cache_;   // per map: one shape per block size used (zooming back needs no rebuild)
+	unsigned long long seen_ = 0;                 // World::changes taken over in cache_ (applyChanges)
+	std::vector<MapChange> changes_;
+
+	void applyChanges(const World& world);
+	RoomShape& shapeOf(const Map& map, int index, int blockW, int blockH, bool walls, bool tiles);
+	static void forgetTiles(const Map& map, RoomShape& shape, const MapChange& change);
+	static uint8_t readBlock(const Map& map, const MapState& state, const RoomShape& shape, int bx, int by);
+	static uint8_t blockAt(const Map& map, const MapState& state, RoomShape& shape, int bx, int by);
+	static void buildChunk(const Map& map, const MapState& state, RoomShape& shape, int cx, int cy);
 	// The block size of a map (world pixels) at this zoom
 	void blockSize(const Map& map, const Style& style, const View& view, int& blockW, int& blockH) const;
 };

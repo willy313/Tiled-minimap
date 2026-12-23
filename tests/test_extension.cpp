@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <set>
 #include <sstream>
 
@@ -13,6 +14,8 @@ static int failures = 0, checks = 0;
 #define CHECK(cond) do { ++checks; if (!(cond)) { ++failures; std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); } } while (0)
 
 using json = nlohmann::json;
+
+static constexpr int kPinX = 8, kPinY = 15;   // the map pin's hot spot
 
 static json loadJson() {
 	std::ifstream f("../extension/DarkExt.json");
@@ -279,7 +282,7 @@ static void testFrameMap() {
 	clearFrame();
 	ext.Display();
 	CHECK(at(cx, cy) == pin);   // "Open" has no picture: the map pin
-	const std::uint32_t pinCorner = at(cx - MapPin::HotX, cy - MapPin::HotY), pinSide = at(cx - MapPin::HotX, cy - 4);   // transparent pixels of the pin
+	const std::uint32_t pinCorner = at(cx - kPinX, cy - kPinY), pinSide = at(cx - kPinX, cy - 4);   // transparent pixels of the pin
 	ext.ChangeTiledObjectMarker(9, _T("Chest open"), _T("a"));
 	clearFrame();
 	ext.Display();
@@ -289,7 +292,7 @@ static void testFrameMap() {
 	ext.Display();
 	CHECK(at(cx, cy) == fill && std::string(ext.MarkerNameOfTiledObject(9, _T(""))).empty());
 	// The pin's transparent pixels showed what is under them: the minimap (not a magenta box)
-	CHECK(pinCorner == at(cx - MapPin::HotX, cy - MapPin::HotY) && pinSide == at(cx - MapPin::HotX, cy - 4) && pinSide == fill);
+	CHECK(pinCorner == at(cx - kPinX, cy - kPinY) && pinSide == at(cx - kPinX, cy - 4) && pinSide == fill);
 	ext.ChangeTiledObjectMarker(9, _T("chest"), _T("a"));
 	clearFrame();
 	ext.Display();
@@ -399,7 +402,7 @@ static void testFrameMap() {
 	// Save and load, as text and as a file
 	const std::string saved = ext.ExplorationAsText();
 	CHECK(saved.rfind("TMM3;R,a,", 0) == 0 && saved.find(";S,a,5,0") != std::string::npos && saved.find(";O,a,9,locked") != std::string::npos);
-	CHECK(saved.find(";T,0,chest,Chest") != std::string::npos && saved.find(";V,enemy,0") != std::string::npos);
+	CHECK(saved.find(";T,0,chest,Chest") != std::string::npos && saved.find("enemy") == std::string::npos);   // what actions changed, not what the Markers window set
 	ext.MakeMarkerInvisible(_T("Boss"));
 	ext.ResetExploration();
 	CHECK(ext.TotalExploredPercent() == 0 && !ext.IsMapDiscovered(_T("a")) && std::string(ext.MarkerNameOfTiledObject(9, _T(""))) == "Chest" && ext.world().maps[0].isSolid(10, 5));
@@ -687,7 +690,9 @@ static void testMarkerSlots() {
 	CHECK(!bad.IsValid() && bad.Count() == 0 && bad.Add("x", 0) == -1 && bad.Remove(0) == -1);
 
 	// The map pin: transparent around it, hot spot on its tip
-	CHECK(MapPin::Pixel(0, 0) == MapPin::Transparent && MapPin::Pixel(MapPin::HotX - 1, MapPin::HotY) != MapPin::Transparent);
+	const Picture pin = MapPin();
+	CHECK(pin.ok() && pin.w == MapPinSize && pin.h == MapPinSize && pin.hotX == kPinX && pin.hotY == kPinY);
+	CHECK(pin.px[0] == 0 && pin.px[(size_t)kPinY * pin.w + kPinX - 1] == 0xFFAE2929);
 }
 
 // The Markers window's list: each marker is set up by the first object that has it
@@ -821,7 +826,7 @@ static void testViewLimits() {
 	ext.SetRevealMode(_T("sight"));   // sight: a part of map a
 	ext.Handle();
 	double ex, ey, ew, eh;
-	CHECK(ext.exploredBounds.get(ext.world(), ex, ey, ew, eh) && ex >= 0 && ew < 160 && eh <= 80);
+	CHECK(minimap::discoveredBounds(ext.world(), ex, ey, ew, eh) && ex >= 0 && ew < 160 && eh <= 80);
 	ext.SetZoom(8);   // 25 x 12.5 world pixels
 	ext.CentreViewOn(1000, 1000);
 	CHECK(ext.view.centerX == ex + ew - 12.5 && ext.view.centerY == ey + eh - 6.25);
@@ -902,14 +907,47 @@ static void testMapTriggers() {
 	ext.ResetExploration();
 	player.ho.x = 44;
 	ext.Handle();
+	CHECK((fired == std::vector<std::string>{ "section discovered castle by a", "discovered a", "section entered castle", "entered a" }));   // back from outside
+	fired.clear();
+	// Resetting while the player stands in a map discovers it again, but the player did not come in again
+	ext.ResetExploration();
+	ext.Handle();
+	ext.Handle();
 	CHECK((fired == std::vector<std::string>{ "section discovered castle by a", "discovered a" }));
 	fired.clear();
-	// A new object (next frame, same world): the player's map counts as entered, maps found earlier do not fire again
+	// Out of every map and back: entered again, each time
+	for (int i = 0; i < 2; ++i)
+	{
+		player.ho.x = 1000;
+		ext.Handle();
+		player.ho.x = 44;
+		ext.Handle();
+		ext.Handle();
+	}
+	CHECK((fired == std::vector<std::string>{ "section entered castle", "entered a", "section entered castle", "entered a" }));
+	fired.clear();
+	// Another section and back (map c is under a: caves)
+	player.ho.y = 84;
+	ext.Handle();
+	player.ho.y = 44;
+	ext.Handle();
+	CHECK((fired == std::vector<std::string>{ "section discovered caves by c", "discovered c", "section entered caves", "entered c", "section entered castle", "entered a" }));
+	fired.clear();
+	// A new object (next frame, same world): the player's map is entered, but not its section, which the player did not leave;
+	// maps found earlier do not fire again
 	Extension next(&obj, &ed, nullptr);
 	next.Runtime.onEvent = ext.Runtime.onEvent;
 	next.SetPlayerObject(&player, _T(""));
 	next.Handle();
-	CHECK((fired == std::vector<std::string>{ "section entered castle", "entered a" }));
+	CHECK((fired == std::vector<std::string>{ "entered a" }));
+	// After a reset at the start of a frame (a new game), the section is entered again
+	fired.clear();
+	Extension newGame(&obj, &ed, nullptr);
+	newGame.Runtime.onEvent = ext.Runtime.onEvent;
+	newGame.ResetExploration();
+	newGame.SetPlayerObject(&player, _T(""));
+	newGame.Handle();
+	CHECK((fired == std::vector<std::string>{ "section discovered castle by a", "discovered a", "section entered castle", "entered a" }));
 	// Without a player object: the current map counts as entered
 	fired.clear();
 	Extension noPlayer(&obj, &ed, nullptr);
@@ -938,7 +976,7 @@ static void testMarkersOnMinimap() {
 	CHECK(std::string(ext.MarkerNameAtMinimapPos(cx, cy)) == "Chest" && ext.TiledObjectIDAtMinimapPos(cx, cy) == 9);
 	CHECK(std::string(ext.MarkerNameAtMinimapPos(cx + 40, cy)).empty() && ext.TiledObjectIDAtMinimapPos(cx + 40, cy) == -1);
 	// The pin: its box is around the hot spot
-	CHECK(ext.TiledObjectIDAtMinimapPos(cx - MapPin::HotX, cy - MapPin::HotY) == 9 && ext.TiledObjectIDAtMinimapPos(cx - MapPin::HotX - 1, cy) == -1);
+	CHECK(ext.TiledObjectIDAtMinimapPos(cx - kPinX, cy - kPinY) == 9 && ext.TiledObjectIDAtMinimapPos(cx - kPinX - 1, cy) == -1);
 	CHECK(ext.TiledObjectXPosInItsMap(9, _T("")) == 68 && ext.TiledObjectYPosInItsMap(9, _T("a")) == 20 && ext.TiledObjectXPosInItsMap(42, _T("")) == 0 && ext.TiledObjectXPosInItsMap(9, _T("zz")) == 0);
 
 	// Two pointer objects (OI 1): one on the chest, one away from it
@@ -1321,6 +1359,172 @@ static void testPaintsOnlyWhatChanged() {
 	}
 }
 
+// Writes a world of `maps` maps (32 x 32 pixels each, side by side) into the temporary folder. The names are long, so that
+// using one after it was freed shows up. `section(i)`: the section of each map.
+static std::string writeWorld(const std::string& name, int maps, const std::function<std::string(int)>& section = {}, const std::string& inside = "") {
+	const std::string folder = std::string(std::getenv("TMPDIR") ? std::getenv("TMPDIR") : "/tmp") + "/minimap_test_";
+	std::string list;
+	for (int i = 0; i < maps; ++i) {
+		const std::string map = name + "_a_map_with_quite_a_long_name_" + std::to_string(i) + ".tmx";
+		std::ofstream(folder + map) << "<map width=\"4\" height=\"4\" tilewidth=\"8\" tileheight=\"8\"><properties><property name=\"section\" value=\""
+			<< (section ? section(i) : std::string()) << "\"/></properties>" << inside << "</map>";
+		list += (i ? "," : "") + ("{\"fileName\":\"minimap_test_" + map + "\",\"x\":" + std::to_string(i * 32) + ",\"y\":0,\"width\":32,\"height\":32}");
+	}
+	std::ofstream(folder + name + ".world") << "{\"maps\":[" << list << "]}";
+	return folder + name + ".world";
+}
+
+// Events run the game's actions at once: those may load another world, reset the exploration or load a save in the middle of
+// what Handle() reports
+static void testActionsInsideEvents() {
+	const std::string six = writeWorld("six", 6, [](int i) { return "a section with a long name too " + std::to_string(i / 2); });
+	const std::string two = writeWorld("two", 2);
+	for (const int eventId : { CondId::OnMapDiscovered, CondId::OnSectionDiscovered, CondId::OnMapEntered, CondId::OnSectionEntered }) {
+		for (const std::string& next : { two, std::string("no such.world"), std::string("reset"), std::string("load") }) {
+			newApp("anything");
+			EDITDATA ed = newObject(200, 100);
+			RunObject obj, player;
+			player.fixed = 1;
+			player.ho.x = 10; player.ho.y = 10;
+			Edif::Runtime::Objects()[1] = &player;
+			Extension ext(&obj, &ed, nullptr), other(&obj, &ed, nullptr);
+			for (Extension* e : { &ext, &other }) { e->SetCurrentMap(_T("")); e->SetPlayerObject(&player, _T("")); }
+			ext.LoadWorldFile(six.c_str());
+			const std::string empty = ext.ExplorationAsText();
+			int left = 1, entered = 0;
+			ext.Runtime.onEvent = [&](int id) {
+				CHECK(id == CondId::OnError || !std::string(ext.LastDiscoveredMapName()).empty() || !ext.world().isLoaded() || id == CondId::OnMapEntered || id == CondId::OnSectionEntered);
+				entered += id == CondId::OnMapEntered;
+				if (id != eventId || left-- <= 0) { return; }
+				if (next == "reset") { ext.ResetExploration(); }
+				else if (next == "load") { ext.LoadExplorationFromText(empty.c_str()); }
+				else { ext.LoadWorldFile(next.c_str()); }
+			};
+			ext.RevealWholeWorld();
+			for (int i = 0; i < 4; ++i) { ext.Handle(); other.Handle(); ext.Display(); other.Display(); }
+			CHECK(left <= 0);
+			CHECK(ext.world().maps.size() == (next == two ? 2u : next == "no such.world" ? 0u : 6u));
+			// The player's map is always entered: again in the new world, once when only the exploration changed
+			if (next == "reset" || next == "load") { CHECK(entered == 1); }
+			else if (next == two) { CHECK(entered == (eventId == CondId::OnMapEntered ? 2 : 1)); }
+			CHECK(ext.currentMap == (ext.world().isLoaded() ? -1 : -2));
+		}
+	}
+}
+
+// Whole-world mode (Set current map with a blank name) lasts when a world fails to load, and an unknown name changes nothing
+static void testCurrentMapKept() {
+	const std::string six = writeWorld("six", 6);
+	newApp("anything");
+	EDITDATA ed = newObject(200, 100);
+	RunObject obj;
+	Extension ext(&obj, &ed, nullptr);
+	ext.LoadWorldFile(six.c_str());
+	CHECK(ext.currentMap == -2 && ext.lastError.find("'Set current map' action") != std::string::npos);
+	ext.SetCurrentMap(_T("nope"));
+	CHECK(ext.currentMap == -2 && !ext.currentMapByAction);
+	ext.SetCurrentMap(_T(""));
+	CHECK(ext.currentMap == -1);
+	ext.LoadWorldFile(_T("no such.world"));
+	CHECK(ext.currentMap == -2 && std::string(ext.ExplorationAsText()).empty());
+	ext.LoadWorldFile(six.c_str());
+	CHECK(ext.currentMap == -1);
+	ext.SetCurrentMap(ext.world().maps[3].name.c_str());
+	CHECK(ext.currentMap == 3);
+	ext.SetCurrentMap(_T("nope"));
+	CHECK(ext.currentMap == 3);
+	ext.LoadWorldFile(_T("no such.world"));
+	ext.LoadWorldFile(six.c_str());
+	CHECK(ext.currentMap == 3);
+	// Before the world is loaded, too
+	newApp("anything");
+	Extension early(&obj, &ed, nullptr);
+	early.SetCurrentMap(_T(""));
+	early.LoadWorldFile(six.c_str());
+	CHECK(early.currentMap == -1 && early.pendingErrors.empty());
+}
+
+// Saving without a world must not replace a good save with an empty one
+static void testSaveWithoutWorld() {
+	newApp("a");
+	EDITDATA ed = newObject(200, 100);
+	RunObject obj;
+	Extension ext(&obj, &ed, nullptr);
+	const std::string file = std::string(std::getenv("TMPDIR") ? std::getenv("TMPDIR") : "/tmp") + "/minimap_test_save.txt";
+	std::ofstream(file) << "a good save";
+	ext.SaveExploration(file.c_str());
+	std::string kept;
+	CHECK(Extension::ReadFile(file, kept) && kept == "a good save" && ext.lastError.find("no world is loaded") != std::string::npos);
+	ext.LoadExploration(file.c_str());
+	CHECK(ext.lastError.find("no world is loaded") != std::string::npos && ext.lastError.find("Load exploration") == 0);
+}
+
+// Names of Tiled layers and properties given before the world is loaded count, also for the worlds this object loads later
+static void testTiledNamesBeforeLoad() {
+	newApp("a");
+	EDITDATA ed = newObject(200, 100);
+	RunObject obj;
+	Extension ext(&obj, &ed, nullptr);
+	ext.AssignTiledCollisionLayers(_T("Walls"));
+	ext.AssignSectionProperty(_T("zone"));
+	ext.ShowTiledLayersAsRoomBackground(_T("Ground"));
+	ext.LoadWorldFile(_T("data/test.world"));
+	CHECK(ext.world().names.collisionLayers == "Walls" && ext.world().names.section == "zone" && ext.world().names.backgroundLayers == "Ground");
+	CHECK(ext.world().ensureLoaded(4) && ext.world().maps[4].isSolid(0, 0) && ext.world().ensureLoaded(0) && ext.world().maps[0].section.empty());
+	const unsigned read = ext.world().mapsRead;
+	ext.AssignTiledCollisionLayers(_T("Walls"));   // the same again, for example every frame: the maps are not read again
+	CHECK(ext.world().maps[0].loaded && ext.world().mapsRead == read);
+	ext.LoadWorldFile(writeWorld("two", 2).c_str());
+	CHECK(ext.world().names.collisionLayers == "Walls");
+}
+
+// The object that loaded the world may be gone (another frame) when the world reads its next map
+static void testReadsAfterLoaderIsGone() {
+	const std::string six = writeWorld("six", 6);
+	newApp("anything");
+	EDITDATA ed = newObject(200, 100);
+	RunObject obj;
+	auto first = std::make_unique<Extension>(&obj, &ed, nullptr);
+	first->LoadWorldFile(six.c_str());
+	first.reset();
+	Extension second(&obj, &ed, nullptr);
+	CHECK(second.world().maps.size() == 6 && !second.world().maps[5].loaded);
+	for (int i = 0; i < 6; ++i) { second.Handle(); }   // one map a frame
+	CHECK(second.world().maps[5].loaded && second.world().maps[5].loadError.empty());
+}
+
+// A section is discovered once, also when the maps discovered earlier (in a loaded save) were not read yet
+static void testSectionDiscoveredOnce() {
+	const std::string six = writeWorld("six", 6, [](int i) { return i < 3 ? "caves" : "castle"; });
+	std::string saved;
+	for (int run = 0; run < 2; ++run) {
+		newApp("anything");
+		EDITDATA ed = newObject(200, 100);
+		RunObject obj;
+		Extension ext(&obj, &ed, nullptr);
+		int sections = 0;
+		ext.Runtime.onEvent = [&](int id) { sections += id == CondId::OnSectionDiscovered; };
+		ext.SetCurrentMap(_T(""));
+		ext.SetRevealMode(_T("by action only"));
+		ext.LoadWorldFile(six.c_str());
+		if (run == 0) {
+			ext.RevealMap(ext.world().maps[2].name.c_str());
+			ext.Handle();
+			CHECK(sections == 1);
+			saved = ext.ExplorationAsText();
+			continue;
+		}
+		ext.LoadExplorationFromText(saved.c_str());
+		CHECK(!ext.world().maps[2].loaded);
+		ext.RevealMap(ext.world().maps[0].name.c_str());
+		ext.Handle();
+		CHECK(sections == 0);   // the caves were discovered in the save
+		ext.RevealMap(ext.world().maps[4].name.c_str());
+		ext.Handle();
+		CHECK(sections == 1);
+	}
+}
+
 int main() {
 	DarkEdif::Properties::titles = PropId::Titles;
 	testJsonMatchesCpp();
@@ -1340,6 +1544,12 @@ int main() {
 	testSharedWorldReload();
 	testWorldExpressions();
 	testPaintsOnlyWhatChanged();
+	testActionsInsideEvents();
+	testCurrentMapKept();
+	testSaveWithoutWorld();
+	testTiledNamesBeforeLoad();
+	testReadsAfterLoaderIsGone();
+	testSectionDiscoveredOnce();
 	newApp("");   // frees the last shared world
 	for (Extension::Session* s : retiredSessions()) { delete s; }
 	std::printf("%d checks, %d failed\n", checks, failures);

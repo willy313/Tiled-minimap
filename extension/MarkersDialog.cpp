@@ -12,7 +12,7 @@
 #include <vector>
 #pragma comment(lib, "comctl32.lib")
 
-std::uint16_t DarkEdifExt_CreatePinImage(mv* mV);   // Extension.cpp
+std::uint16_t DarkEdifExt_CreatePinImage(mv* mV);   // Windows.cpp
 struct ObjInfo;
 
 namespace {
@@ -57,33 +57,10 @@ const wchar_t* const kShowBy[] = { L"No, only events place it", L"By Tiled class
 // ---------------------------------------------------------------------------------------------------------------------
 // Pictures: read from Fusion's image bank and drawn with our own pixels, so transparency always looks the same.
 
-struct Picture
-{
-	int w = 0, h = 0, hotX = 0, hotY = 0;
-	std::vector<std::uint32_t> px;   // 0xAARRGGBB, straight alpha
-	bool ok() const { return w > 0 && h > 0; }
-};
-
-Picture PinPicture()
-{
-	Picture p;
-	p.w = p.h = MapPin::Size;
-	p.hotX = MapPin::HotX;
-	p.hotY = MapPin::HotY;
-	p.px.resize(p.w * p.h);
-	for (int y = 0; y < p.h; ++y)
-		for (int x = 0; x < p.w; ++x)
-		{
-			const std::uint32_t rgb = MapPin::Pixel(x, y);
-			p.px[y * p.w + x] = rgb == MapPin::Transparent ? 0 : 0xFF000000u | rgb;
-		}
-	return p;
-}
-
 Picture ReadImage(mv* mV, std::uint16_t id)
 {
 	if (id == 0)
-		return PinPicture();
+		return MapPin();
 	Picture p;
 	cSurface locked;
 	if (!mV->mvIdAppli || !LockImageSurface(mV->mvIdAppli, id, locked, (int)LockImageSurfaceMode::ReadBlitOnly))
@@ -266,17 +243,8 @@ std::uint16_t CopyImage(mv* mV, std::uint16_t id)
 	return out != 0 ? out : CopyImageAsBitmap(mV, id);
 }
 
-std::uint32_t Mix(std::uint32_t under, std::uint32_t over, unsigned a)   // a: 0..255 of `over`
-{
-	std::uint32_t out = 0;
-	for (int shift = 0; shift <= 16; shift += 8)
-	{
-		const unsigned u = (under >> shift) & 255, o = (over >> shift) & 255;
-		out |= ((u * (255 - a) + o * a + 127) / 255) << shift;
-	}
-	return out;
-}
-std::uint32_t Rgb(COLORREF c) { return ((std::uint32_t)GetRValue(c) << 16) | ((std::uint32_t)GetGValue(c) << 8) | GetBValue(c); }
+// 0xAARRGGBB, opaque
+std::uint32_t Rgb(COLORREF c) { return 0xFF000000u | ((std::uint32_t)GetRValue(c) << 16) | ((std::uint32_t)GetGValue(c) << 8) | GetBValue(c); }
 
 void Present(HDC dc, const RECT& r, const std::vector<std::uint32_t>& buf)
 {
@@ -302,7 +270,7 @@ void DrawPicture(HDC dc, const RECT& r, const Picture& p, bool checker, COLORREF
 	const int cell = std::max(4, rw / 12);
 	for (int y = 0; y < rh; ++y)
 		for (int x = 0; x < rw; ++x)
-			buf[y * rw + x] = checker ? (((x / cell + y / cell) & 1) ? 0xE6E6E6 : 0xFFFFFF) : Rgb(bg);
+			buf[y * rw + x] = checker ? (((x / cell + y / cell) & 1) ? 0xFFE6E6E6 : 0xFFFFFFFF) : Rgb(bg);
 	if (p.ok())
 	{
 		double s = std::min((double)rw / p.w, (double)rh / p.h);
@@ -316,7 +284,7 @@ void DrawPicture(HDC dc, const RECT& r, const Picture& p, bool checker, COLORREF
 				const int sx = std::min(p.w - 1, (int)(x / s)), sy = std::min(p.h - 1, (int)(y / s));
 				const std::uint32_t c = p.px[sy * p.w + sx];
 				std::uint32_t& d = buf[(oy + y) * rw + ox + x];
-				d = Mix(d, c, c >> 24);
+				d = minimap::over(d, c);
 			}
 		if (hotSpot)
 		{
@@ -350,7 +318,7 @@ void DrawInfoIcon(HDC dc, const RECT& r, COLORREF bg, bool hot, HFONT font)
 		{
 			const double d = std::hypot(x + 0.5 - cx, y + 0.5 - cy);
 			const double cover = std::clamp(rad + 0.5 - d, 0.0, 1.0);
-			buf[y * w + x] = Mix(buf[y * w + x], fill, (unsigned)(cover * 255));
+			buf[y * w + x] = minimap::over(buf[y * w + x], ((std::uint32_t)(cover * 255) << 24) | fill);
 		}
 	Present(dc, r, buf);
 	SetBkMode(dc, TRANSPARENT);
@@ -717,8 +685,8 @@ void EditPicture(State& st)
 	eap.imageIDs = ids;
 	eap.imageTitles = nullptr;
 	eap.options = PictureEditOptions::EditableHotSpot | PictureEditOptions::EditableActionPoint | PictureEditOptions::FixedNumOfImages;
-	eap.defaultImageWidth = MapPin::Size;
-	eap.defaultImageHeight = MapPin::Size;
+	eap.defaultImageWidth = MapPinSize;
+	eap.defaultImageHeight = MapPinSize;
 	if (st.mV->mvEditAnimation(st.edPtr, &eap, st.dlg) != TRUE || eap.numImages < 1 || ids[0] == 0)
 		return;
 	st.pictures.erase(m.imageId);

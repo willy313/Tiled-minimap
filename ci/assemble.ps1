@@ -32,7 +32,7 @@ Get-ChildItem $dst -Include *.vcxproj,*.vcxitems,*.filters,*.rc,*.hpp,*.cpp,*.h 
 
 # Our sources replace the template's
 foreach ($f in "Extension.hpp","Extension.cpp","Actions.cpp","Conditions.cpp","Expressions.cpp","DarkExt.json","LinkIds.hpp","Icon.png",
-    "Common.hpp","MarkerSlots.hpp","MarkersDialog.cpp","Windows.cpp") {
+    "Common.hpp","MarkerSlots.hpp","Picture.hpp","MarkersDialog.cpp","Windows.cpp") {
   Copy-Item (Join-Path $repo "extension\$f") (Join-Path $dst $f) -Force
 }
 Copy-Item (Join-Path $repo "core") (Join-Path $dst "core") -Recurse -Force
@@ -53,7 +53,7 @@ Patch (Join-Path $dst "Edittime.cpp") {
   $e
 } "markers\.Reset\(\)"
 
-# Read the window size and layer scroll (guarded by FUSION_INTERNAL_ACCESS in Extension.cpp); errors-only logging, because
+# Read the window size and layer scroll (guarded by FUSION_INTERNAL_ACCESS in Windows.cpp); errors-only logging, because
 # DarkEdif logs a warning in Surface::CopySection for almost every call.
 Patch (Join-Path $dst ($name + ".Windows.vcxproj")) {
   param($v)
@@ -72,7 +72,7 @@ Patch (Join-Path $dst ($name + ".Shared.vcxitems")) {
 } "core\\render\.cpp"
 
 # The Markers window (MarkersDialog.cpp) keeps its list in EDITDATA, outside DarkEdif's properties. Two hooks in DarkEdif:
-# EnumElts also reports the markers' image IDs (DarkEdifExt_EnumImages, Extension.cpp), so Fusion keeps those images when
+# EnumElts also reports the markers' image IDs (DarkEdifExt_EnumImages, Windows.cpp), so Fusion keeps those images when
 # saving and building; and the "Edit markers..." button, an Edit button outside any property set, opens the window
 # (DarkEdifExt_EditButton) where DarkEdif would do nothing.
 Patch (Join-Path $Sdk "DarkEdif\Lib\Shared\DarkEdif.cpp") {

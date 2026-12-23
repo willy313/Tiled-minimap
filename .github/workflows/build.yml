@@ -50,6 +50,9 @@ jobs:
         run: |
           $sol = (Resolve-Path MMF2Exts).Path + "\"
           msbuild "MMF2Exts\DarkEdif\Tiled Minimap\Tiled Minimap.Windows.vcxproj" /m /v:minimal /p:Configuration="Runtime Unicode" /p:Platform=Win32 /p:SolutionDir="$sol"
+      - name: Add the licences to the download
+        shell: pwsh
+        run: Copy-Item LICENSE, THIRD_PARTY_NOTICES.txt, README.md MMF2Exts\MFX
       - name: List output
         shell: pwsh
         run: Get-ChildItem MMF2Exts\MFX -Recurse | Select-Object FullName, Length

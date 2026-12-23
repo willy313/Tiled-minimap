@@ -66,16 +66,8 @@ void countExplored(World& world, long long& visited, long long& total);
 void countExplored(World& world, int map, long long& visited, long long& total);
 void countSectionExplored(World& world, const std::string& section, long long& visited, long long& total);
 
-// The world rectangle around every discovered tile (Known or Visited). Cached per map by its state version, so cheap to call
-// every frame. False if nothing is discovered.
-class ExploredBounds {
-public:
-	bool get(const World& world, double& x, double& y, double& w, double& h);
-	void clear() { cache_.clear(); }
-
-private:
-	struct Box { unsigned version = ~0u; bool any = false; int tx0 = 0, ty0 = 0, tx1 = 0, ty1 = 0; };
-	std::vector<Box> cache_;
-};
+// The world rectangle around every discovered tile (Known or Visited) of the maps read so far. Cheap enough for every frame.
+// False if nothing is discovered.
+bool discoveredBounds(World& world, double& x, double& y, double& w, double& h);
 
 }  // namespace minimap

@@ -5,6 +5,7 @@
 #include <cstdlib>
 
 #include "../third_party/miniz/miniz.h"
+#include "base64.h"
 #include "reveal.h"
 
 namespace minimap {
@@ -12,41 +13,6 @@ namespace minimap {
 // ------------------------------------------------------------------------------------------------
 // Text helpers
 // ------------------------------------------------------------------------------------------------
-static const char kBase64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-static std::string toBase64(const std::vector<uint8_t>& bytes) {
-	std::string out;
-	out.reserve((bytes.size() + 2) / 3 * 4);
-	for (size_t i = 0; i < bytes.size(); i += 3) {
-		const uint32_t n = (bytes[i] << 16) | ((i + 1 < bytes.size() ? bytes[i + 1] : 0) << 8) | (i + 2 < bytes.size() ? bytes[i + 2] : 0);
-		const size_t chars = bytes.size() - i >= 3 ? 4 : bytes.size() - i + 1;   // no padding
-		for (size_t c = 0; c < chars; ++c) { out += kBase64[(n >> (18 - 6 * c)) & 63]; }
-	}
-	return out;
-}
-
-static bool fromBase64(const std::string& text, std::vector<uint8_t>& bytes) {
-	static const struct Table {
-		int8_t value[256];
-		Table() {
-			std::fill(value, value + 256, (int8_t)-1);
-			for (int i = 0; i < 64; ++i) { value[(uint8_t)kBase64[i]] = (int8_t)i; }
-		}
-	} table;
-	bytes.clear();
-	bytes.reserve(text.size() * 3 / 4);
-	uint32_t buffer = 0;
-	int bits = 0;
-	for (char c : text) {
-		const int v = table.value[(uint8_t)c];
-		if (v < 0) { return false; }
-		buffer = (buffer << 6) | (uint32_t)v;
-		bits += 6;
-		if (bits >= 8) { bits -= 8; bytes.push_back((uint8_t)(buffer >> bits)); }
-	}
-	return true;
-}
-
 static std::string escape(const std::string& s) {
 	std::string out;
 	for (char c : s) {
@@ -75,7 +41,7 @@ static std::vector<std::string> split(const std::string& s, char sep) {   // kee
 // ------------------------------------------------------------------------------------------------
 // Tiles
 // ------------------------------------------------------------------------------------------------
-// TMM3: the TileGrid bytes (four tiles a byte, 2 bits each, the first tile in the lowest bits), compressed with zlib, then base64
+// The TileGrid bytes (four tiles a byte, 2 bits each, the first tile in the lowest bits), compressed with zlib, then base64
 static std::string encodeTiles(const TileGrid& tiles) {
 	const std::vector<uint8_t>& packed = tiles.bytes();
 	mz_ulong size = mz_compressBound((mz_ulong)packed.size());
@@ -94,20 +60,6 @@ static bool decodeTiles(const std::string& text, size_t count, TileGrid& tiles) 
 	if (!tiles.setBytes(std::move(packed), count)) { return false; }
 	for (size_t t = 0; t < count; ++t) { if (tiles.get(t) > Visited) { tiles.set(t, Visited); } }   // 3 is no Reveal value
 	return true;
-}
-
-// TMM2 (older saves): run-length bytes (state | (run length - 1) << 2), then base64
-static bool decodeRuns(const std::string& text, size_t count, TileGrid& tiles) {
-	std::vector<uint8_t> runs;
-	if (!fromBase64(text, runs)) { return false; }
-	tiles.assign(count, Hidden);
-	size_t t = 0;
-	for (uint8_t b : runs) {
-		const size_t n = (size_t)(b >> 2) + 1;
-		if (t + n > count) { return false; }
-		for (const size_t end = t + n; t < end; ++t) { tiles.set(t, (uint8_t)std::min(b & 3, (int)Visited)); }
-	}
-	return t == count;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -132,14 +84,13 @@ std::string saveState(World& world, const Markers& markers) {
 		for (const auto& s : st.solidOverrides) { out += ";S," + name + "," + std::to_string(s.first) + "," + (s.second ? "1" : "0"); }
 		for (const auto& o : st.objectMarkers) { out += ";O," + name + "," + std::to_string(o.first) + "," + escape(o.second); }
 	}
-	for (const MarkerRule& r : markers.rules) { out += ";T," + std::to_string(r.matchBy) + "," + escape(r.value) + "," + escape(r.marker); }
-	for (const auto& v : markers.visibility) { out += ";V," + escape(v.first) + "," + std::to_string((int)v.second); }
+	for (const MarkerRule& r : markers.changedRules) { out += ";T," + std::to_string(r.matchBy) + "," + escape(r.value) + "," + escape(r.marker); }
 	for (const std::string& m : markers.invisible) { out += ";H," + escape(m) + ",1"; }
 	return out;
 }
 
 // R,<map name>,<cols>x<rows>,<flags>,<tiles>
-static void loadMapItem(World& world, int map, const std::vector<std::string>& f, bool runs, std::string& warning) {
+static void loadMapItem(World& world, int map, const std::vector<std::string>& f, std::string& warning) {
 	MapState& st = world.states[map];
 	const Map& r = world.maps[map];
 	const int flags = std::atoi(f[3].c_str());
@@ -152,7 +103,7 @@ static void loadMapItem(World& world, int map, const std::vector<std::string>& f
 		const size_t count = sizeOk ? (size_t)cols * rows : 0;
 		if (!st.tiles.empty() && (cols != r.cols || rows != r.rows)) {   // the map was read, and is not the size it had
 			warning += "Map '" + r.name + "' changed size; its discovered tiles were dropped. ";
-		} else if (!sizeOk || !(runs ? decodeRuns(f[4], count, tiles) : decodeTiles(f[4], count, tiles))) {
+		} else if (!sizeOk || !decodeTiles(f[4], count, tiles)) {
 			warning += "Map '" + r.name + "': its discovered tiles could not be read. ";
 		} else if (!st.tiles.empty()) {   // the map was read: apply now
 			st.tiles.swap(tiles);
@@ -169,26 +120,20 @@ static void loadMapItem(World& world, int map, const std::vector<std::string>& f
 bool loadState(World& world, Markers& markers, const std::string& text, std::string& warning) {
 	warning.clear();
 	const std::vector<std::string> items = split(text, ';');
-	const bool runs = items[0] == "TMM2";
-	if (!runs && items[0] != "TMM3") { return false; }
+	if (items[0] != "TMM3") { return false; }
 	resetReveal(world);
 	markers.invisible.clear();   // markers made invisible are part of the game's state, like the rest
 	for (size_t i = 1; i < items.size(); ++i) {
 		const std::vector<std::string> f = split(items[i], ',');
 		if (f.size() < 3) { continue; }
-		if (f[0] == "T" && f.size() >= 4) { markers.setRule(std::atoi(f[1].c_str()) == 1 ? 1 : 0, unescape(f[2]), unescape(f[3])); continue; }
+		if (f[0] == "T" && f.size() >= 4) { markers.changeRule(std::atoi(f[1].c_str()) == 1 ? 1 : 0, unescape(f[2]), unescape(f[3])); continue; }
 		if (f[0] == "H") { markers.invisible.insert(lowerCase(unescape(f[1]))); continue; }
-		if (f[0] == "V") {
-			const int v = std::atoi(f[2].c_str());
-			if (v >= 0 && v <= 4) { markers.visibility[unescape(f[1])] = (MarkerVisibility)v; }
-			continue;
-		}
 		if (f.size() < 4) { continue; }
 		const int map = world.findMap(unescape(f[1]));
 		if (map < 0) { warning += "Map '" + unescape(f[1]) + "' is not in the world. "; continue; }
 		if (f[0] == "S") { world.setObjectSolid(map, std::atoi(f[2].c_str()), f[3] == "1"); }
 		else if (f[0] == "O") { world.setObjectMarker(map, std::atoi(f[2].c_str()), unescape(f[3])); }
-		else if (f[0] == "R") { loadMapItem(world, map, f, runs, warning); }
+		else if (f[0] == "R") { loadMapItem(world, map, f, warning); }
 		world.touch(map);
 	}
 	return true;

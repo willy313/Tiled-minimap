@@ -1,11 +1,39 @@
 // The tests' version of extension/Windows.cpp: the mock's image bank and frame (see DarkEdif.hpp).
 #include "Common.hpp"
 #include <algorithm>
+#include <fstream>
 
 using minimap::PixelBox;
 
+bool Extension::ReadFile(const std::string& path, std::string& out)
+{
+	std::ifstream f(path, std::ios::binary | std::ios::ate);
+	if (!f)
+		return false;
+	const std::streamoff size = f.tellg();
+	if (size < 0)
+		return false;
+	out.resize((std::size_t)size);
+	f.seekg(0);
+	return size == 0 || (bool)f.read(&out[0], size);
+}
+
+std::string Extension::FrameName() { return rhPtr->get_App()->get_Frame()->get_name(); }
+
+void Extension::GetWindowPosition(int& wx, int& wy)
+{
+	wx = rhPtr->get_WindowX();
+	wy = rhPtr->get_WindowY();
+}
+
+void Extension::GetWindowSize(int& w, int& h)
+{
+	w = rhPtr->rh3.rh3WindowSx;
+	h = rhPtr->rh3.rh3WindowSy;
+}
+
 // The mock's image bank: pixels as DarkEdif ColorRGB (0xFFBBGGRR); 0 and magenta are transparent. Hot spot in the middle.
-bool Extension::ReadBankImage(std::uint16_t imageId, Session::Picture& pic)
+bool Extension::ReadBankImage(std::uint16_t imageId, Picture& pic)
 {
 	const auto surf = DarkEdif::Surface::CreateFromImageBankID(rhPtr, imageId, true, false);
 	if (!surf)

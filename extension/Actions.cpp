@@ -37,14 +37,16 @@ void Extension::LoadWorldFile(const TCHAR* path)
 	if (session->world.isLoaded() && session->worldPath == p)
 		return AttachWorld(true);
 	std::string error;
-	session->world.names = startNames;
+	++session->replaced;
+	session->world.names = tiledNames;
 	session->world.compressPictures = compressBackground;
 	session->reportedMapErrors.clear();
 	session->reportedPictureErrors.clear();
 	session->worldPath.clear();
 	session->lastDiscoveredMap.clear();
 	session->lastDiscoveredSection.clear();
-	const bool loaded = session->world.load(p, [this](const std::string& f, std::string& out) { return ReadFile(f, out); }, error);
+	session->enteredSection.clear();
+	const bool loaded = session->world.load(p, &Extension::ReadFile, error);
 	if (loaded)
 		session->worldPath = p;
 	else
@@ -55,18 +57,18 @@ void Extension::LoadWorldFile(const TCHAR* path)
 void Extension::SetCurrentMap(const TCHAR* name)
 {
 	const std::string n = U8(name);
-	mapMode = MapMode::ByAction;
-	if (n.empty())
-		return SetCurrentMapIndex(-1);
-	if (!world().isLoaded())
+	int map = -1;   // the whole world
+	if (!n.empty() && world().isLoaded())
 	{
-		currentMapName = n;   // found when the world is loaded
-		return;
+		map = world().findMap(n);
+		if (map < 0)
+			return SetError("Set current map: there is no map called '" + n + "' in the world.");
 	}
-	const int r = world().findMap(n);
-	if (r < 0)
-		return SetError("Set current map: there is no map called '" + n + "' in the world.");
-	SetCurrentMapIndex(r);
+	currentMapByAction = true;
+	if (!world().isLoaded())
+		currentMapName = n;   // found when the world is loaded
+	else
+		SetCurrentMapIndex(map);
 }
 
 ///
@@ -90,7 +92,7 @@ void Extension::AddMarkerOnTiledObjects(const TCHAR* matchBy, const TCHAR* value
 		return SetError("Add marker on Tiled objects: match by \"class\" or \"name\".");
 	if (U8(value).empty())
 		return SetError("Add marker on Tiled objects: give the class or name to match.");
-	session->markers.setRule(by, U8(value), U8(marker));
+	session->markers.changeRule(by, U8(value), U8(marker));
 }
 
 void Extension::ChangeTiledObjectMarker(int id, const TCHAR* marker, const TCHAR* map)
@@ -98,14 +100,6 @@ void Extension::ChangeTiledObjectMarker(int id, const TCHAR* marker, const TCHAR
 	const int r = MapParam(map, "Change marker on Tiled object");
 	if (r >= 0 && CheckObject(r, id, "Change marker on Tiled object"))
 		world().setObjectMarker(r, id, U8(marker));
-}
-
-void Extension::SetPlayerObject(RunObject* object, const TCHAR* marker)
-{
-	playerFixed = object ? Runtime.FixedFromRunObjPtr(object) : 0;
-	playerMarker = U8(marker);   // as given (MarkerNameAtMinimapPos$ gives it back); matched ignoring letter case
-	explorer.invalidate();
-	UpdateObjects();   // conditions and expressions of the same event see the new position
 }
 
 // Fusion runs an action with an object parameter once for each selected instance: one marker per instance.
@@ -135,6 +129,14 @@ void Extension::RemoveMarkerFromFusionObject(RunObject* object)
 /// REVEAL
 ///
 
+void Extension::SetPlayerObject(RunObject* object, const TCHAR* marker)
+{
+	playerFixed = object ? Runtime.FixedFromRunObjPtr(object) : 0;
+	playerMarker = U8(marker);   // as given (MarkerNameAtMinimapPos$ gives it back); matched ignoring letter case
+	explorer.invalidate();
+	UpdateObjects();   // conditions and expressions of the same event see the new position
+}
+
 void Extension::RevealMap(const TCHAR* map)
 {
 	const int r = MapParam(map, "Reveal map");
@@ -149,7 +151,7 @@ void Extension::ResetExploration()
 {
 	minimap::resetReveal(world());
 	session->markers.invisible.clear();   // a new game: every marker drawn again
-	ForEachMinimap([](Extension& e) { e.ExplorationReplaced(); });
+	ReplaceExploration();
 	session->lastDiscoveredMap.clear();
 	session->lastDiscoveredSection.clear();
 }
@@ -193,6 +195,7 @@ void Extension::ShowTiledLayersAsRoomBackground(const TCHAR* layers)
 {
 	style.tileBackground = true;
 	const std::string names = U8(layers);
+	tiledNames.backgroundLayers = names;
 	if (names != world().names.backgroundLayers)
 	{
 		world().names.backgroundLayers = names;
@@ -227,18 +230,22 @@ void Extension::SetMinimapBackground(int color, int opacity)
 /// TILED PROPERTIES
 ///
 
-// The maps are read again with the new names; what was discovered is kept.
-void Extension::TiledNamesChanged()
+// Kept for the next world this object loads. The maps of this world are read again; what was discovered is kept.
+void Extension::AssignTiledName(std::string minimap::PropertyNames::* name, const TCHAR* value)
 {
+	tiledNames.*name = U8(value);
+	if (world().names.*name == tiledNames.*name)
+		return;
+	world().names.*name = tiledNames.*name;
 	world().forgetMaps();
-	ForEachMinimap([](Extension& e) { e.renderer.clear(); e.explorer.invalidate(); });
+	ForEachMinimap([](Extension& e) { e.explorer.invalidate(); });
 }
 
-void Extension::AssignTiledCollisionLayers(const TCHAR* names) { world().names.collisionLayers = U8(names); TiledNamesChanged(); }
-void Extension::AssignTiledCollisionObjectProperty(const TCHAR* name) { world().names.solidObject = U8(name); TiledNamesChanged(); }
-void Extension::AssignSectionProperty(const TCHAR* name) { world().names.section = U8(name); TiledNamesChanged(); }
-void Extension::AssignFillColourProperty(const TCHAR* name) { world().names.fillColor = U8(name); TiledNamesChanged(); }
-void Extension::AssignOutlineColourProperty(const TCHAR* name) { world().names.outlineColor = U8(name); TiledNamesChanged(); }
+void Extension::AssignTiledCollisionLayers(const TCHAR* names) { AssignTiledName(&minimap::PropertyNames::collisionLayers, names); }
+void Extension::AssignTiledCollisionObjectProperty(const TCHAR* name) { AssignTiledName(&minimap::PropertyNames::solidObject, name); }
+void Extension::AssignSectionProperty(const TCHAR* name) { AssignTiledName(&minimap::PropertyNames::section, name); }
+void Extension::AssignFillColourProperty(const TCHAR* name) { AssignTiledName(&minimap::PropertyNames::fillColor, name); }
+void Extension::AssignOutlineColourProperty(const TCHAR* name) { AssignTiledName(&minimap::PropertyNames::outlineColor, name); }
 
 void Extension::SetObjectSolid(int id, const TCHAR* map, bool solid, const char* what)
 {
@@ -328,6 +335,8 @@ void Extension::SaveExploration(const TCHAR* path)
 	const std::tstring p = path ? path : _T("");
 	if (p.empty())
 		return SetError("Save exploration: give a file path.");
+	if (!world().isLoaded())   // there is nothing to save: an older save in that file must stay
+		return SetError("Save exploration: no world is loaded.");
 	// Written next to the file, then put in its place: if the game stops while saving, the last save is still whole
 	std::error_code ec;
 	const std::filesystem::path file(p), part(p + _T(".part"));
@@ -359,10 +368,12 @@ void Extension::LoadExplorationFromText(const TCHAR* text) { LoadExplorationText
 
 void Extension::LoadExplorationText(const std::string& text)
 {
+	if (!world().isLoaded())
+		return SetError("Load exploration: no world is loaded. Load the world file first.");
 	std::string warning;
 	if (!minimap::loadState(world(), session->markers, text, warning))
 		return SetError("Load exploration: this is not a saved exploration (from Save exploration or Get exploration as text).");
 	if (!warning.empty())
 		SetError("Load exploration: " + warning);
-	ForEachMinimap([](Extension& e) { e.ExplorationReplaced(); });   // loaded maps do not fire "On map discovered"
+	ReplaceExploration();   // loaded maps do not fire "On map discovered"
 }

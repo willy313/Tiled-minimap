@@ -54,10 +54,14 @@ public:
 	std::vector<MarkerRule> rules;                         // in the order they were given; the first match wins
 	std::map<std::string, MarkerVisibility> visibility;   // by lower-case marker name; SpotDiscovered when not set
 	std::set<std::string> invisible;                       // lower-case names made invisible by 'Make marker invisible'
-	unsigned version = 0;                                  // bump after changing the rules
+	// What the game changed in `rules` (changeRule), in order; a blank marker: it removed the rule. Saves store only these, so
+	// rules changed in the Markers window later also count for older saves.
+	std::vector<MarkerRule> changedRules;
 
-	// Adds a rule, or replaces the one with the same match. A blank marker removes it.
+	// Adds a rule, or replaces the one with the same match. A blank marker removes it. setRule: from the Markers window;
+	// changeRule: by the game.
 	void setRule(int matchBy, const std::string& value, const std::string& marker);
+	void changeRule(int matchBy, const std::string& value, const std::string& marker);
 	MarkerVisibility visibilityOf(const std::string& marker) const;
 	// The marker a rule gives a Tiled object, or null.
 	const std::string* markerOf(const TiledObject& o) const;
@@ -65,13 +69,18 @@ public:
 	std::string shownMarker(const World& world, int map, const TiledObject& o) const;
 
 	// Markers to draw in the minimap, bottom first: Tiled objects, then `placed` in their order (the player last, on top).
-	// `margin`: how far outside the minimap (in pixels) a picture can still be partly visible.
+	// Only maps read so far count (World::readNextMap reads the others soon). `margin`: how far outside the minimap (in pixels) a picture can still be partly visible.
 	void collect(World& world, const View& view, double margin, const std::vector<PlacedMarker>& placed, std::vector<MarkerToDraw>& out);
 
 private:
-	struct Matched { int map; size_t object; std::string marker; };
-	std::vector<Matched> matched_;                         // Tiled objects that a rule gives a marker
-	unsigned matchedVersion_ = ~0u, matchedMaps_ = ~0u;
+	struct Matched {
+		int map; size_t object; std::string marker;
+		bool operator<(const Matched& o) const { return map != o.map ? map < o.map : object < o.object; }
+	};
+	void matchRules(const World& world);
+	std::vector<Matched> matched_;                         // Tiled objects that a rule gives a marker, sorted
+	bool rulesChanged_ = false;                            // since matched_ was made
+	unsigned matchedMaps_ = ~0u;                           // World::mapsRead when it was made
 };
 
 }  // namespace minimap

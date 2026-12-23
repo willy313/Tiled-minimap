@@ -8,9 +8,9 @@
 			"Name": "Tiled Minimap",
 			"Author": "Tiled Minimap",
 			"Comment": "Draws an overview map of a Tiled world, revealed as the player explores",
-			"Copyright": "MIT",
+			"Copyright": "Public domain (see LICENSE)",
 			"Help": "",
-			"URL": "https://www.mapeditor.org/"
+			"URL": ""
 		},
 		"ActionMenu": [
 			"Separator",
@@ -62,19 +62,20 @@
 				],
 				[
 					6,
-					"Set player object"
-				],
-				[
-					7,
 					"Add marker on Fusion object"
 				],
 				[
-					8,
+					7,
 					"Remove marker from Fusion object"
 				]
 			],
 			[
 				"Exploration",
+				[
+					8,
+					"Set player object"
+				],
+				"Separator",
 				[
 					9,
 					"Reveal map"
@@ -565,19 +566,6 @@
 				]
 			},
 			{
-				"Title": "Set player object to %0, marker %1",
-				"Parameters": [
-					[
-						"Object",
-						"Player object"
-					],
-					[
-						"Text",
-						"Marker name (e.g. player; blank = none)"
-					]
-				]
-			},
-			{
 				"Title": "Add marker %0 on %1",
 				"Parameters": [
 					[
@@ -596,6 +584,19 @@
 					[
 						"Object",
 						"Object"
+					]
+				]
+			},
+			{
+				"Title": "Set player object to %0, marker %1",
+				"Parameters": [
+					[
+						"Object",
+						"Player object"
+					],
+					[
+						"Text",
+						"Marker name (e.g. player; blank = none)"
 					]
 				]
 			},

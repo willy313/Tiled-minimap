@@ -1,9 +1,10 @@
-// Everything that only works with Fusion's Windows runtime and editor: reading images of the image bank, putting the minimap
-// on the frame, and the hooks Fusion and DarkEdif call. The rest of the extension is portable C++ on DarkEdif. A port to
+// Everything that only works with Fusion's Windows runtime and editor: reading files, the frame's name and window, images of
+// the image bank, putting the minimap on the frame, and the hooks Fusion and DarkEdif call. The rest of the extension is portable C++ on DarkEdif. A port to
 // another runtime gives these functions a version of its own (the tests use tests/mock/Platform.cpp).
 #include "Common.hpp"
 #ifdef _WIN32
 #include <algorithm>
+#include <fstream>
 
 using minimap::PixelBox;
 
@@ -28,10 +29,79 @@ void FusionAPI EndApp(mv* mV, CRunApp* app)
 	}
 }
 
+// A path inside the folder Windows gives programs for their temporary files, where Fusion extracts embedded files
+static bool IsTemporary(const std::wstring& path)
+{
+	wchar_t folder[MAX_PATH + 1] = {}, full[MAX_PATH + 1] = {}, file[MAX_PATH + 1] = {};
+	const DWORD length = GetTempPathW(MAX_PATH, folder);
+	if (length == 0 || length > MAX_PATH || !GetLongPathNameW(folder, full, MAX_PATH) || !GetLongPathNameW(path.c_str(), file, MAX_PATH))
+		return false;
+	return _wcsnicmp(file, full, wcslen(full)) == 0;
+}
+
+// Fusion finds the file: the path itself, or a temporary copy of a file embedded in the EXE, which is deleted again after
+// reading (a world can have hundreds of maps). Never told to delete anything but such a copy.
+bool Extension::ReadFile(const std::string& utf8Path, std::string& out)
+{
+	mv* const mV = Edif::SDK->mV;
+	const std::wstring path = DarkEdif::UTF8ToWide(utf8Path);
+	if (path.empty() || path.size() > MAX_PATH)
+		return false;
+	std::wstring found(MAX_PATH + 1, L'\0');
+	if (!mV->mvGetFileW(path.c_str(), &found[0], 0))
+		return false;
+	found.resize(wcslen(found.c_str()));
+	bool ok = false;
+	{
+		std::ifstream f(found.c_str(), std::ios::binary | std::ios::ate);
+		const std::streamoff size = f ? (std::streamoff)f.tellg() : -1;
+		if (size >= 0)
+		{
+			out.resize((std::size_t)size);   // read straight into `out`: no second copy of the file in memory
+			f.seekg(0);
+			ok = size == 0 || (bool)f.read(&out[0], size);
+		}
+	}
+	const bool ownFile = _wcsicmp(found.c_str(), path.c_str()) == 0 || GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
+	if (!ownFile && IsTemporary(found))
+		mV->mvReleaseFileW(path.c_str());
+	return ok;
+}
+
+std::string Extension::FrameName()
+{
+#ifdef FUSION_INTERNAL_ACCESS
+	if (rhPtr && rhPtr->get_App() && rhPtr->get_App()->get_Frame())
+		return DarkEdif::TStringToUTF8(rhPtr->get_App()->get_Frame()->get_name());
+#endif
+	return std::string();
+}
+
+// Where the window is in the frame. The minimap is drawn at (object position - window position) on every layer: Fusion
+// itself moves the objects of a layer with a scroll coefficient other than 1 as the window scrolls (a HUD layer's
+// objects keep the same distance to the window's corner), so the layer's coefficient must not be applied again here.
+void Extension::GetWindowPosition(int& wx, int& wy)
+{
+	wx = rhPtr ? rhPtr->get_WindowX() : 0;
+	wy = rhPtr ? rhPtr->get_WindowY() : 0;
+}
+
+void Extension::GetWindowSize(int& w, int& h)
+{
+	w = 640; h = 480;
+#ifdef FUSION_INTERNAL_ACCESS
+	if (rhPtr && rhPtr->rh3.rh3WindowSx > 0 && rhPtr->rh3.rh3WindowSy > 0)
+	{
+		w = rhPtr->rh3.rh3WindowSx;
+		h = rhPtr->rh3.rh3WindowSy;
+	}
+#endif
+}
+
 // An image of Fusion's image bank: its pixels with straight alpha, and its hot spot. A software copy with an alpha channel is
 // made first (DarkEdif's CreateFromImageBankID loses the alpha channel). Images without alpha get alpha 0 on their
 // transparent colour.
-bool Extension::ReadBankImage(std::uint16_t imageId, Session::Picture& pic)
+bool Extension::ReadBankImage(std::uint16_t imageId, Picture& pic)
 {
 #ifdef FUSION_INTERNAL_ACCESS
 	cSurface locked;
@@ -188,26 +258,27 @@ std::uint16_t DarkEdifExt_CreatePinImage(mv* mV)
 {
 	if (!mV || !mV->mvIdAppli)
 		return 0;
-	constexpr int stride = MapPin::Size * 3;   // 24-bit rows; 48 bytes is already a multiple of 4
-	std::vector<std::uint8_t> dib(sizeof(BITMAPINFOHEADER) + stride * MapPin::Size);
+	const Picture pin = MapPin();
+	constexpr int stride = MapPinSize * 3;   // 24-bit rows; 48 bytes is already a multiple of 4
+	std::vector<std::uint8_t> dib(sizeof(BITMAPINFOHEADER) + stride * MapPinSize);
 	BITMAPINFOHEADER& h = *(BITMAPINFOHEADER*)dib.data();
 	h.biSize = sizeof(BITMAPINFOHEADER);
-	h.biWidth = MapPin::Size;
-	h.biHeight = MapPin::Size;   // bottom-up rows
+	h.biWidth = MapPinSize;
+	h.biHeight = MapPinSize;   // bottom-up rows
 	h.biPlanes = 1;
 	h.biBitCount = 24;
 	h.biCompression = BI_RGB;
-	h.biSizeImage = stride * MapPin::Size;
-	for (int y = 0; y < MapPin::Size; ++y)
-		for (int x = 0; x < MapPin::Size; ++x)
+	h.biSizeImage = stride * MapPinSize;
+	for (int y = 0; y < MapPinSize; ++y)
+		for (int x = 0; x < MapPinSize; ++x)
 		{
-			const std::uint32_t rgb = MapPin::Pixel(x, y);
-			std::uint8_t* p = dib.data() + sizeof(BITMAPINFOHEADER) + (MapPin::Size - 1 - y) * stride + x * 3;
+			const std::uint32_t c = pin.px[y * MapPinSize + x], rgb = c >> 24 ? c : 0xFF00FF;   // magenta: transparent
+			std::uint8_t* p = dib.data() + sizeof(BITMAPINFOHEADER) + (MapPinSize - 1 - y) * stride + x * 3;
 			p[0] = rgb & 255; p[1] = (rgb >> 8) & 255; p[2] = (rgb >> 16) & 255;   // BGR
 		}
 	Img img = {};
-	img.imgXSpot = MapPin::HotX;
-	img.imgYSpot = MapPin::HotY;
+	img.imgXSpot = pin.hotX;
+	img.imgYSpot = pin.hotY;
 	const DWORD id = DibToImageEx((Appli*)mV->mvIdAppli, &img, &h, RGB(255, 0, 255), 0);
 	return id > 0 && id < 0xFFFF ? (std::uint16_t)id : 0;
 }

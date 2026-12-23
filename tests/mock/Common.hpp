@@ -54,7 +54,6 @@ namespace DarkEdif {
 	enum class BlitOptions { None = 0, AntiAliasing = 1, CopyAlpha = 2 };
 	inline std::string TStringToUTF8(std::string_view s) { return std::string(s); }
 	inline std::string UTF8ToTString(std::string_view s) { return std::string(s); }
-	inline std::string MakePathUnembeddedIfNeeded(const Extension*, std::string_view p) { return std::string(p); }
 	namespace MsgBox { template <class... A> void Error(const TCHAR*, const TCHAR*, A...) {} }
 	struct CollisionMask {};
 

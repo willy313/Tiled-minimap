@@ -271,12 +271,12 @@ read and revealed (`tools/bench/run.sh`; markers and the copy into Fusion's fram
 
 | | Earlier versions | Now |
 | --- | --- | --- |
-| Pause map 1280 x 720, whole world, nothing moves | 30 ms | 0 ms |
-| Pause map 1280 x 720, panning | 19 ms | 0.4 ms (worst 2 ms) |
-| Pause map 1280 x 720, zooming in | 29 ms (worst 52 ms) | 13 ms (worst 45 ms, the first time a block size is used) |
-| HUD minimap 800 x 600 following the player | 0.4 to 0.8 ms | 0.25 to 0.3 ms |
-| First picture of the whole world | 264 ms | 27 ms |
-| Memory for the picture, pause map | 23 to 26 MB | 3.5 to 6.6 MB |
+| Pause map 1280 x 720, whole world, nothing moves | 55 ms | 0 ms |
+| Pause map 1280 x 720, panning | 28 ms | 0.7 ms (worst 2 ms) |
+| Pause map 1280 x 720, zooming in | 41 ms (worst 98 ms) | 22 ms (worst 92 ms, the first time a block size is used) |
+| HUD minimap 800 x 600 following the player | 0.2 to 0.7 ms | 0.06 to 0.09 ms |
+| First picture of the whole world | 659 ms | 45 ms |
+| Memory for the picture, pause map | 11 to 32 MB | 3.5 to 7.1 MB |
 
 ## Errors
 

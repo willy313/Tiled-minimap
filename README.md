@@ -48,7 +48,8 @@ Other words:
 - A **marker** is a named picture (a map pin until it is given one). Markers show Tiled objects (*Add marker on Tiled objects by
   class or name*, in every map), Fusion objects (*Add marker on Fusion object*, one marker per instance, following it) and the
   player. *Add marker on Tiled objects by class or name* is a rule: it also covers maps not read yet; running it again for the
-  same class or name replaces the marker, and a blank marker name removes the rule.
+  same class or name replaces the marker, and a blank marker name removes the rule. An object that matches a rule by name and
+  one by class shows the marker of its name.
 - *Change marker on one Tiled object* gives one Tiled object (by its ID) another marker: a chest shown as `chest closed` becomes
   `chest open`, and a blank name hides it. `MarkerNameOfTiledObject$(` gives the marker an object shows.
 - **Collisions** stop sight and are drawn as the rooms' edges. Fixed collisions come from the collision Tiled layers; ones that can
@@ -301,7 +302,8 @@ tests/run_ext.sh
 player, opens doors and changes the style at random for 60000 frames, and checks after each that the minimap painted only
 where something changed is exactly the one painted from scratch; `MINIMAP_LONG_TESTS=1 tests/run.sh` runs it 20 times longer.
 `run_ext.sh` compiles the real `extension/*.cpp` against a
-small DarkEdif mock (`tests/mock/`), checks every C++ signature against `DarkExt.json`, and draws into a mock frame.
+small DarkEdif mock (`tests/mock/`), checks every C++ signature against `DarkExt.json`, and draws into a mock frame. One test
+plays random games: every action, also from inside events, frames that end and restarts (`MINIMAP_LONG_TESTS=1`: 100 games).
 `extension/DarkExt.json`, `extension/LinkIds.hpp` and the `Link...` lines in `extension/Extension.cpp` are generated: edit the tables in
 `extension/gen_ext_json.py` and run it. Ids follow the menu order. When a version is released, `python3 extension/gen_ext_json.py --freeze`
 writes `extension/released_ids.json`; from then on released ids never change (the generator stops if one is removed or renamed),

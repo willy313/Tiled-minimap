@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <map>
+#include <set>
 #include <sstream>
 
 #include "../core/markers.h"
@@ -571,10 +572,10 @@ static void testSavedRules() {
 		m.setRule(MarkerRule::Name, "door", "Door");
 		return m;
 	};
-	const auto same = [](const Markers& a, const Markers& b) {
-		bool ok = a.rules.size() == b.rules.size();
-		for (size_t i = 0; ok && i < a.rules.size(); ++i) { ok = a.rules[i].matchBy == b.rules[i].matchBy && a.rules[i].value == b.rules[i].value && a.rules[i].marker == b.rules[i].marker; }
-		return ok;
+	const auto rulesOf = [](const Markers& k) {   // their order does not matter
+		std::set<std::string> out;
+		for (const MarkerRule& r : k.rules) { out.insert(std::to_string(r.matchBy) + " " + r.value + " " + r.marker); }
+		return out;
 	};
 	Markers m = window();
 	CHECK(saveState(w, m) == "TMM3");
@@ -583,10 +584,18 @@ static void testSavedRules() {
 	m.changeRule(MarkerRule::Name, "boss", "Boss");
 	m.changeRule(MarkerRule::Name, "Boss", "Boss 2");   // replaces it
 	m.changeRule(MarkerRule::Name, "door", "");
-	m.changeRule(MarkerRule::Name, "door", "Gate");     // removed and added again: now the last rule
+	m.changeRule(MarkerRule::Name, "door", "Gate");     // removed and added again
+	const std::set<std::string> wanted = { "1 boss Boss 2", "1 door Gate" };
 	Markers m2 = window();
-	CHECK(loadState(w, m2, saveState(w, m), warning) && same(m, m2) && m2.rules.size() == 2 && m2.rules[0].marker == "Boss 2" && m2.rules[1].marker == "Gate");
+	CHECK(loadState(w, m2, saveState(w, m), warning) && rulesOf(m2) == rulesOf(m) && rulesOf(m) == wanted);
 	CHECK(saveState(w, m2) == saveState(w, m));
+	// An object that matches by name and by class shows the marker of its name, whichever rule came first
+	TiledObject door;
+	door.name = "Door"; door.className = "chest";
+	m.changeRule(MarkerRule::Class, "chest", "Box");
+	CHECK(*m.markerOf(door) == "Gate");
+	m.changeRule(MarkerRule::Name, "door", "");
+	CHECK(*m.markerOf(door) == "Box");
 }
 
 // Another world with fewer objects (or none that can be read): nothing kept from the old one may be used

@@ -21,7 +21,8 @@ enum class MarkerVisibility {
 	Hidden = 4,          // never
 };
 
-// 'Add marker on Tiled objects by class or name': Tiled objects whose class (or name) is `value` show `marker`.
+// 'Add marker on Tiled objects by class or name': Tiled objects whose class (or name) is `value` show `marker`. A rule for the
+// object's name counts before one for its class.
 struct MarkerRule {
 	enum MatchBy { Class = 0, Name = 1 };
 	int matchBy = Class;
@@ -51,10 +52,10 @@ struct MarkerToDraw {
 
 class Markers {
 public:
-	std::vector<MarkerRule> rules;                         // in the order they were given; the first match wins
+	std::vector<MarkerRule> rules;                         // one for each class and name
 	std::map<std::string, MarkerVisibility> visibility;   // by lower-case marker name; SpotDiscovered when not set
 	std::set<std::string> invisible;                       // lower-case names made invisible by 'Make marker invisible'
-	// What the game changed in `rules` (changeRule), in order; a blank marker: it removed the rule. Saves store only these, so
+	// What the game changed in `rules` (changeRule), one for each class and name; a blank marker: it removed the rule. Saves store only these, so
 	// rules changed in the Markers window later also count for older saves.
 	std::vector<MarkerRule> changedRules;
 

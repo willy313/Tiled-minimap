@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <functional>
+#include <random>
 #include <set>
 #include <sstream>
 
@@ -1525,6 +1526,162 @@ static void testSectionDiscoveredOnce() {
 	}
 }
 
+// A game that does everything at random: every action, also from inside the events that the extension runs; two minimaps;
+// frames that end (the objects are destroyed and made again) and restarts. After each frame the minimap, painted only where
+// something changed, must be the one painted from scratch, and the events must keep to their rules.
+// MINIMAP_LONG_TESTS=1 tests/run_ext.sh: 100 runs instead of 6
+static void testRandomGame() {
+	const std::string folder = std::string(std::getenv("TMPDIR") ? std::getenv("TMPDIR") : "/tmp");
+	const std::string worlds[] = { "data/test.world", "data/test.world", "data/tiles/tiles.world", "data/a.tmx", "data/maze/maze.world", "data/empty.world", "no such.world",
+		writeWorld("sections", 12, [](int i) { return "section " + std::to_string(i / 3); }) };
+	const std::string mapNames[] = { "", "a", "b", "c", "d", "e", "nowhere", "sections_a_map_with_quite_a_long_name_4" };
+	const std::string markers[] = { "", "chest", "door", "player", "Unknown" };
+	const std::string values[] = { "chest", "door", "Door", "Save", "" };
+	const std::string details[] = { "tiles with collisions", "tiles without collisions", "screens" };
+	const std::string modes[] = { "as visited", "sight", "by action only" };
+	const std::string layers[] = { "", "Collision", "Walls", "Ground" };
+	for (unsigned seed = 1; seed <= (std::getenv("MINIMAP_LONG_TESTS") ? 100u : 6u); ++seed) {
+		std::mt19937 random(seed);
+		const auto R = [&](int n) { return (int)(random() % (unsigned)n); };
+		const auto pick = [&](const auto& list) { return list[R((int)std::size(list))].c_str(); };
+		newApp("A");
+		RunObject objs[2], player, enemies[3];
+		std::map<int, RunObject*>& objects = Edif::Runtime::Objects();
+		player.fixed = 1;
+		makeImage(player, 900, 0x00FF00);
+		objects[1] = &player;
+		for (int i = 0; i < 3; ++i) { enemies[i].fixed = 2 + i; objects[2 + i] = &enemies[i]; }
+		EDITDATA ed = newObject(120, 90);
+		addMarker(ed.markers, "chest", 0, 0, 1, "chest");
+		addMarker(ed.markers, "door", 900, 3, 1, "Door");
+		addMarker(ed.markers, "player", 900, 0);
+		std::unique_ptr<Extension> ext[2];
+		// The event rules
+		unsigned replaced = 0;
+		std::set<std::string> discovered, sectionsDiscovered;
+		std::string saved;
+		int depth = 0;
+		std::function<void()> act;
+		const auto create = [&](int i) {
+			objs[i].ho.x = 5 + i * 150; objs[i].ho.y = 7;
+			ext[i] = std::make_unique<Extension>(&objs[i], &ed, nullptr);
+			Extension* const e = ext[i].get();
+			if (replaced != e->session->replaced) { replaced = e->session->replaced; discovered.clear(); sectionsDiscovered.clear(); }
+			e->Runtime.onEvent = [&, e, i](int id) {
+				if (i == 0 && replaced != e->session->replaced) { replaced = e->session->replaced; discovered.clear(); sectionsDiscovered.clear(); }
+				if (i == 0 && id == CondId::OnMapDiscovered) { CHECK(discovered.insert(e->LastDiscoveredMapName()).second); }
+				if (i == 0 && id == CondId::OnSectionDiscovered) { CHECK(sectionsDiscovered.insert(minimap::lowerCase(e->LastDiscoveredSectionName())).second); }
+				if (id == CondId::OnMapEntered) { CHECK(e->enteredMap >= 0 && e->enteredMap < (int)e->world().maps.size()); }
+				if (id == CondId::OnSectionEntered) { CHECK(!e->enteredSection.empty()); }
+				if (id == CondId::OnError) { CHECK(!std::string(e->LastError()).empty()); }
+				if (depth < 2 && R(3) == 0) { ++depth; act(); --depth; }
+			};
+		};
+		act = [&]() {
+			Extension& e = *ext[R(2)];
+			switch (R(46)) {
+				case 0: e.LoadWorldFile(pick(worlds)); break;
+				case 1: e.SetCurrentMap(pick(mapNames)); break;
+				case 2: e.MakeMarkerInvisible(pick(markers)); break;
+				case 3: e.MakeMarkerReappear(pick(markers)); break;
+				case 4: e.AddMarkerOnTiledObjects(R(2) ? "class" : "name", pick(values), pick(markers)); break;
+				case 5: e.ChangeTiledObjectMarker(R(12), pick(markers), pick(mapNames)); break;
+				case 6: e.AddMarkerOnFusionObject(pick(markers), &enemies[R(3)]); break;
+				case 7: e.RemoveMarkerFromFusionObject(&enemies[R(3)]); break;
+				case 8: case 9: e.SetPlayerObject(&player, pick(markers)); break;
+				case 10: case 11: e.RevealMap(pick(mapNames)); break;
+				case 12: e.RevealSection(R(2) ? "section 1" : "castle"); break;
+				case 13: if (R(3) == 0) { e.RevealWholeWorld(); } break;
+				case 14: e.ResetExploration(); break;
+				case 15: case 16: e.SetRevealMode(pick(modes)); break;
+				case 17: e.SetMinimapDetail(pick(details)); break;
+				case 18: e.ShowTiledLayersAsRoomBackground(pick(layers)); break;
+				case 19: e.ShowFillColourOnly(); break;
+				case 20: e.SetColoursEverywhere(R(0x1000000), R(3) ? R(0x1000000) : -1); break;
+				case 21: e.SetSectionColours("castle", R(0x1000000), -1); break;
+				case 22: e.SetMapColours(pick(mapNames), R(3) ? R(0x1000000) : -1, R(0x1000000)); break;
+				case 23: e.SetOpacity(R(101), R(101)); break;
+				case 24: e.SetOutlineWidth(R(5)); break;
+				case 25: e.SetUnexploredOpacity(R(101)); break;
+				case 26: e.SetMinimapBackground(R(0x1000000), R(101)); break;
+				case 27: if (R(4) == 0) { e.AssignTiledCollisionLayers(pick(layers)); } break;
+				case 28: if (R(4) == 0) { e.AssignSectionProperty(R(2) ? "section" : "zone"); } break;
+				case 29: e.TurnOnTiledObjectCollision(R(12), pick(mapNames)); break;
+				case 30: e.TurnOffTiledObjectCollision(R(12), pick(mapNames)); break;
+				case 31: e.SetZoom((float)(1 + R(200)) / 50); break;
+				case 32: e.ZoomBy(R(2) ? 1.25f : 0.8f); break;
+				case 33: case 34: e.PanBy(R(41) - 20, R(41) - 20); break;
+				case 35: e.CentreViewOn(R(400) - 100, R(300) - 100); break;
+				case 36: e.KeepViewCentredOnPlayer(); break;
+				case 37: e.StopCentringViewOnPlayer(); break;
+				case 38: e.FitWholeWorldInView(); break;
+				case 39: e.SetViewLimits(R(2) ? 0.0f : 0.2f, R(2) ? 0.0f : 3.0f, R(2) ? "discovered area" : "nothing"); break;
+				case 40: e.SetMinimapSize(20 + R(110), 20 + R(110)); break;
+				case 41: e.SaveExploration((folder + "/minimap_random_save.txt").c_str()); break;
+				case 42: e.LoadExploration((folder + "/minimap_random_save.txt").c_str()); break;
+				case 43: saved = e.ExplorationAsText(); break;
+				case 44: e.LoadExplorationFromText(saved.c_str()); break;
+				case 45: if (R(2)) { objects.erase(1); } else { objects[1] = &player; } break;
+			}
+		};
+		create(0);
+		create(1);
+		for (int frame = 0; frame < 1500; ++frame) {
+			for (int n = R(3); n > 0; --n) { act(); }
+			if (R(40) == 0) { player.ho.x = R(1200) - 200; player.ho.y = R(400) - 100; }   // jumps, also out of the world
+			else { player.ho.x += R(9) - 4; player.ho.y += R(9) - 4; }
+			for (RunObject& o : enemies) { o.ho.x += R(5) - 2; o.ho.y += R(5) - 2; }
+			mockRunHeader().winX = std::max(0, player.ho.x - 320);
+			mockRunHeader().winY = std::max(0, player.ho.y - 240);
+			for (int i = 0; i < 2; ++i) { objs[i].ho.x = mockRunHeader().winX + 5 + i * 150; objs[i].ho.y = mockRunHeader().winY + 7; }
+			for (auto& e : ext) { e->Handle(); }
+			if (R(8) == 0) { continue; }   // Fusion can skip drawing a frame
+			for (unsigned read = ~0u; read != ext[0]->world().mapsRead;) {   // drawing can read a map, whose markers come a frame later
+				read = ext[0]->world().mapsRead;
+				clearFrame(0xFF102030);
+				for (auto& e : ext) { e->Display(); }
+			}
+			const std::vector<std::uint32_t> shown = DarkEdif::Surface::CreateFromMainWindow(nullptr).px;
+			if (R(5) == 0) {
+				for (auto& e : ext) { e->canvas = minimap::ScrollCanvas(); e->renderer = minimap::Renderer(); }
+				clearFrame(0xFF102030);
+				for (auto& e : ext) { e->Display(); }
+				CHECK(shown == DarkEdif::Surface::CreateFromMainWindow(nullptr).px);
+			}
+			Extension& e = *ext[R(2)];
+			const float percent = e.TotalExploredPercent();
+			CHECK(percent >= 0 && percent <= 100);
+			MockSelection::Instances()[0] = { &player };
+			e.ObjectOverlapsMarker(0, "");
+			e.OverlappedMarkerMapName(); e.OverlappedMarkerXPosInItsMap();
+			e.MapNameAtMinimapPos(R(320), R(240)); e.TiledObjectIDAtMinimapPos(R(320), R(240)); e.MarkerNameOfTiledObject(R(12), pick(mapNames));
+			e.AreAllMapsInWorldDiscovered(); e.IsPositionDiscovered(R(400), R(200)); e.SectionExploredPercent("");
+			if (R(50) == 0) {   // what was discovered survives saving and loading
+				const std::string text = e.ExplorationAsText();
+				e.LoadExplorationFromText(text.c_str());
+				CHECK(text == e.ExplorationAsText());
+			}
+			e.Runtime.strings.clear();
+			if (R(100) == 0) {   // the next Fusion frame: all objects are destroyed, then made again
+				for (auto& o : ext) { o.reset(); }
+				MockSelection::Selected().clear();
+				if (R(4) == 0) {   // or the application restarts
+					newApp("A");
+					objects[1] = &player;
+					for (RunObject& o : enemies) { objects[o.fixed] = &o; }
+					replaced = 0; discovered.clear(); sectionsDiscovered.clear();
+				}
+				mockRunHeader().app.frame.name = pick(mapNames);
+				create(0);
+				create(1);
+			}
+		}
+		for (auto& e : ext) { e.reset(); }
+		MockSelection::Selected().clear();
+		MockSelection::Instances().clear();
+	}
+}
+
 int main() {
 	DarkEdif::Properties::titles = PropId::Titles;
 	testJsonMatchesCpp();
@@ -1550,6 +1707,7 @@ int main() {
 	testTiledNamesBeforeLoad();
 	testReadsAfterLoaderIsGone();
 	testSectionDiscoveredOnce();
+	testRandomGame();
 	newApp("");   // frees the last shared world
 	for (Extension::Session* s : retiredSessions()) { delete s; }
 	std::printf("%d checks, %d failed\n", checks, failures);

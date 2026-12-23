@@ -20,14 +20,9 @@ void Markers::setRule(int matchBy, const std::string& value, const std::string& 
 
 void Markers::changeRule(int matchBy, const std::string& value, const std::string& marker) {
 	setRule(matchBy, value, marker);
-	// Removing a rule makes its earlier changes pointless. One removed and added again keeps both steps: it comes last.
 	const std::string v = lowerCase(value);
-	const auto same = [&](const MarkerRule& r) { return r.matchBy == matchBy && lowerCase(r.value) == v; };
-	if (marker.empty()) {
-		changedRules.erase(std::remove_if(changedRules.begin(), changedRules.end(), same), changedRules.end());
-	} else {
-		const auto last = std::find_if(changedRules.rbegin(), changedRules.rend(), same);
-		if (last != changedRules.rend() && !last->marker.empty()) { last->marker = marker; return; }
+	for (MarkerRule& r : changedRules) {
+		if (r.matchBy == matchBy && lowerCase(r.value) == v) { r.marker = marker; return; }
 	}
 	changedRules.push_back({ matchBy, value, marker });
 }
@@ -38,11 +33,14 @@ MarkerVisibility Markers::visibilityOf(const std::string& marker) const {
 }
 
 const std::string* Markers::markerOf(const TiledObject& o) const {
-	for (const MarkerRule& r : rules) {
-		const std::string& field = r.matchBy == MarkerRule::Name ? o.name : o.className;
-		if (!field.empty() && lowerCase(field) == lowerCase(r.value)) { return &r.marker; }
-	}
-	return nullptr;
+	const auto ruleFor = [&](int matchBy, const std::string& field) -> const std::string* {
+		if (field.empty()) { return nullptr; }
+		const std::string wanted = lowerCase(field);
+		for (const MarkerRule& r : rules) { if (r.matchBy == matchBy && lowerCase(r.value) == wanted) { return &r.marker; } }
+		return nullptr;
+	};
+	if (const std::string* byName = ruleFor(MarkerRule::Name, o.name)) { return byName; }
+	return ruleFor(MarkerRule::Class, o.className);
 }
 
 std::string Markers::shownMarker(const World& world, int map, const TiledObject& o) const {

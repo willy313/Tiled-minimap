@@ -39,16 +39,18 @@ Copy-Item (Join-Path $repo "core") (Join-Path $dst "core") -Recurse -Force
 Copy-Item (Join-Path $repo "third_party") (Join-Path $dst "third_party") -Recurse -Force
 
 # Edittime.cpp: mute DarkEdif's update check (our extension is not in its database), replace the template's deliberate
-# '#error Add your drawing tech here' (the editor shows the extension icon only: DarkEdif's Draw* functions throw
-# 'Not implemented'), make the object resizable, and give it a sensible default size.
+# '#error Add your drawing tech here' and its icon by our drawing (DrawEditorArea, Windows.cpp), make the object resizable, and
+# give it a sensible default size.
 Patch (Join-Path $dst "Edittime.cpp") {
   param($e)
   $e = [regex]::Replace($e, "(?m)^(\s*)(DarkEdif::SDKUpdater::RunUpdateNotifs\s*\()", '$1// (muted for this extension) $2')
-  $e = [regex]::Replace($e, '(?m)^\s*#error Add your drawing tech here.*\r?\n\s*frameSurf\.FillImageWith\(.*\r?\n', "`t// Editor shows the extension icon only.`r`n")
+  $e = [regex]::Replace($e, '(?m)^\s*#error Add your drawing tech here.*\r?\n\s*frameSurf\.FillImageWith\(.*\r?\n', '')
+  $e = $e.Replace('Edif::SDK->ExtIcon->CopyToPoint(frameSurf, ((DarkEdif::Rect *)rc)->GetTopLeft());', 'DrawEditorArea(frameSurf, *Edif::SDK->ExtIcon, *rc);   // Windows.cpp')
   $e = [regex]::Replace($e, '(?s)/\*(\s*BOOL FusionAPI SetEditSize.*?)\*/', '$1')
   $e = [regex]::Replace($e, '(?s)/\*(\s*void FusionAPI GetObjectRect.*?)\*/', '$1')
   $e = [regex]::Replace($e, 'edPtr->objSize = DarkEdif::Size \{ 32, 32 \};', 'edPtr->objSize = DarkEdif::Size { 200, 150 };' + "`r`n`tedPtr->markers.Reset(); // the Markers window's list (Common.hpp)")
   if ($e -match '#error Add your drawing') { throw "Edittime.cpp #error patch did not apply" }
+  if ($e -notmatch 'DrawEditorArea\(') { throw "Edittime.cpp drawing patch did not apply" }
   if ($e -match "(?m)^\s*DarkEdif::SDKUpdater::RunUpdateNotifs\s*\(") { throw "update check mute did not apply" }
   $e
 } "markers\.Reset\(\)"

@@ -18,6 +18,9 @@ using namespace minimap;
 static int failures = 0, checks = 0;
 #define CHECK(cond) do { ++checks; if (!(cond)) { ++failures; std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); } } while (0)
 
+// What the test maps (gen_data.py) call the things the minimap reads
+static const PropertyNames kNames = { "Collision", "Collision", "section", "fill_color", "outline_color", "" };
+
 static bool readFile(const std::string& path, std::string& out) {
 	std::ifstream f(path, std::ios::binary);
 	if (!f) { return false; }
@@ -29,6 +32,7 @@ static bool readFile(const std::string& path, std::string& out) {
 
 static World loadTestWorld() {
 	World w;
+	w.names = kNames;
 	std::string err;
 	if (!w.load("data/test.world", readFile, err)) { std::printf("cannot load test world: %s\n", err.c_str()); }
 	return w;
@@ -93,9 +97,11 @@ static void testLoading() {
 
 	std::string err;
 	World empty;
+	empty.names = kNames;
 	CHECK(!empty.load("data/empty.world", readFile, err) && err.find("lists no maps") != std::string::npos);
 	// Broken files: numbers far out of reach are kept within it, and the map's own size counts once it is read
 	World far;
+	far.names = kNames;
 	const std::string farWorld = R"({"maps": [{"fileName": "a.tmx", "x": 1e300, "y": -99999999999, "width": 2147483647, "height": 5}]})";
 	CHECK(far.loadFromText(farWorld, "data/far.world", readFile, err) && far.maps[0].x == kMaxWorldPosition && far.maps[0].y == -kMaxWorldPosition);
 	CHECK(far.ensureLoaded(0) && far.maps[0].width == 160 && far.maps[0].height == 80);
@@ -105,6 +111,7 @@ static void testLoading() {
 	CHECK(bigTiles.imageLayers.empty() || bigTiles.imageLayers[0].x == kMaxWorldPosition);
 	// A single map without a .world file: a world of that one map, at 0,0, read straight away
 	World single;
+	single.names = kNames;
 	CHECK(single.load("data/a.tmx", readFile, err) && single.maps.size() == 1 && single.states.size() == 1);
 	CHECK(single.maps[0].name == "a" && single.maps[0].loaded && single.maps[0].x == 0 && single.maps[0].width == 160 && single.maps[0].height == 80);
 	CHECK(single.maps[0].section == "castle" && single.mapAt(159, 79) == 0 && single.mapAt(160, 0) == -1);
@@ -460,6 +467,7 @@ static void testSaveLoad() {
 // A world of maps given as text: file name -> contents. The first one is the .world file, if its name says so.
 static World worldOf(const std::map<std::string, std::string>& files, const std::string& path) {
 	World w;
+	w.names = kNames;
 	std::string err;
 	w.load(path, [files](const std::string& p, std::string& out) {
 		const auto it = files.find(p);
@@ -722,6 +730,7 @@ static void testRenderer() {
 // The "Tiled layers" map background: one colour per tile (see tiles_world in gen_data.py)
 static void testTileColors() {
 	World w;
+	w.names = kNames;
 	std::string err;
 	CHECK(w.load("data/tiles/tiles.world", readFile, err));
 	CHECK(w.ensurePicture(0));
@@ -861,6 +870,7 @@ static void testCompactStorage() {
 // (data/maze: see gen_data.py)
 static void testScrollCanvas(unsigned firstSeed, int frames) {
 	World world;
+	world.names = kNames;
 	std::string err;
 	CHECK(world.load("data/maze/maze.world", readFile, err));
 	Renderer renderer;

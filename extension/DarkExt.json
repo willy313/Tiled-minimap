@@ -145,32 +145,35 @@
 				]
 			],
 			[
-				"Tiled properties",
+				"Collisions",
 				[
 					24,
+					"Turn on Tiled object collision"
+				],
+				[
+					25,
+					"Turn off Tiled object collision"
+				]
+			],
+			[
+				"Assign Tiled properties",
+				[
+					26,
 					"Collisions",
 					true
 				],
 				[
-					24,
+					26,
 					"Assign Tiled collision layers"
 				],
 				[
-					25,
-					"Assign Tiled collision object property"
-				],
-				[
-					26,
-					"Turn on Tiled object collision"
-				],
-				[
 					27,
-					"Turn off Tiled object collision"
+					"Assign Tiled collision object property"
 				],
 				"Separator",
 				[
 					28,
-					"Assign Tiled properties",
+					"Tiled properties",
 					true
 				],
 				[
@@ -746,24 +749,6 @@
 				]
 			},
 			{
-				"Title": "Assign Tiled collision layers: %0",
-				"Parameters": [
-					[
-						"Text",
-						"Tile layer names, separated by commas"
-					]
-				]
-			},
-			{
-				"Title": "Assign Tiled collision object property: %0",
-				"Parameters": [
-					[
-						"Text",
-						"Object property name (true/false)"
-					]
-				]
-			},
-			{
 				"Title": "Turn on collision of Tiled object %0 in map %1",
 				"Parameters": [
 					[
@@ -786,6 +771,24 @@
 					[
 						"Text",
 						"Map name (blank = the current map)"
+					]
+				]
+			},
+			{
+				"Title": "Assign Tiled collision layers: %0",
+				"Parameters": [
+					[
+						"Text",
+						"Tile layer names, separated by commas"
+					]
+				]
+			},
+			{
+				"Title": "Assign Tiled collision object property: %0",
+				"Parameters": [
+					[
+						"Text",
+						"Object property name (true/false)"
 					]
 				]
 			},
@@ -1411,39 +1414,39 @@
 				]
 			},
 			{
-				"Title": "Tiled properties",
+				"Title": "Assign Tiled properties",
 				"Type": "Group",
-				"Info": "Names used in your Tiled project. Blank turns the feature off."
+				"Info": "The names your Tiled project uses, matched ignoring letter case. Blank = not used."
 			},
 			{
 				"Title": "Collision Tiled layers",
 				"Type": "Editbox String",
-				"Info": "Tile layer names, separated by commas: their tiles are collisions that never change.",
-				"DefaultState": "Collision"
+				"Info": "Tile layer names, separated by commas: their tiles are collisions that never change, e.g. Collision.",
+				"DefaultState": ""
 			},
 			{
 				"Title": "Collision Tiled object property",
 				"Type": "Editbox String",
-				"Info": "True/false object property that makes an object a collision, e.g. a door that can open.",
-				"DefaultState": "Collision"
+				"Info": "True/false object property that makes an object a collision, e.g. Collision on a door that can open.",
+				"DefaultState": ""
 			},
 			{
 				"Title": "Section property",
 				"Type": "Editbox String",
-				"Info": "Map property (string) grouping maps, for 'Reveal section' and its condition.",
-				"DefaultState": "section"
+				"Info": "Map property (string) grouping maps, for 'Reveal section' and the section events, e.g. section.",
+				"DefaultState": ""
 			},
 			{
 				"Title": "Fill colour property",
 				"Type": "Editbox String",
-				"Info": "Map property (colour): that map's fill colour on the minimap.",
-				"DefaultState": "fill_color"
+				"Info": "Map property (colour): that map's fill colour on the minimap, e.g. fill_color.",
+				"DefaultState": ""
 			},
 			{
 				"Title": "Outline colour property",
 				"Type": "Editbox String",
-				"Info": "Map property (colour): that map's outline colour on the minimap.",
-				"DefaultState": "outline_color"
+				"Info": "Map property (colour): that map's outline colour on the minimap, e.g. outline_color.",
+				"DefaultState": ""
 			},
 			{
 				"Title": "Markers",

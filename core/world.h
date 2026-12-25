@@ -17,15 +17,15 @@ namespace minimap {
 // What the player knows about a tile.
 enum Reveal : uint8_t { Hidden = 0, Known = 1, Visited = 2 };
 
-// Names of the Tiled properties and layers the minimap reads, so it fits an existing Tiled project.
-// An empty name switches that feature off. Names are matched ignoring letter case.
+// Names of the Tiled properties and layers the minimap reads, as the game's Tiled project calls them. Matched ignoring
+// letter case. Blank: that feature is not used.
 struct PropertyNames {
-	std::string collisionLayers = "Collision";  // tile layers whose non-empty tiles are solid (comma-separated names)
-	std::string solidObject = "Collision";      // object property (bool): objects where it is true are solid
-	std::string section = "section";            // map property (string): groups maps into a section
-	std::string fillColor = "fill_color";       // map property (color): fill colour of this map
-	std::string outlineColor = "outline_color"; // map property (color): outline colour of this map
-	std::string backgroundLayers;               // tile layers of the room background (Tiled layers) (comma-separated); blank = every visible one
+	std::string collisionLayers;    // tile layers whose non-empty tiles are solid (comma-separated names)
+	std::string solidObject;        // object property (bool): objects where it is true are solid
+	std::string section;            // map property (string): groups maps into a section
+	std::string fillColor;          // map property (color): fill colour of this map
+	std::string outlineColor;       // map property (color): outline colour of this map
+	std::string backgroundLayers;   // tile layers of the room background (Tiled layers) (comma-separated); blank = every visible one
 };
 
 // A Tiled object of a map, as far as the minimap needs it.

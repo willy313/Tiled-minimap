@@ -126,7 +126,7 @@ void Extension::RemoveMarkerFromFusionObject(RunObject* object)
 }
 
 ///
-/// REVEAL
+/// EXPLORATION
 ///
 
 void Extension::SetPlayerObject(RunObject* object, const TCHAR* marker)
@@ -227,7 +227,23 @@ void Extension::SetMinimapBackground(int color, int opacity)
 }
 
 ///
-/// TILED PROPERTIES
+/// COLLISIONS
+///
+
+void Extension::SetObjectSolid(int id, const TCHAR* map, bool solid, const char* what)
+{
+	const int r = MapParam(map, what);
+	if (r < 0 || !CheckObject(r, id, what))
+		return;
+	world().setObjectSolid(r, id, solid);
+	ForEachMinimap([](Extension& e) { e.explorer.invalidate(); });   // sight may now reach further
+}
+
+void Extension::TurnOnTiledObjectCollision(int id, const TCHAR* map) { SetObjectSolid(id, map, true, "Turn on Tiled object collision"); }
+void Extension::TurnOffTiledObjectCollision(int id, const TCHAR* map) { SetObjectSolid(id, map, false, "Turn off Tiled object collision"); }
+
+///
+/// ASSIGN TILED PROPERTIES
 ///
 
 // Kept for the next world this object loads. The maps of this world are read again; what was discovered is kept.
@@ -246,18 +262,6 @@ void Extension::AssignTiledCollisionObjectProperty(const TCHAR* name) { AssignTi
 void Extension::AssignSectionProperty(const TCHAR* name) { AssignTiledName(&minimap::PropertyNames::section, name); }
 void Extension::AssignFillColourProperty(const TCHAR* name) { AssignTiledName(&minimap::PropertyNames::fillColor, name); }
 void Extension::AssignOutlineColourProperty(const TCHAR* name) { AssignTiledName(&minimap::PropertyNames::outlineColor, name); }
-
-void Extension::SetObjectSolid(int id, const TCHAR* map, bool solid, const char* what)
-{
-	const int r = MapParam(map, what);
-	if (r < 0 || !CheckObject(r, id, what))
-		return;
-	world().setObjectSolid(r, id, solid);
-	ForEachMinimap([](Extension& e) { e.explorer.invalidate(); });   // sight may now reach further
-}
-
-void Extension::TurnOnTiledObjectCollision(int id, const TCHAR* map) { SetObjectSolid(id, map, true, "Turn on Tiled object collision"); }
-void Extension::TurnOffTiledObjectCollision(int id, const TCHAR* map) { SetObjectSolid(id, map, false, "Turn off Tiled object collision"); }
 
 ///
 /// VIEW

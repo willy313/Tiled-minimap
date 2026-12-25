@@ -44,10 +44,10 @@ Extension::Extension(const EDITDATA* const edPtr, void* const objCExtPtr, const 
 	LinkAction(21, SetOutlineWidth);
 	LinkAction(22, SetUnexploredOpacity);
 	LinkAction(23, SetMinimapBackground);
-	LinkAction(24, AssignTiledCollisionLayers);
-	LinkAction(25, AssignTiledCollisionObjectProperty);
-	LinkAction(26, TurnOnTiledObjectCollision);
-	LinkAction(27, TurnOffTiledObjectCollision);
+	LinkAction(24, TurnOnTiledObjectCollision);
+	LinkAction(25, TurnOffTiledObjectCollision);
+	LinkAction(26, AssignTiledCollisionLayers);
+	LinkAction(27, AssignTiledCollisionObjectProperty);
 	LinkAction(28, AssignSectionProperty);
 	LinkAction(29, AssignFillColourProperty);
 	LinkAction(30, AssignOutlineColourProperty);

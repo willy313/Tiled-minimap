@@ -5,6 +5,7 @@
 #ifdef _WIN32
 #include <algorithm>
 #include <fstream>
+#include <memory>
 
 using minimap::PixelBox;
 
@@ -281,6 +282,49 @@ std::uint16_t DarkEdifExt_CreatePinImage(mv* mV)
 	img.imgYSpot = pin.hotY;
 	const DWORD id = DibToImageEx((Appli*)mV->mvIdAppli, &img, &h, RGB(255, 0, 255), 0);
 	return id > 0 && id < 0xFFFF ? (std::uint16_t)id : 0;
+}
+
+// Covers a rectangle with copies of a picture, cut off at the right and bottom. `seeThrough`: how much of what is behind
+// stays visible (0 = nothing to 128 = all).
+static void Tile(const DarkEdif::Surface& picture, DarkEdif::Surface& frame, int left, int top, int right, int bottom, int seeThrough)
+{
+	const int pw = (int)picture.GetWidth(), ph = (int)picture.GetHeight();
+	for (int y = top; y < bottom; y += ph)
+		for (int x = left; x < right; x += pw)
+		{
+			const int w = std::min(pw, right - x), h = std::min(ph, bottom - y);
+			picture.CopySection(DarkEdif::Rect(0, 0, w, h), frame, DarkEdif::Rect(x, y, x + w, y + h, true), false,
+				DarkEdif::BlitOptions::None, seeThrough ? BlitOperation::Blend : BlitOperation::Copy, (std::uint8_t)seeThrough);
+		}
+}
+
+// The minimap's area in the frame editor, drawn as TiledFusion draws its own: a faint checkerboard, a red border, and the
+// icon in the middle. (DarkEdif's functions that draw rectangles and lines throw 'Not implemented', so it is all copied.)
+void DrawEditorArea(DarkEdif::Surface& frame, const DarkEdif::Surface& icon, const DarkEdif::Rect& area)
+{
+	constexpr int cell = 8, size = 128, border = 2, seeThrough = 96;   // the checkerboard is 25% opaque
+	const auto plain = [](int side, std::uint32_t color)
+	{
+		auto s = std::make_unique<DarkEdif::Surface>(nullptr, true, false, (std::size_t)side, (std::size_t)side, false);
+		s->FillImageWith(DarkEdif::SurfaceFill::Solid(color));
+		return s;
+	};
+	const auto checkers = plain(size, DarkEdif::ColorRGB(255, 255, 255));
+	const auto dark = plain(cell, DarkEdif::ColorRGB(112, 112, 112));
+	for (int y = 0; y < size; y += cell)
+		for (int x = y / cell % 2 * cell; x < size; x += cell * 2)
+			Tile(*dark, *checkers, x, y, x + cell, y + cell, 0);
+	Tile(*checkers, frame, area.left, area.top, area.right, area.bottom, seeThrough);
+
+	const auto line = plain(size, DarkEdif::ColorRGB(176, 32, 32));
+	Tile(*line, frame, area.left, area.top, area.right, area.top + border, 0);
+	Tile(*line, frame, area.left, area.bottom - border, area.right, area.bottom, 0);
+	Tile(*line, frame, area.left, area.top + border, area.left + border, area.bottom - border, 0);
+	Tile(*line, frame, area.right - border, area.top + border, area.right, area.bottom - border, 0);
+
+	const int w = area.right - area.left, h = area.bottom - area.top;
+	icon.CopyToPoint(frame, DarkEdif::Point(area.left + std::max(0, (w - (int)icon.GetWidth()) / 2),
+		area.top + std::max(0, (h - (int)icon.GetHeight()) / 2), true));
 }
 #endif
 

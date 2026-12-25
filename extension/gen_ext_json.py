@@ -122,14 +122,16 @@ act("SetUnexploredOpacity", "Set unexplored opacity", "Set unexplored opacity to
 sep()
 act("SetMinimapBackground", "Set minimap background", "Set minimap background colour to %0, opacity %1", (I, "Background colour"), (I, "Background opacity 0 to 100 (0 = none)"))
 
-sub("Tiled properties")
+sub("Collisions")
+act("TurnOnTiledObjectCollision", "Turn on Tiled object collision", "Turn on collision of Tiled object %0 in map %1", (I, "Tiled object ID (e.g. a door)"), MAP)
+act("TurnOffTiledObjectCollision", "Turn off Tiled object collision", "Turn off collision of Tiled object %0 in map %1", (I, "Tiled object ID (e.g. a door)"), MAP)
+
+sub("Assign Tiled properties")
 heading("Collisions")
 act("AssignTiledCollisionLayers", "Assign Tiled collision layers", "Assign Tiled collision layers: %0", (T, "Tile layer names, separated by commas"))
 act("AssignTiledCollisionObjectProperty", "Assign Tiled collision object property", "Assign Tiled collision object property: %0", (T, "Object property name (true/false)"))
-act("TurnOnTiledObjectCollision", "Turn on Tiled object collision", "Turn on collision of Tiled object %0 in map %1", (I, "Tiled object ID (e.g. a door)"), MAP)
-act("TurnOffTiledObjectCollision", "Turn off Tiled object collision", "Turn off collision of Tiled object %0 in map %1", (I, "Tiled object ID (e.g. a door)"), MAP)
 sep()
-heading("Assign Tiled properties")
+heading("Tiled properties")
 act("AssignSectionProperty", "Assign Tiled section property", "Assign Tiled section property: %0", (T, "Map property name (string)"))
 act("AssignFillColourProperty", "Assign Tiled fill colour property", "Assign Tiled fill colour property: %0", (T, "Map property name (colour)"))
 act("AssignOutlineColourProperty", "Assign Tiled outline colour property", "Assign Tiled outline colour property: %0", (T, "Map property name (colour)"))
@@ -282,12 +284,12 @@ PROPS = [
     prop("Minimum zoom", "Editbox Float", "Smallest zoom (1 = full size, 0.1 = a tenth). 0 = no limit.", 0.0),
     prop("Maximum zoom", "Editbox Float", "Largest zoom (1 = full size). 0 = no limit.", 0.0),
     prop("Keep view inside", "Combo Box", "The view stops at the edge of this area.", "World", Items=["Nothing", "World", "Discovered area"]),
-    group("Tiled properties", "Names used in your Tiled project. Blank turns the feature off."),
-    prop("Collision Tiled layers", "Editbox String", "Tile layer names, separated by commas: their tiles are collisions that never change.", "Collision"),
-    prop("Collision Tiled object property", "Editbox String", "True/false object property that makes an object a collision, e.g. a door that can open.", "Collision"),
-    prop("Section property", "Editbox String", "Map property (string) grouping maps, for 'Reveal section' and its condition.", "section"),
-    prop("Fill colour property", "Editbox String", "Map property (colour): that map's fill colour on the minimap.", "fill_color"),
-    prop("Outline colour property", "Editbox String", "Map property (colour): that map's outline colour on the minimap.", "outline_color"),
+    group("Assign Tiled properties", "The names your Tiled project uses, matched ignoring letter case. Blank = not used."),
+    prop("Collision Tiled layers", "Editbox String", "Tile layer names, separated by commas: their tiles are collisions that never change, e.g. Collision.", ""),
+    prop("Collision Tiled object property", "Editbox String", "True/false object property that makes an object a collision, e.g. Collision on a door that can open.", ""),
+    prop("Section property", "Editbox String", "Map property (string) grouping maps, for 'Reveal section' and the section events, e.g. section.", ""),
+    prop("Fill colour property", "Editbox String", "Map property (colour): that map's fill colour on the minimap, e.g. fill_color.", ""),
+    prop("Outline colour property", "Editbox String", "Map property (colour): that map's outline colour on the minimap, e.g. outline_color.", ""),
     group("Markers", "Named pictures drawn on the minimap, used by name in the event editor."),
     prop("Marker list", "Edit button", "Opens the Markers window, where you add markers and set their picture, visibility and the Tiled objects that show them. Double-clicking the object opens it too.", "Edit markers..."),
 ]

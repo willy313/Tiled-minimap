@@ -15,16 +15,18 @@ The map is drawn straight into the frame (manual display). Direct3D 9 or 11 disp
 
 ## Quick start
 
-1. Place a **Tiled Minimap** object and resize it: its rectangle is the minimap. Put it on a layer that does not scroll (a HUD layer
+1. Place a **Tiled Minimap** object and resize it: its checkered rectangle (only shown in the editor) is the minimap. Put it on a layer that does not scroll (a HUD layer
    with X/Y coefficient 0) to keep it on screen.
 2. In its properties, set **World file** to your `.world` file (the maps are found next to it), or use *Load world file*.
    A game with only one map can give its `.tmx` or `.tmj` file instead: it is a world of that one map, and it is the current
    map whatever the frame is called. Files embedded in the built game (*Binary Data*) work too.
-3. Name each frame like its Tiled map (frame `map1` shows `map1.tmx`, the usual setup with one map per frame). Otherwise use
+3. Under **Assign Tiled properties**, type the names your Tiled project uses, at least the collision layers (see Your Tiled
+   project below).
+4. Name each frame like its Tiled map (frame `map1` shows `map1.tmx`, the usual setup with one map per frame). Otherwise use
    *World > Set current map* with a map name, or a blank name when one frame holds every map at its `.world` position.
-4. At the start of each frame: *Exploration > Set player object* with your player's Active object and a marker name such as `player`.
+5. At the start of each frame: *Exploration > Set player object* with your player's Active object and a marker name such as `player`.
    Its position reveals the map every frame.
-5. Set up markers in the **Markers window** (double-click the object, see below).
+6. Set up markers in the **Markers window** (double-click the object, see below).
 
 The world and everything discovered stay between frames as long as the frames use the same world file (or leave **World file**
 blank). A new game starts with *Exploration > Reset exploration* (it also draws markers made invisible again). When the
@@ -87,10 +89,11 @@ add their markers again in the window.
 
 ## Your Tiled project
 
-The extension reads these by default. Each name is a property of the object (group *Tiled properties*) and has an action of the same
-name, so it fits an existing project. Names are matched ignoring letter case, and a blank name switches that feature off.
+Tell the extension which names your Tiled project uses, in the object's property group *Assign Tiled properties*. Each has an
+action of the same name. Names are matched ignoring letter case. They start blank, and a blank one is not used: without
+collision names, a map is one open room without inner outlines.
 
-| Property | Default | Where in Tiled | Meaning |
+| Property | For example | Where in Tiled | Meaning |
 | --- | --- | --- | --- |
 | Collision Tiled layers | `Collision` | tile layer names, comma-separated | Non-empty tiles are collisions that never change |
 | Collision Tiled object property | `Collision` | object property, bool | Objects where it is true are collisions (the object's class is ignored) |

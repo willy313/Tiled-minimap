@@ -75,6 +75,7 @@ static std::string gPath;
 // Every map read, with its Tiled background, and everything revealed
 static World loadWorld() {
 	World world;
+	world.names.collisionLayers = "Collision";
 	std::string error;
 	if (!world.load(gPath, readFile, error)) { std::printf("cannot read %s: %s\n", gPath.c_str(), error.c_str()); std::exit(1); }
 	world.wantPictures = true;

@@ -227,11 +227,12 @@ public:
 	void SetOutlineWidth(int width);
 	void SetUnexploredOpacity(int opacity);
 	void SetMinimapBackground(int color, int opacity);
-	// Tiled properties
-	void AssignTiledCollisionLayers(const TCHAR* names);
-	void AssignTiledCollisionObjectProperty(const TCHAR* name);
+	// Collisions
 	void TurnOnTiledObjectCollision(int id, const TCHAR* map);
 	void TurnOffTiledObjectCollision(int id, const TCHAR* map);
+	// Assign Tiled properties
+	void AssignTiledCollisionLayers(const TCHAR* names);
+	void AssignTiledCollisionObjectProperty(const TCHAR* name);
 	void AssignSectionProperty(const TCHAR* name);
 	void AssignFillColourProperty(const TCHAR* name);
 	void AssignOutlineColourProperty(const TCHAR* name);
@@ -326,3 +327,8 @@ public:
 	long UnlinkedCondition(int ID);
 	long UnlinkedExpression(int ID);
 };
+
+#if EditorBuild
+// Draws the object in the frame editor (Windows.cpp); ci/assemble.ps1 makes the template's EditorDisplay call it
+void DrawEditorArea(DarkEdif::Surface& frame, const DarkEdif::Surface& icon, const DarkEdif::Rect& area);
+#endif

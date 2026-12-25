@@ -99,8 +99,9 @@ static void testJsonMatchesCpp() {
 	for (size_t i = 0; i < props.size(); ++i) { CHECK(props[i].value("Title", "") == PropId::Titles[i]); }
 }
 
-// Properties as Fusion gives them for a new object: the defaults of DarkExt.json, and no markers
-static EDITDATA newObject(int w, int h) {
+// Properties as Fusion gives them for a new object: the defaults of DarkExt.json, and no markers. With `named`, the Tiled names
+// are filled in as the test maps (gen_data.py) use them.
+static EDITDATA newObject(int w, int h, bool named = true) {
 	EDITDATA ed{ { w, h }, {}, {} };
 	ed.markers.Reset();
 	const json doc = loadJson();
@@ -109,6 +110,12 @@ static EDITDATA newObject(int w, int h) {
 		const json& d = p["DefaultState"];
 		const std::string v = d.is_boolean() ? (d.get<bool>() ? "1" : "0") : d.is_string() ? d.get<std::string>() : d.is_number_float() ? std::to_string(d.get<double>()) : std::to_string(d.get<long long>());
 		ed.Props.values[p["Title"].get<std::string>()] = v;
+	}
+	if (named) {
+		ed.Props.values["Collision Tiled layers"] = ed.Props.values["Collision Tiled object property"] = "Collision";
+		ed.Props.values["Section property"] = "section";
+		ed.Props.values["Fill colour property"] = "fill_color";
+		ed.Props.values["Outline colour property"] = "outline_color";
 	}
 	return ed;
 }
@@ -1460,6 +1467,29 @@ static void testSaveWithoutWorld() {
 	CHECK(ext.lastError.find("no world is loaded") != std::string::npos && ext.lastError.find("Load exploration") == 0);
 }
 
+// A new object has no Tiled names: nothing of the maps counts as a collision, a section or a colour, and rooms are plain
+static void testNoTiledNames() {
+	newApp("A");
+	EDITDATA ed = newObject(200, 100, false);
+	ed.Props.values["World file"] = "data/test.world";
+	RunObject obj;
+	Extension ext(&obj, &ed, nullptr);
+	const minimap::PropertyNames& n = ext.world().names;
+	CHECK(n.collisionLayers.empty() && n.solidObject.empty() && n.section.empty() && n.fillColor.empty() && n.outlineColor.empty());
+	ext.Handle();
+	ext.Display();
+	ext.world().ensureAllLoaded();
+	CHECK(ext.OnMapEntered() && ext.IsMapDiscovered(_T("a")) && ext.pendingErrors.empty());
+	for (const minimap::Map& m : ext.world().maps) {
+		CHECK(m.section.empty() && !m.hasFillColor && !m.hasOutlineColor);
+		for (int y = 0; y < m.rows; ++y) { for (int x = 0; x < m.cols; ++x) { if (m.isSolid(x, y)) { CHECK(!"solid tile"); } } }
+	}
+	ext.TurnOnTiledObjectCollision(5, _T("a"));   // an object can still be turned on by its ID
+	CHECK(ext.world().states[0].solidOverrides.at(5));
+	ext.AssignTiledCollisionLayers(_T("Collision"));
+	CHECK(ext.world().ensureLoaded(0) && ext.world().maps[0].isSolid(0, 0));
+}
+
 // Names of Tiled layers and properties given before the world is loaded count, also for the worlds this object loads later
 static void testTiledNamesBeforeLoad() {
 	newApp("a");
@@ -1704,6 +1734,7 @@ int main() {
 	testActionsInsideEvents();
 	testCurrentMapKept();
 	testSaveWithoutWorld();
+	testNoTiledNames();
 	testTiledNamesBeforeLoad();
 	testReadsAfterLoaderIsGone();
 	testSectionDiscoveredOnce();
